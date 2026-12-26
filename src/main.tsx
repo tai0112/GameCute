@@ -1,0 +1,34 @@
+import { StrictMode, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@fontsource/baloo-2/vietnamese-700.css'
+import '@fontsource/baloo-2/latin-700.css'
+import '@fontsource/nunito/vietnamese-600.css'
+import '@fontsource/nunito/latin-600.css'
+import '@fontsource/nunito/vietnamese-800.css'
+import '@fontsource/nunito/latin-800.css'
+import './style.css'
+import { INVITES } from './data/fashion'
+import { LEVEL } from './data/levels'
+import { Album } from './screens/Album'
+import { DecorRoute } from './screens/Decor'
+import { Dress, Invites } from './screens/Dress'
+import { Home } from './screens/Home'
+import { Levels } from './screens/Levels'
+import { Play } from './screens/Play'
+import { initAudio } from './ui/audio'
+import { loadSave, useRoute, useSave } from './ui/store'
+
+function App() {
+  const [page, id] = useRoute().split('/')
+  const { settings } = useSave()
+  useEffect(() => { document.documentElement.classList.toggle('calm', settings.calm) }, [settings.calm])
+  switch (page) {
+    case 'man': return LEVEL.has(Number(id)) ? <Play key={id} id={Number(id)} /> : <Levels />
+    case 'trang-tri': return <DecorRoute id={id} />
+    case 'tu-do': return <Dress />
+    case 'thu-moi': { const i = INVITES.find((x) => x.id === id); return i ? <Dress key={i.id} invite={i} /> : <Invites /> }
+    case 'album': return <Album />
+    default: return <Home />
+  }
+}
+void loadSave().then(() => { initAudio(); createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>) })

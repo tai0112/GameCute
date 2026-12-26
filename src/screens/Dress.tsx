@@ -1,0 +1,81 @@
+import { useState } from 'react'
+import { BACKDROPS, FashionIcon, PrincessPicture } from '../art/Princess'
+import { MochiIcon } from '../art/Room'
+import { FASHION, INVITES, SLOT_NAMES, type Invite, type Slot } from '../data/fashion'
+import { INVITE_REWARDS } from '../data/rewards'
+import { inviteDone, meets, toggleWear, type Outfit } from '../engine/outfit'
+import { uid, type Backdrop } from '../engine/save'
+import { play } from '../ui/audio'
+import { Btn, Dialog, Icon, keepPhoto, PhotoDialog, RewardList } from '../ui/common'
+import { getSave, go, update, useOwned, useSave } from '../ui/store'
+
+/** Phối tự do khi không có `invite`; có `invite` thì mượn được cả kho đồ. */
+export function Dress({ invite }: { invite?: Invite }) {
+  const s = useSave()
+  const owned = useOwned()
+  const [slot, setSlot] = useState<Slot>('dress')
+  const [open, setOpen] = useState<'photo' | 'saved' | 'back' | null>(null)
+  const [win, setWin] = useState<{ first: boolean } | null>(null)
+  const outfit: Outfit = invite ? s.inviteDrafts[invite.id] ?? s.outfit : s.outfit
+  const setOutfit = (o: Outfit) => update((v) => (invite ? { inviteDrafts: { ...v.inviteDrafts, [invite.id]: o } } : { outfit: o }))
+  const list = FASHION.filter((f) => f.slot === slot && (invite || owned.fashion.has(f.id)))
+  const missing = FASHION.filter((f) => f.slot === slot).length - list.length
+  const ready = invite && inviteDone(outfit, invite)
+  const finish = () => {
+    if (!invite) return
+    const first = !getSave().invites.includes(invite.id)
+    // Có đồ mượn thì trả lại sau buổi tiệc và Mây mặc lại bộ cũ.
+    const mine = Object.values(outfit).every((id) => owned.fashion.has(id))
+    update((v) => { const { [invite.id]: _, ...inviteDrafts } = v.inviteDrafts; return { inviteDrafts, invites: first ? [...v.invites, invite.id] : v.invites, outfit: mine ? outfit : v.outfit } })
+    if (first) keepPhoto({ type: 'outfit', title: invite.title, outfit, backdrop: s.backdrop })
+    setShown(outfit); play('win'); setWin({ first })
+  }
+  const [shown, setShown] = useState<Outfit>(outfit)
+  return (
+    <main className={`page dress ${invite ? 'invited' : ''}`}>
+      <header className="bar"><Btn icon="back" label={invite ? 'Các thư mời' : 'Về phòng'} bare onClick={() => go(invite ? 'thu-moi' : '')} /><h1>{invite ? invite.title : 'Tủ đồ của Mây'}</h1>{!invite && <Btn label="Thư mời" kind="soft" onClick={() => go('thu-moi')} />}</header>
+      <div className="model">
+        <PrincessPicture outfit={outfit} backdrop={s.backdrop} />
+        <div className="side">
+          <Btn icon="camera" label="Chụp ảnh" bare onClick={() => setOpen('photo')} />
+          <Btn icon="photo" label="Đổi phông" bare onClick={() => setOpen('back')} />
+          {!invite && <Btn icon="heart" label="Bộ đã lưu" bare onClick={() => setOpen('saved')} />}
+        </div>
+      </div>
+      <div className="closet">
+        {invite && <div className="wish"><p><MochiIcon /> {invite.note}</p><ul>{invite.conditions.map((c) => { const ok = meets(outfit, c); return <li key={c.text} className={ok ? 'ok' : ''}><i>{ok && <Icon name="check" />}</i>{c.text}<span className="sr">{ok ? ', đã đạt' : ', chưa đạt'}</span></li> })}</ul><Btn kind="main" label="Mây sẵn sàng rồi!" disabled={!ready} onClick={finish} /></div>}
+        <div className="slots" role="group" aria-label="Loại trang phục">{(Object.keys(SLOT_NAMES) as Slot[]).map((k) => <button type="button" key={k} aria-pressed={slot === k} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}</div>
+        <div className="clothes">
+          {list.map((f) => <button type="button" key={f.id} data-wear={f.id} aria-pressed={outfit[f.slot] === f.id} onClick={() => { play('place'); setOutfit(toggleWear(outfit, f.id)) }}><FashionIcon id={f.id} /><span>{f.name}</span>{!owned.fashion.has(f.id) && <em title="Chỉ dùng cho thư mời này">Mượn</em>}</button>)}
+          {missing > 0 && <p className="empty">Còn {missing} món đang chờ trong các gói quà.</p>}
+        </div>
+      </div>
+      {open === 'photo' && <PhotoDialog shot={{ type: 'outfit', title: invite?.title ?? 'Bộ đồ của Mây', outfit, backdrop: s.backdrop }} onClose={() => setOpen(null)} />}
+      {open === 'back' && <Dialog title="Đổi phông" onClose={() => setOpen(null)}><div className="choices">{(Object.keys(BACKDROPS) as Backdrop[]).map((b) => <button type="button" key={b} aria-pressed={s.backdrop === b} onClick={() => update({ backdrop: b })}><PrincessPicture outfit={outfit} backdrop={b} />{BACKDROPS[b].name}</button>)}</div></Dialog>}
+      {open === 'saved' && (
+        <Dialog title="Bộ đã lưu" onClose={() => setOpen(null)} wide>
+          <Btn icon="plus" kind="main" label="Lưu bộ đang mặc" onClick={() => update((v) => ({ outfits: [{ id: uid(), name: `Bộ số ${v.outfits.length + 1}`, outfit: v.outfit, backdrop: v.backdrop }, ...v.outfits] }))} />
+          {!s.outfits.length && <p>Chưa có bộ nào. Lưu bộ đang mặc để lần sau mặc lại ngay.</p>}
+          <ul className="cards">{s.outfits.map((o) => <li key={o.id}><button type="button" onClick={() => { update({ outfit: o.outfit, backdrop: o.backdrop }); setOpen(null) }}><PrincessPicture outfit={o.outfit} backdrop={o.backdrop} /><span>{o.name}</span></button><Btn icon="trash" label={`Xóa ${o.name}`} bare onClick={() => update((v) => ({ outfits: v.outfits.filter((x) => x.id !== o.id) }))} /></li>)}</ul>
+        </Dialog>
+      )}
+      {win && invite && (
+        <Dialog title="Mây đẹp quá!" onClose={() => go('thu-moi')}>
+          <div className="flash photo"><PrincessPicture outfit={shown} backdrop={s.backdrop} /><MochiIcon pose="clap" /></div>
+          {win.first ? <><p>Món quà này bày lên kệ được đấy.</p><RewardList reward={INVITE_REWARDS[invite.id]} /></> : <p>Bạn đã nhận quà của thư mời này rồi.</p>}
+          <div className="row end"><Btn label="Các thư mời" onClick={() => go('thu-moi')} /><Btn kind="main" label="Bày quà lên kệ" onClick={() => go('trang-tri')} /></div>
+        </Dialog>
+      )}
+    </main>
+  )
+}
+
+export function Invites() {
+  const { invites } = useSave()
+  return (
+    <main className="page"><header className="bar"><Btn icon="back" label="Tủ đồ" bare onClick={() => go('tu-do')} /><h1>Thư mời</h1><span className="count">{invites.length}/{INVITES.length}</span></header>
+      <div className="scroll"><p>Mỗi thư mời cho mượn đủ đồ. Phối thế nào cũng được, miễn đủ điều kiện.</p>
+        <ul className="invites">{INVITES.map((i) => <li key={i.id}><button type="button" onClick={() => go(`thu-moi/${i.id}`)}><b>{i.title}</b><span>{i.note}</span>{invites.includes(i.id) && <i><Icon name="check" /><span className="sr">Đã xong</span></i>}</button></li>)}</ul></div>
+    </main>
+  )
+}

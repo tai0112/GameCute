@@ -1,0 +1,47 @@
+# bbisummer princes · Căn phòng nhỏ của công chúa
+
+Web game 2D tiếng Việt: xếp kệ mỹ phẩm theo mẫu, tự trang trí và thay đồ cho công chúa Mây. Chạy trên trình duyệt điện thoại và máy tính, không cần đăng nhập.
+
+## Chạy
+
+Cần Node.js 22 trở lên.
+
+```bash
+npm install
+npm run dev       # chạy khi phát triển
+npm run build     # kiểm tra kiểu và tạo thư mục dist/
+npm test          # kiểm tra dữ liệu, luật chơi, bản lưu
+npx playwright install chromium && npm run e2e   # chơi thử tự động trên trình duyệt
+```
+
+Để phát hành, chép `dist/` lên máy chủ tĩnh. Cấu hình Nginx mẫu nằm ở `deploy/nginx.conf`.
+
+## Nội dung hiện có
+
+20 màn xếp (2 chương), 48 mẫu mỹ phẩm, 40 món thời trang, 5 thư mời, 4 kiểu kệ và 2 chủ đề phòng. Kế hoạch đầy đủ ở `docs/ke-hoach.md`.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `src/data` | Mỹ phẩm, kệ, màn, thời trang, thư mời, phần thưởng |
+| `src/engine` | Luật xếp, gợi ý, vị trí trên kệ, trang phục, định dạng bản lưu. Không phụ thuộc giao diện |
+| `src/art` | Tranh SVG vẽ bằng mã |
+| `src/screens`, `src/ui` | Màn hình, kéo thả, âm thanh, lưu trữ, xuất ảnh |
+
+## Thêm một màn
+
+Thêm một mục vào `src/data/levels.ts` và phần quà vào `src/data/rewards.ts`, rồi chạy `npm test`.
+
+- `rule: 'exact'`: đúng từng vị trí theo `solution`. `guide` chọn cách gợi ý: bóng trên kệ, ảnh mẫu hoặc ảnh bóng.
+- `rule: 'zones'`: mỗi vùng ô nhận món theo loại, bộ hoặc kiểu nắp. Chấp nhận mọi cách xếp thỏa điều kiện.
+
+Bài kiểm tra sẽ báo ID không tồn tại, lời giải sai, món quá to, quà trùng và thư mời không thể hoàn thành.
+
+## Bản lưu
+
+Tiến độ nằm trong IndexedDB của trình duyệt, không đồng bộ giữa các máy và mất khi xóa dữ liệu trang. Vào Cài đặt để xuất hoặc nhập bản lưu JSON. Kho đồ được tính từ các màn đã qua nên chơi lại không nhân đôi quà.
+
+## Khác với kế hoạch
+
+Kế hoạch đề xuất PixiJS. Bản này dùng SVG trong React vì số hình trên màn hình ít, nét sắc ở mọi kích thước và xuất PNG trực tiếp được.
