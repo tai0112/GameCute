@@ -27,6 +27,8 @@ export interface Show {
   calm: boolean; light: boolean
   /** Chỉ còn chiếc tủ: ẩn phòng, Mây và mèo. */
   bare: boolean
+  /** Luôn ngắm trọn cả tủ, dùng cho khung xem trước. */
+  whole?: boolean
   /** Trong trận: mèo ngồi yên, chỉ phản ứng nhẹ. */
   still: boolean
   bagAt: (model: string) => { x: number; y: number }
@@ -118,7 +120,7 @@ function createWorld() {
     if (mode === 'may') { const p = hall!.doll; return { ...keep, x: p.x, y: bottom + 2.9, z: p.z, span: Math.max(6.9, 4.4 / a) } }
     const two = paired(), crest = a < 1 && orbit.H / ((BAY + 0.42) / 0.95 / a) >= orbit.H / (frame.top + CREST + SHELF + 0.15) ? 0.55 : CREST, shelf = frame.top + crest + SHELF + 0.15
     const x = all ? 0 : two ? frame.bayX(Math.min(frame.bays - 2, bay - (bay % 2))) + BAY / 2 : frame.bayX(bay)
-    if (all) { const span = Math.max(shelf + 2, (frame.width + 0.8) / a); return { ...keep, x, y: (frame.top + CREST + bottom) / 2, z: 0, span } }
+    if (all || view?.whole) { const span = Math.max(shelf + 2, (frame.width + 0.8) / a); return { ...keep, x, y: (frame.top + CREST + bottom) / 2, z: 0, span } }
     const tall = orbit.H / (shelf + 2.1) >= 56 ? shelf + 2.1 : shelf
     let span = two ? Math.max((BAY * 2 + 0.42) / 0.97 / a, Math.min(tall, orbit.H / 52), shelf) : Math.max(tall, (BAY + 0.42) / 0.95 / a)
     // Màn rất thấp: phóng sẵn để mỗi ô vẫn đủ 44 px cho ngón tay, xem các tầng khác bằng cách kéo hai ngón.
@@ -564,6 +566,7 @@ function createWorld() {
     photo(w: number, h: number): HTMLCanvasElement {
       const c = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 160), a = { ...orbit.now }, screen = aspect(), want = w / h
       if (want < screen) a.span *= Math.min(screen / want, 1.18)
+      else if (view?.mode === 'phong') a.span *= Math.max(screen / want, 0.5)
       lens(c, w, h, a); touch.show(false); hall!.hide(!roomy())
       const bg = '#' + (scene.background as T.Color).getHexString(), out = shoot(scene, c, w, h, bg)
       touch.show(true); wake()

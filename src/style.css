@@ -41,9 +41,9 @@ label.btn { cursor: pointer; } label.btn:focus-within { outline: 3px solid #8a63
 .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }
 .levels button, .invites button, .cards button, .choices button { position: relative; width: 100%; border: 2px solid var(--plum); border-radius: 18px; background: var(--paper); padding: 8px; text-align: left; }
 .levels button { height: 100%; display: flex; flex-direction: column; gap: 6px; } .levels button.done { background: #e6f8f1; } .levels button:disabled { opacity: 0.55; cursor: default; }
-.levels svg:not(.icon) { width: 100%; height: 110px; } .levels b { font-weight: 800; }
+.levels :is(svg:not(.icon), img) { width: 100%; height: 110px; object-fit: contain; } .levels b { font-weight: 800; }
 .levels i, .invites i { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mint); border: 2px solid var(--plum); } .levels i .icon, .invites i .icon { width: 16px; } .levels button:disabled i { background: var(--paper); }
-.invites { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; } .invites button { padding: 16px 44px 16px 16px; background: var(--blush); height: 100%; } .invites b { display: block; font: 700 1.15rem 'Baloo 2', sans-serif; }
+.invites { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; } .invites button { display: grid; grid-template-columns: 78px 1fr; column-gap: 12px; align-content: center; padding: 10px 44px 10px 10px; background: var(--blush); height: 100%; } .invites :is(img, svg:not(.icon)) { grid-row: 1 / 3; width: 78px; height: 98px; object-fit: cover; border-radius: 12px; } .invites b { align-self: end; display: block; font: 700 1.15rem 'Baloo 2', sans-serif; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 12px; margin-top: 12px; } .cards li { position: relative; } .cards button:not(.btn) :is(svg, img) { width: 100%; height: 150px; border-radius: 10px; } .cards button > span, .cards button > small { display: block; overflow-wrap: anywhere; } .cards button[aria-pressed='true'] { background: #e6f8f1; } .cards .btn.bare { position: absolute; top: 0; right: 0; width: 44px; padding: 0; border-radius: 22px; justify-content: center; }
 
 /* Màn xếp và góc trang trí: dọc thì giỏ ở dưới, ngang thì giỏ bên phải */
@@ -61,6 +61,9 @@ label.btn { cursor: pointer; } label.btn:focus-within { outline: 3px solid #8a63
 .seg { display: flex; flex: none; border: 2px solid var(--plum); border-radius: 14px; overflow: hidden; } .seg button { min-height: 36px; border: 0; background: var(--paper); padding: 0 10px; font-weight: 800; } .seg button[aria-pressed='true'] { background: var(--pink); }
 .ghost { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; }
 .demo { position: absolute; z-index: 3; left: 50%; bottom: -70px; width: 44px; pointer-events: none; animation: demo 2.4s ease-in-out infinite; }
+
+.preview { max-width: 640px; margin: 0 auto 10px; } .preview > div:first-child { position: relative; height: clamp(190px, 34dvh, 330px); border: 2px solid var(--plum); border-radius: 22px; overflow: hidden; } .preview > div:first-child > svg { width: 100%; height: 100%; } .preview .row { align-items: center; margin-top: 8px; } .preview .row b { flex: 1; text-align: center; }
+.photo3 { object-fit: contain; background: var(--blush); } .reopen { position: relative; height: 48dvh; border-radius: 16px; overflow: hidden; }
 
 /* Tủ đồ */
 .model { position: relative; flex: 1 1 46%; min-height: 0; } .invited .model { flex-basis: 32%; } .invited .closet { flex-basis: 68%; } .model > .scene3 { inset: 0 12px; border: 2px solid var(--plum); border-radius: 22px; } .model .viewTools { top: auto; bottom: 8px; } .model .side { z-index: 3; right: 20px; }

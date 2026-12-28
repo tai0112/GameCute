@@ -23,7 +23,7 @@ export function flare(o: Outfit, y: number): [number, number] {
   if (!k || y > k.top || y < k.low - 4) return [y > 116 ? 23 : 0, y > 116 ? 18 : 0]
   const r = bell((y - k.low) / (k.top - k.low) - 0.5); return [Math.max(23, r * k.w), Math.max(18, r * k.d)]
 }
-export const DOLL_CAPS = { ball: 90, bead: 200, box: 26, slab: 24, tube: 16, cone: 20, heart: 40, star: 36, pill: 40, bell: 3, torus: 26, dome: 3, tip: 14, face: 1, mop: 1, hood: 1, ear: 4, bob: 1, tail: 2, lock: 12, curl: 6, loop: 26, ribbon: 14, skirt: 4, frill: 12, apron: 1, arch: 2, moon: 1 }
+export const DOLL_CAPS = { ball: 90, bead: 200, box: 26, slab: 24, tube: 16, cone: 20, heart: 40, star: 36, pill: 40, bell: 3, torus: 26, dome: 3, tip: 14, face: 1, mop: 1, hood: 1, ear: 4, bob: 1, tail: 6, lock: 12, curl: 6, loop: 26, ribbon: 14, skirt: 4, frill: 12, apron: 1, arch: 2, moon: 1 }
 
 /** Tâm trạng trên mặt: mỉm cười, cười tươi, thắc mắc, chăm chú. */
 export type Mood = 0 | 1 | 2 | 3

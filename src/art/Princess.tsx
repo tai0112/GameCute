@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react'
-import { FASHIONS, type Fashion, type Motif, type Slot } from '../data/fashion'
+import { FASHIONS as ALL, type Fashion, type Motif, type Slot } from '../data/fashion'
 import type { Outfit } from '../engine/outfit'
 import type { Backdrop } from '../engine/save'
 import { INK, line, thin } from './base'
 import { Emblem, heartPath, star } from './Cosmetic'
+
+/** Bản vẽ phẳng dự phòng: món mới dùng nét của kiểu gần nhất, vẫn đúng màu và tên. */
+const NEAR: Record<string, string> = { dautay: 'bim', mat: 'bob', sao: 'bui', tapde: 'xoe', bacha: 'suong', tang: 'xoe', quai: 'bup', bot: 'ung', nocaro: 'no', munho: 'hoa', miensao: 'mien', cheo: 'tho' }
+const FASHIONS = new Map([...ALL].map(([id, f]) => [id, NEAR[f.cut] ? { ...f, cut: NEAR[f.cut] } : f]))
 
 /** Khung vẽ chung 240 × 390. Mọi lớp quần áo dùng cùng mốc cơ thể này. */
 export const PW = 240

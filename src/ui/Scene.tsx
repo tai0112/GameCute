@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { mount } from '../art/gl'
 import { dropWorld, world, type Hit, type Mode, type Show, type ViewInfo } from '../art/world'
 import type { Tool, Zone } from '../engine/cat'
-import type { V3 } from '../engine/orbit'
+import type { Aim, V3 } from '../engine/orbit'
 import { play, purr } from './audio'
 import { useOwnedOutfit } from './outfit'
 import { update } from './store'
@@ -17,7 +17,7 @@ export interface SceneApi {
 interface Props {
   api?: Ref<SceneApi>
   base: Exclude<Mode, 'meo'>
-  show: Pick<Show, 'plan' | 'epoch' | 'items'> & Partial<Pick<Show, 'held' | 'hint' | 'wait' | 'pose' | 'set' | 'light' | 'still' | 'bagAt' | 'snap' | 'outfit'>>
+  show: Pick<Show, 'plan' | 'epoch' | 'items'> & Partial<Pick<Show, 'held' | 'hint' | 'wait' | 'pose' | 'set' | 'light' | 'still' | 'bagAt' | 'snap' | 'outfit' | 'whole'>>
   calm: boolean
   pins?: Pin[]
   /** Chạm mà không kéo. Trả về true nếu đã xử lý. */
@@ -32,6 +32,8 @@ interface Props {
   tools?: ReactNode
   /** Nút mở bảng khung nhìn chỉ cần ở cảnh tủ. */
   plain?: boolean
+  /** Góc máy lúc mở, dùng khi xem lại ảnh. */
+  start?: { aim: Aim; turn: number }
   children?: ReactNode
   label: string
 }
@@ -56,6 +58,7 @@ export function Scene(p: Props) {
     let w: ReturnType<typeof world>
     try {
       w = world(); w.show(full())
+      if (p.start) { w.aim(p.start.aim, true); w.turned = p.start.turn }
       m = mount(host.current!, w, {
         draw: () => live.current.onReady?.(),
         // Chờ trình duyệt khôi phục WebGL; quá ba giây thì chuyển sang lưới, vẫn ở nguyên trong ván.

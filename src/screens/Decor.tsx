@@ -10,7 +10,7 @@ import { looseY, svgX, svgY, TIER } from '../engine/plan'
 import { uid, type Layout } from '../engine/save'
 import { INNER, placeFree, spread, surface, widthOf, X0 } from '../engine/shelf'
 import { play } from '../ui/audio'
-import { Btn, Confirm, Dialog, PhotoDialog } from '../ui/common'
+import { Btn, Confirm, Dialog, PhotoDialog, useSnap } from '../ui/common'
 import { Stage, Thumb, type Good, type Held, type Target } from '../ui/Stage'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
 import './studio.css'
@@ -34,7 +34,7 @@ function Decor({ layout }: { layout: Layout }) {
   const [past, setPast] = useState<Layout[]>([])
   const [future, setFuture] = useState<Layout[]>([])
   const [held, hold] = useState<Held | null>(null), [turn, nextTurn] = useState(uid)
-  const [msg, setMsg] = useState(''), [flat, setFlat] = useState(false)
+  const [msg, setMsg] = useState(''), [flat, setFlat] = useState(false), [snap, take] = useSnap('tu')
   const [tab, setTab] = useState<'item' | 'sticker'>('item')
   const [filter, setFilter] = useState({ kind: '', tone: '', theme: '' })
   const [open, setOpen] = useState<'look' | 'list' | 'clear' | 'photo' | null>(null)
@@ -118,7 +118,7 @@ function Decor({ layout }: { layout: Layout }) {
         }>
         <div className="corner decorTools">
           <Btn icon="heart" label={save.favorite === layout.id ? 'Đang ở phòng chính' : 'Bày ở phòng chính'} bare pressed={save.favorite === layout.id} onClick={() => update({ favorite: layout.id })} />
-          <Btn icon="camera" label="Chụp" bare onClick={() => setOpen('photo')} />
+          <Btn icon="camera" label="Chụp" bare onClick={() => { if (!flat) take(); setOpen('photo') }} />
           <Btn icon="copy" label={`Các kệ (${save.layouts.length})`} bare onClick={() => setOpen('list')} />
           <Btn icon="trash" label="Dọn kệ" bare disabled={!layout.items.length && !layout.stickers.length} onClick={() => setOpen('clear')} />
           <Btn label="Kệ và tường" onClick={() => setOpen('look')} />
@@ -126,7 +126,7 @@ function Decor({ layout }: { layout: Layout }) {
         </div>
       </Stage>
 
-      {open === 'photo' && <PhotoDialog shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoDialog snap={flat ? undefined : snap} shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
       {open === 'clear' && <Confirm title="Dọn cả kệ?" text="Mọi món đồ và hình trang trí sẽ được cất đi. Bạn vẫn có thể bấm Hoàn tác." yes="Dọn kệ" onYes={() => { commit({ items: [], stickers: [] }); hold(null) }} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Dialog title="Kệ và tường" onClose={() => setOpen(null)}>

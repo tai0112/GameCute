@@ -9,7 +9,7 @@ import { LEVEL_REWARDS } from '../data/rewards'
 import { INSIDE, levelPlan, SHELF, TIER, type Plan } from '../engine/plan'
 import { cells, check, compartmentLabel, hint, pieces, type Placement } from '../engine/rules'
 import { play } from '../ui/audio'
-import { Btn, Dialog, keepPhoto, RewardList } from '../ui/common'
+import { Btn, Dialog, keepPhoto, RewardList, snapNow } from '../ui/common'
 import { Stage, type Good, type Held, type Target } from '../ui/Stage'
 import { getSave, go, update, useSave } from '../ui/store'
 import { levelLayout } from './Levels'
@@ -62,7 +62,7 @@ export function Play({ id }: { id: number }) {
     if (!r.ok) { play('tap'); setMsg(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); return }
     const first = !getSave().done.includes(id)
     update((s) => { const { [id]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done } })
-    if (first) keepPhoto({ type: 'shelf', title: level.title, layout: levelLayout(level, placement) })
+    if (first) keepPhoto({ type: 'shelf', title: level.title, layout: levelLayout(level, placement) }, flat ? undefined : snapNow('tu'))
     setLocked(true); setMsg('Đẹp quá! Mochi thích lắm!')
     if (!flat) world().party()
     setTimeout(() => { play('win'); setWin({ first }) }, 700)

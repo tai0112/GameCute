@@ -14,7 +14,7 @@ const permute = <T,>(a: T[]): T[][] => (a.length < 2 ? [a] : a.flatMap((x, i) =>
 describe('dữ liệu', () => {
   it('đủ số lượng của bản phát hành đầu, không trùng ID', () => {
     expect(COSMETICS).toHaveLength(48); expect(COSMETIC.size).toBe(48)
-    expect(FASHION).toHaveLength(40); expect(FASHIONS.size).toBe(40)
+    expect(FASHION).toHaveLength(53); expect(FASHIONS.size).toBe(53)
     expect(LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
     expect(INVITES).toHaveLength(5)
   })
@@ -25,7 +25,7 @@ describe('dữ liệu', () => {
   it('mỗi món được tặng đúng một lần, không quà lạ', () => {
     const rs = [...Object.values(LEVEL_REWARDS), ...Object.values(INVITE_REWARDS)]
     const start = ownedFrom([], [])
-    expect([start.cosmetics.size, start.fashion.size, start.shelves.size]).toEqual([16, 16, 2])
+    expect([start.cosmetics.size, start.fashion.size, start.shelves.size]).toEqual([16, 29, 2])
     expect([...start.cosmetics, ...rs.flatMap((r) => r.cosmetics ?? [])].sort()).toEqual(COSMETICS.map((c) => c.id).sort())
     expect([...start.fashion, ...rs.flatMap((r) => r.fashion ?? [])].sort()).toEqual(FASHION.map((c) => c.id).sort())
     expect([...start.shelves, ...rs.flatMap((r) => r.shelf ?? [])].sort()).toEqual(Object.keys(SHELVES).sort())

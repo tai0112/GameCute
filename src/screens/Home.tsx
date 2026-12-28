@@ -3,9 +3,9 @@ import { LEVELS } from '../data/levels'
 import { ROOMS, type RoomTheme } from '../data/shelves'
 import { parseSave, newSave } from '../engine/save'
 import { syncMusic } from '../ui/audio'
-import { Btn, Confirm, Dialog, PhotoDialog } from '../ui/common'
+import { Btn, Confirm, Dialog, PhotoDialog, useSnap } from '../ui/common'
 import { download } from '../ui/files'
-import { getSave, go, saveProblem, update, useOwned, useSave } from '../ui/store'
+import { dropImage, exportSave, getSave, go, importImages, saveProblem, update, useOwned, useSave } from '../ui/store'
 import { decorItems, decorPlan } from '../engine/decor'
 import { PLANS, RoomContents } from './RoomScene'
 import { doorAt } from '../art/hall'
@@ -18,7 +18,7 @@ export function Home() {
   const s = useSave()
   const [open, setOpen] = useState<'settings' | 'photo' | null>(null)
   const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, plan = useMemo(() => decorPlan(shelf, s.room), [shelf, s.room]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
-  const [flat, setFlat] = useState(false)
+  const [flat, setFlat] = useState(false), [snap, take] = useSnap('phong', 1)
   // Tiếp tục màn đang dở; nếu đã xong thì tới màn chưa qua kế tiếp.
   const next = !s.done.includes(s.lastLevel) || s.drafts[s.lastLevel] ? s.lastLevel : LEVELS.find((l) => !s.done.includes(l.id))?.id
   return (
@@ -28,10 +28,10 @@ export function Home() {
         : <Scene base="phong" plain label="Căn phòng 3D của Mây. Phím mũi tên để xoay, cộng và trừ để phóng." calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onFail={() => setFlat(true)}
           pins={DOORS.map(([id, name, to]) => ({ id, at: doorAt(plan, id), node: <button type="button" className="tagbtn" onClick={() => go(to)}>{name}</button> }))}
           onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />}
-      <div className="hud"><strong className="logo">bbisummer princes</strong><span className="grow" /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => setOpen('photo')} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
+      <div className="hud"><strong className="logo">bbisummer princes</strong><span className="grow" /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { if (!flat) take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue"><Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} /><Btn label="Phòng 3D" onClick={() => go('studio')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
-      {open === 'photo' && <PhotoDialog shot={{ type: 'room', title: 'Căn phòng của Mây', layout: shelf, outfit: s.outfit, room: s.room }} onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoDialog snap={flat ? undefined : snap} shot={{ type: 'room', title: 'Căn phòng của Mây', layout: shelf, outfit: s.outfit, room: s.room }} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
     </main>
   )
@@ -46,8 +46,8 @@ function Settings({ onClose }: { onClose: () => void }) {
   const load = async (file?: File) => {
     if (!file) return
     try {
-      const next = parseSave(JSON.parse(await file.text()))
-      setAsk({ title: 'Dùng bản lưu này?', text: `Bản lưu có ${next.done.length} màn đã qua và ${next.layouts.length} kệ. Tiến độ đang có trên máy sẽ được thay thế.`, yes: 'Thay bằng bản lưu', run: () => { update(next); syncMusic(); setMsg('Đã nhập bản lưu.') } })
+      const raw = JSON.parse(await file.text()), next = parseSave(raw)
+      setAsk({ title: 'Dùng bản lưu này?', text: `Bản lưu có ${next.done.length} màn đã qua và ${next.layouts.length} kệ. Tiến độ đang có trên máy sẽ được thay thế.`, yes: 'Thay bằng bản lưu', run: () => { importImages(raw, next); update(next); syncMusic(); setMsg('Đã nhập bản lưu.') } })
     } catch (e) { setMsg(e instanceof SyntaxError ? 'Tệp này không phải JSON hợp lệ.' : (e as Error).message) }
   }
   return (
@@ -61,9 +61,9 @@ function Settings({ onClose }: { onClose: () => void }) {
       <h3>Bản lưu</h3>
       <p>Tiến độ chỉ nằm trong trình duyệt này. Xuất bản lưu để giữ lại hoặc chuyển sang máy khác.</p>
       <div className="row">
-        <Btn label="Xuất bản lưu" onClick={() => download(new Blob([JSON.stringify(getSave())], { type: 'application/json' }), 'bbisummer-ban-luu.json')} />
+        <Btn label="Xuất bản lưu" onClick={() => void exportSave().then((t) => download(new Blob([t], { type: 'application/json' }), 'bbisummer-ban-luu.json'))} />
         <label className="btn"><span>Nhập bản lưu</span><input className="sr" type="file" accept="application/json,.json" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} /></label>
-        <Btn label="Chơi lại từ đầu" onClick={() => setAsk({ title: 'Chơi lại từ đầu?', text: 'Mọi màn đã qua, kệ, bộ đồ và album trên máy này sẽ bị xóa.', yes: 'Xóa hết', run: () => { update({ ...newSave(settings.calm), settings }); setMsg('Đã bắt đầu lại.') } })} />
+        <Btn label="Chơi lại từ đầu" onClick={() => setAsk({ title: 'Chơi lại từ đầu?', text: 'Mọi màn đã qua, kệ, bộ đồ và album trên máy này sẽ bị xóa.', yes: 'Xóa hết', run: () => { getSave().album.forEach((p) => dropImage(p.id)); update({ ...newSave(settings.calm), settings }); setMsg('Đã bắt đầu lại.') } })} />
       </div>
       {msg && <p role="status">{msg}</p>}
       {ask && <Confirm title={ask.title} text={ask.text} yes={ask.yes} onYes={ask.run} onClose={() => setAsk(null)} />}

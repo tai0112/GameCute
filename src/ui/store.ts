@@ -52,6 +52,30 @@ function persist() {
     tx.oncomplete = () => { saveProblem = ''; if (mine === turn) try { localStorage.removeItem(PENDING) } catch { /* bỏ qua */ } }
   } catch { saveProblem = 'Chưa lưu được thay đổi vừa rồi.' }
 }
+// ───── Tệp ảnh 3D: mỗi ảnh một khóa riêng, không làm nặng bản lưu chính.
+const images = new Map<string, string>()
+export const okImage = (v: unknown): v is string => typeof v === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 4_000_000
+export function putImage(id: string, url: string) {
+  images.set(id, url)
+  try { db?.transaction(STORE, 'readwrite').objectStore(STORE).put(url, `img:${id}`) } catch { /* Ảnh vẫn dựng lại được từ trạng thái. */ }
+}
+export async function getImage(id: string): Promise<string | null> {
+  const had = images.get(id)
+  if (had || !db) return had ?? null
+  try { const v = await wrap(db.transaction(STORE).objectStore(STORE).get(`img:${id}`)); if (okImage(v)) { images.set(id, v); return v } } catch { /* Coi như không có. */ }
+  return null
+}
+export function dropImage(id: string) { images.delete(id); try { db?.transaction(STORE, 'readwrite').objectStore(STORE).delete(`img:${id}`) } catch { /* bỏ qua */ } }
+/** Bản xuất gồm cả tệp ảnh, để chuyển sang máy khác không mất ảnh gốc. */
+export async function exportSave() {
+  const out: Record<string, string> = {}
+  for (const p of state.album) if (p.view) { const v = await getImage(p.id); if (v) out[p.id] = v }
+  return JSON.stringify({ ...state, images: out })
+}
+export function importImages(raw: unknown, next: Save) {
+  const list = (raw as { images?: Record<string, unknown> })?.images
+  if (list && typeof list === 'object') for (const p of next.album) if (Object.hasOwn(list, p.id) && okImage(list[p.id])) putImage(p.id, list[p.id] as string)
+}
 export const getSave = () => state
 export function update(change: Partial<Save> | ((s: Save) => Partial<Save>)) {
   state = { ...state, ...(typeof change === 'function' ? change(state) : change) }
