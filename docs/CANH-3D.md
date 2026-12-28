@@ -31,7 +31,15 @@ Mục tiêu: khung hình p95 ≤ 20 ms, phản hồi tại máy p95 ≤ 50 ms. 1
 
 Ba người còn lại chơi ở chế độ Lưới trên cùng máy để không tranh card đồ họa; máy đang đo vẫn vẽ đủ bốn nhân vật. Bàn chân bám đất đứng yên ở ít nhất một nửa số khung và không trượt khi đi thẳng. Còn khoảng 5% khung, ở lúc rẽ và lúc chuyển chân, bàn chân lết theo thân.
 
-@@NGAM@@
+## Chơi liên tục 15 phút
+
+41 vòng, mỗi vòng qua bảy màn hình (287 lần đổi cảnh), xoay, kéo đồ và vuốt Mochi, màn hình 1024 × 768 @2:
+
+- Khung p95 mỗi vòng cao nhất 16,8 ms. Tổng cộng 6/54414 khung chậm hơn 34 ms.
+- Bộ nhớ 18 MB, 86 hình khối, 3 ảnh, khoảng 254 bộ nghe sự kiện, một khung vẽ: giữ nguyên từ vòng 6 tới vòng cuối.
+- Không có lỗi nào trên trang.
+
+Video: [xoay phòng, xếp đồ, vuốt Mochi](anh/phong-xoay-360.webm), [Mây đi chợ](anh/di-cho.webm).
 
 ## Bảng kiểm từng cảnh
 

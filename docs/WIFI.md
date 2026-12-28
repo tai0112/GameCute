@@ -99,6 +99,8 @@ Tiến độ chơi đơn gắn với từng địa chỉ trang. Tiến độ ở
 
 ## Số đo
 
+Hai bảng dưới đo trên bản trước khi có cảnh 3D xoay 360°. Số đo khung hình mới nằm ở [CANH-3D.md](CANH-3D.md); thời gian máy chủ xác nhận chưa đo lại.
+
 Đo ngày 28/12/2026 trên máy phát triển Linux, GPU AMD Radeon tích hợp, Chromium. Một trình duyệt chơi thật, ba kết nối khác thao tác cùng lúc. Máy chủ và trình duyệt ở cùng một máy nên thời gian xác nhận **chưa gồm độ trễ Wi-Fi**.
 
 | 4 người | Màn hình | CPU | Khung p95 khi kéo liên tục | Khung p95 khi chuyển khoang | Khung chậm hơn 34 ms | Phản hồi trên máy p95 | Máy chủ xác nhận p95 |
