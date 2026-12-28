@@ -13,11 +13,11 @@ interface Props {
   fresh: string
   thumb: (model: string) => ReactNode
   top?: ReactNode; empty?: ReactNode
-  onDown: (e: RPE, g: Good) => void; onTap: (e: { detail: number }, g: Good) => void; onBlank: () => void
+  onDown: (e: RPE, g: Good, flip?: (dir: 1 | -1) => void) => void; onTap: (e: { detail: number }, g: Good) => void; onBlank: () => void
   /** Soi món đang chọn. */
   onLook?: () => void
 }
-/** Giỏ chia trang. Trên thẻ chỉ có kéo món; đổi trang và đổi cỡ nằm ở dải riêng nên hai việc không tranh nhau ngón tay. */
+/** Giỏ chia trang. Vuốt ngang trên thẻ hoặc trên dải trang để duyệt, kéo thẻ lên kệ để đặt. */
 export function Basket(p: Props) {
   const area = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<'thu' | 'vua' | 'mo'>('vua'), [kind, setKind] = useState<Kind | ''>(''), [fit, setFit] = useState({ cols: 5, rows: 1, side: false })
@@ -80,9 +80,10 @@ export function Basket(p: Props) {
           {p.goods.length ? cards.map((m) => {
             const g = at.get(m)
             return g ? (
-              <button key={m} data-model={m} aria-label={g.name} aria-pressed={p.heldModel === m} data-gone={(p.gone === m && g.n === 1) || undefined}
-                onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; p.onDown(e, g) }} onContextMenu={(e) => e.preventDefault()} onClick={(e) => p.onTap(e, g)}>
-                {p.thumb(m)}
+              <button key={m} data-model={m} aria-label={g.name} title={g.name} aria-pressed={p.heldModel === m} data-gone={(p.gone === m && g.n === 1) || undefined}
+                onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; p.onDown(e, g, count > 1 && e.pointerType !== 'mouse' ? flip : undefined) }} onContextMenu={(e) => e.preventDefault()} onClick={(e) => p.onTap(e, g)}>
+                <span className="goodsArt">{p.thumb(m)}</span>
+                <span className="goodsName">{g.name}</span>
                 {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}
               </button>
             ) : <i key={m} aria-hidden="true" />
