@@ -1,3 +1,4 @@
+import { faceZone } from '../src/art/mochi'
 import { expect, test } from 'vitest'
 import { Cat, FEEL, type Touch, type World, type Zone } from '../src/engine/cat'
 
@@ -55,3 +56,8 @@ test('bánh thưởng: thả xa thì không ăn, đưa tới miệng thì ăn đ
   expect(c.treat).toBeNull(); for (let i = 0; i < 240; i++) c.tick(1 / 60); expect(count(c, 'an')).toBe(1)
 })
 test('trong trận Mochi đứng yên một chỗ, chỉ phản ứng nhẹ', () => { const c = make(); c.still = true; c.ball.vx = 3; for (let i = 0; i < 60 * 60; i++) { if (i % 90 === 0) c.cheer(); c.tick(1 / 60) } expect([c.x, c.z]).toEqual([0, 4]); expect(c.y).toBeCloseTo(0) })
+test('vùng mặt: đúng vùng khi mới chạm, tay lệch nhẹ không nhảy vùng, sang hẳn chỗ khác thì đổi', () => {
+  expect(faceZone(0, 0.8, 0.5)).toBe('tran'); expect(faceZone(0.6, -0.1, 0.6)).toBe('ma-trai'); expect(faceZone(-0.6, -0.1, 0.6)).toBe('ma-phai'); expect(faceZone(0, -0.6, 0.7)).toBe('cam')
+  for (const [x, y] of [[0.45, 0.35], [0.4, -0.45], [0.9, 0.2]]) expect(faceZone(x, y, 0.6, 'ma-trai')).toBe('ma-trai')
+  expect(faceZone(0, 0.8, 0.5, 'ma-trai')).toBe('tran'); expect(faceZone(-0.6, -0.1, 0.6, 'ma-trai')).toBe('ma-phai')
+})

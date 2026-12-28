@@ -195,6 +195,7 @@ export function Scene(p: Props) {
       {!near && !look && p.children}
       {lost && <p className="lostgl" role="alert">Cảnh 3D vừa tạm dừng. Đang mở lại, mọi thứ vẫn còn nguyên.</p>}
       {!look && <div className="viewTools">
+        {mode === 'tu' && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
         {(near || !p.plain) && <button aria-label="Khung nhìn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '×' : '⤢'}</button>}
         {(open || (p.plain && !near)) && <>
           {open && <><button aria-label="Phóng to" onClick={() => w().zoomAt(1.35)}>+</button>

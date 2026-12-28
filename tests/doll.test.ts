@@ -4,7 +4,7 @@ import { cleanLook, encodeLook, readLook } from '../shared/look'
 import { DOLL_CAPS, makeDoll, REST } from '../src/art/doll'
 import { makeKit, Pile, type Kit } from '../src/art/three'
 import { FASHION, LOOKS } from '../src/data/fashion'
-import { DEFAULT_OUTFIT, toggleWear, type Outfit } from '../src/engine/outfit'
+import { DEFAULT_OUTFIT, type Outfit } from '../src/engine/outfit'
 
 let kit: Kit
 beforeAll(() => { kit = makeKit() })
@@ -12,12 +12,14 @@ const load = Array.from({ length: 11 }, () => ({ color: '#fff', geo: 'ball' as c
 
 describe('nhân vật Mây', () => {
   it('cả 53 món và ba dáng đều vẽ đủ khối, không món nào rơi mất', () => {
-    const doll = makeDoll(), pile = new Pile(kit, new T.Scene(), DOLL_CAPS), wear: Outfit[] = [...LOOKS.map((l) => l.outfit), ...FASHION.map((f) => { const o = toggleWear(DEFAULT_OUTFIT, f.id); return o[f.slot] ? o : toggleWear(o, f.id) })]
-    // Bộ nhiều chi tiết nhất cùng lúc.
-    wear.push({ hair: 'h-sao', dress: 'd-tapde', shoes: 's-bot', head: 'a-hoa', bag: 'g-cheo', jewel: 'j-ngoc' }, { hair: 'h-bim', dress: 'd-bacha', shoes: 's-tho', head: 'a-munho', bag: 'g-dau', jewel: 'j-xanh' })
+    const doll = makeDoll(), pile = new Pile(kit, new T.Scene(), DOLL_CAPS), ids = (slot: string) => FASHION.filter((f) => f.slot === slot).map((f) => f.id), wear: Outfit[] = LOOKS.map((l) => l.outfit)
+    const bodies: Partial<Outfit>[] = [...ids('dress').map((dress) => ({ dress })), ...ids('top').flatMap((top) => ids('bottom').map((bottom) => ({ top, bottom })))]
+    // Mọi cách ghép tóc, thân và cài đầu; giày, túi, trang sức luân phiên.
+    let n = 0; const turn = (slot: string) => { const l = ids(slot); return l[n % l.length] }
+    for (const hair of ids('hair')) for (const body of bodies) for (const head of [undefined, ...ids('head')]) { n++; wear.push({ hair, ...body, ...(head && { head }), shoes: turn('shoes'), bag: turn('bag'), jewel: turn('jewel') } as Outfit) }
     for (const o of wear) {
       doll.dress(o, null); pile.dropped = 0; pile.begin()
-      doll.draw(pile, null, 100, 0, false, { ...REST, basket: { load, color: '#f00', mark: 3 } }); pile.end()
+      doll.draw(pile, null, 100, 0, false, { ...REST, basket: { load, color: '#f00', mark: 3 } })
       expect(pile.dropped, JSON.stringify(o)).toBe(0)
     }
   })

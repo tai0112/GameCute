@@ -149,7 +149,7 @@ export function Stage(p: Props) {
       if (ended) return
       ended = true
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel)
-      removeEventListener('resize', lost); removeEventListener('blur', lost); removeEventListener('keydown', key)
+      removeEventListener('resize', lost); removeEventListener('blur', lost); removeEventListener('keydown', key); removeEventListener('pointerdown', second, true)
       clearTimeout(edge); clearTimeout(long); stop.current = () => {}
       if (look) return
       const r = room(), to: Goal | null = !on || !drop ? null : r ? r.aimed() : flatCell(drop.clientX, drop.clientY - lift)
@@ -165,10 +165,10 @@ export function Stage(p: Props) {
       if (!ok) play('back')
     }
     const up = (m: PointerEvent) => { if (m.pointerId === id) end(m) }, cancel = (m: PointerEvent) => { if (m.pointerId === id) end(null) }
-    // Xoay máy, chuyển ứng dụng hoặc bấm Esc giữa lúc kéo thì trả món về chỗ cũ.
-    const lost = () => end(null), key = (k: KeyboardEvent) => { if (k.key === 'Escape') end(null) }
+    // Ngón thứ hai, xoay máy, chuyển ứng dụng hoặc bấm Esc giữa lúc kéo thì trả món về chỗ cũ.
+    const lost = () => end(null), second = (m: PointerEvent) => { if (m.pointerId !== id) end(null) }, key = (k: KeyboardEvent) => { if (k.key === 'Escape') end(null) }
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel)
-    addEventListener('resize', lost); addEventListener('blur', lost); addEventListener('keydown', key)
+    addEventListener('resize', lost); addEventListener('blur', lost); addEventListener('keydown', key); addEventListener('pointerdown', second, true)
     stop.current = lost
   }
 

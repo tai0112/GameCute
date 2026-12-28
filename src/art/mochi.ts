@@ -13,6 +13,17 @@ const KEYS = {
 export const CAT_CAPS = { ball: 46, bead: 34, pill: 18, slab: 8, tube: 4, tip: 26 }
 
 /** Phần vẽ của Mochi. Dáng lấy từ `Cat`; chân luôn nối từ thân xuống đúng mặt đỡ nên không trượt hay lơ lửng. */
+const FACE: [Touch['zone'], number, number][] = [['tran', 0, 0.62], ['ma-trai', 0.68, -0.1], ['ma-phai', -0.68, -0.1], ['cam', 0, -0.62]]
+/**
+ * Vùng mặt gần điểm chạm nhất, theo tọa độ đầu mèo đã chuẩn hóa.
+ * Đầu cử động ngay dưới tay nên vùng đang vuốt được giữ tới khi tay sang hẳn vùng khác.
+ */
+export function faceZone(x: number, y: number, z: number, prev?: Touch['zone']): Touch['zone'] {
+  if (z < -0.25) return 'tran'
+  let zone: Touch['zone'] = 'tran', least = Infinity
+  for (const [k, u, v] of FACE) { const d = Math.hypot(x - u, y - v) - (k === prev ? 0.42 : 0); if (d < least) { least = d; zone = k } }
+  return zone
+}
 export function makeMochi() {
   const rig = new Rig(), root = rig.root, head = rig.joint(root, 0, 1.2, 0.2), earL = rig.joint(head, 0.34, 0.3, 0), earR = rig.joint(head, -0.34, 0.3, 0), eyes = rig.joint(head, 0, 0, 0), jaw = rig.joint(head, 0, -0.19, 0.4)
   const add = rig.add.bind(rig)
@@ -104,9 +115,7 @@ export function makeMochi() {
       const h = egg(head.matrixWorld, 0, 0.06, 0, 0.62, 0.55, 0.48)
       let best: { t: number; touch: Touch } | null = null
       if (h) { const x = h.p[0] / 0.62, y = h.p[1] / 0.55, z = h.p[2] / 0.48; 
-        // Đầu mèo cử động ngay dưới tay, nên vùng đang vuốt được giữ rộng thêm một chút trước khi đổi sang vùng khác.
-        const chin = prev === 'cam' ? -0.2 : prev === 'ma-trai' || prev === 'ma-phai' ? -0.72 : -0.42, brow = prev === 'tran' ? 0.1 : prev === 'ma-trai' || prev === 'ma-phai' ? 0.55 : 0.3, side = prev === 'ma-trai' ? 0.02 : prev === 'ma-phai' ? -0.02 : 0, w = prev === 'cam' ? 0.75 : 0.5
-        best = { t: h.t, touch: { zone: y < chin && z > -0.3 && Math.abs(x) < w ? 'cam' : y > brow || z < -0.25 ? 'tran' : x > (side > 0 ? 0.02 : 0.16) ? 'ma-trai' : x < (side < 0 ? -0.02 : -0.16) ? 'ma-phai' : y > 0 ? 'tran' : 'cam', p: h.p, s: 0, brush } } }
+        best = { t: h.t, touch: { zone: faceZone(x, y, z, prev), p: h.p, s: 0, brush } } }
       for (let i = 0; i <= 4; i++) {
         spine(i / 4, c); const g = egg(root.matrixWorld, c.x, c.y, c.z, 0.43, 0.41, 0.42)
         if (g && (!best || g.t < best.t)) { const p: V3 = [c.x + g.p[0], c.y + g.p[1], c.z + g.p[2]], l = (hips.x - chest.x) ** 2 + (hips.y - chest.y) ** 2 + (hips.z - chest.z) ** 2, s = clamp(((p[1] - chest.y) * (hips.y - chest.y) + (p[2] - chest.z) * (hips.z - chest.z)) / l, 0, 1); best = { t: g.t, touch: { zone: 'lung', p, s, brush } } }
@@ -117,7 +126,7 @@ export function makeMochi() {
     /** Điểm trên người mèo theo hệ thế giới, cho kiểm thử, máy quay và lược. */
     point(z: Touch['zone'], s = 0.5): V3 {
       const v = z === 'lung' ? (spine(s, c), c.y += 0.36, c.applyMatrix4(root.matrixWorld)) : z === 'duoi' ? c.copy(tail[3]).applyMatrix4(root.matrixWorld)
-        : c.set(...(({ tran: [0, 0.42, 0.3], 'ma-trai': [0.42, -0.06, 0.3], 'ma-phai': [-0.42, -0.06, 0.3], cam: [0, -0.33, 0.34] } as Record<string, V3>)[z])).applyMatrix4(head.matrixWorld)
+        : c.set(...(({ tran: [0, 0.42, 0.3], 'ma-trai': [0.31, -0.02, 0.4], 'ma-phai': [-0.31, -0.02, 0.4], cam: [0, -0.33, 0.34] } as Record<string, V3>)[z])).applyMatrix4(head.matrixWorld)
       return [v.x, v.y, v.z]
     },
   }

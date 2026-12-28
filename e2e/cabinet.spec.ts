@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
+import { inWorld } from './tools'
 import { hintCell, modelOf, puzzle } from '../src/engine/studio'
 
 const errors: string[] = []
@@ -175,22 +176,23 @@ test('chạm đúng món ở bốn góc: vừa khung, phóng 2,5 lần, góc ngh
   await corners('vừa khung')
   const tool = (name: string) => page.locator('.viewTools').getByRole('button', { name, exact: true }).click()
   await tool('Khung nhìn'); await tool('Xoay trái'); await tool('Khung nhìn'); await page.waitForTimeout(500)
-  await corners('nghiêng')
+  // Nghiêng 45° về bên trái thì thành tủ che cột trái, nên chỉ chạm các cột còn thấy.
+  await corners('nghiêng', [2, 5, 20, 23])
   await tool('Khung nhìn'); await tool('Toàn màn hình tủ'); await tool('Khung nhìn'); await page.waitForTimeout(500)
   await expect(page.locator('.studio header')).toBeHidden()
-  await corners('toàn màn hình')
+  await corners('toàn màn hình', [2, 5, 20, 23])
   const v = page.viewportSize()!
   await page.setViewportSize({ width: v.height, height: v.width }); await page.waitForTimeout(600)
-  await tool('Khung nhìn'); await tool('Thu lại'); await tool('Vừa khung'); await tool('Khung nhìn'); await page.waitForTimeout(500)
+  await tool('Khung nhìn'); await tool('Thu lại'); await tool('Vừa khung'); await page.locator('.viewTools').getByRole('button', { name: /Chính diện|Góc trước/ }).click(); await inWorld(page, 'w.front()'); await tool('Khung nhìn'); await page.waitForTimeout(500)
   await page.setViewportSize(v); await page.waitForTimeout(600)
-  // Phóng tối đa rồi kéo nền tới từng góc.
+  // Phóng tối đa rồi dời nền (chuột phải, hoặc hai ngón) tới từng góc.
   await tool('Khung nhìn'); for (let k = 0; k < 5; k++) await tool('Phóng to'); await tool('Khung nhìn'); await page.waitForTimeout(500)
   const box = (await canvas(page).boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   for (const [i, dx, dy] of [[0, 1, 1], [5, -1, 0], [23, 0, -1], [18, 1, 0]]) {
     for (let k = 0; k < 6; k++) {
       const q = await spot(page, i)
       if (q.x > box.x + 60 && q.x < box.x + box.width - 60 && q.y > box.y + 60 && q.y < box.y + box.height - 20) break
-      await page.mouse.move(mid.x, mid.y); await page.mouse.down(); await page.mouse.move(mid.x + dx * 60 + Math.sign(mid.x - q.x) * 90, mid.y + dy * 60 + Math.sign(mid.y - q.y) * 90, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(150)
+      await page.mouse.move(mid.x, mid.y); await page.mouse.down({ button: 'right' }); await page.mouse.move(mid.x + dx * 60 + Math.sign(mid.x - q.x) * 90, mid.y + dy * 60 + Math.sign(mid.y - q.y) * 90, { steps: 4 }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(150)
     }
     await corners('phóng 2,5', [i])
   }

@@ -179,7 +179,8 @@ function createWorld() {
     if (m !== 'may' && closetK > 0.5) {
       const s = frame.solid(o, d, bottom)
       if (s) {
-        const i = s.inside && !frame.plan.loose ? frame.cellAt(s.at[0], s.at[1], 0.12) : null
+        // Nhìn nghiêng thì tia chạm vách sau hoặc vách ngăn của ô bên cạnh; lấy điểm giữa chiều sâu để đúng ngăn mắt đang ngắm.
+        const mid = !s.inside || s.at[2] < -0.35 ? frame.through(o, d, 0, bottom) : null, p = mid ?? s.at, i = (s.inside || mid) && !frame.plan.loose ? frame.cellAt(p[0], p[1], 0.12) : null
         offer(s.t, i !== null ? (() => { const x = [...things.values()].find((q) => q.cell === i && q !== hand); return x ? { t: 'item', id: x.id } : { t: 'cell', i } })() : s.inside ? { t: 'tu', x: s.at[0], y: s.at[1] } : s.at[2] < 0 || Math.abs(s.at[0]) > frame.width / 2 - 0.02 ? { t: 'lung' } : { t: 'tu', x: s.at[0], y: s.at[1] })
       }
       for (const x of things.values()) {
@@ -411,7 +412,7 @@ function createWorld() {
     if (!drawn) drawn = true
     return !v.calm || run || !!hand || !!look
   }
-  let turned = 0
+  let turned = 0, rub: { x: number; y: number } | null = null
 
   const api = {
     on, orbit, pick, draw, pace,
@@ -542,8 +543,15 @@ function createWorld() {
     // ── Mochi
     tool(t: Tool) { tool = t; wand = comb = null; cat.feather = null; cat.treat = null; wake() },
     /** Tay hoặc lược đang ở điểm này. Trả về vùng chạm, null nếu trượt khỏi mèo. */
-    feel(px: number, py: number): Zone | null { const { o, d } = orbit.ray(px, py), h = mochi.hit(o, d, tool === 'luoc', cat.touching?.zone); cat.feel(h?.touch ?? null); comb = h && tool === 'luoc' ? [o[0] + d[0] * h.t, o[1] + d[1] * h.t, o[2] + d[2] * h.t] : null; wake(); return h?.touch.zone ?? null },
-    unfeel() { cat.feel(null); comb = null; wake() },
+    feel(px: number, py: number): Zone | null {
+      const { o, d } = orbit.ray(px, py), old = cat.touching
+      let h = mochi.hit(o, d, tool === 'luoc', old?.zone)
+      // Mèo dụi thì đầu đi, tay vẫn ở đó: chỉ đổi vùng hoặc tính là trượt khi chính ngón tay đã đi đủ xa.
+      const near = old && rub && Math.hypot(px - rub.x, py - rub.y) < (0.5 * orbit.H) / orbit.now.span
+      if (near && old.zone !== 'lung' && old.zone !== 'duoi') { if (!h) h = { t: 0, touch: { ...old } }; else if (h.touch.zone !== old.zone) h.touch.zone = old.zone }
+      else rub = h ? { x: px, y: py } : null
+      cat.feel(h?.touch ?? null); comb = h && tool === 'luoc' ? [o[0] + d[0] * h.t, o[1] + d[1] * h.t, o[2] + d[2] * h.t] : null; wake(); return h?.touch.zone ?? null },
+    unfeel() { rub = null; cat.feel(null); comb = null; wake() },
     /** Đưa cần câu hoặc bánh theo ngón tay, trong mặt phẳng đi qua mèo. */
     lure(px: number, py: number) {
       const { o, d } = orbit.ray(px, py), b = cat.world.bounds, y = tool === 'banh' ? cat.mouth()[1] : 0.55, k = (y + bottom - o[1]) / Math.min(-0.05, d[1]); let x = o[0] + d[0] * k, z = o[2] + d[2] * k
