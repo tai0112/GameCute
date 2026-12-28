@@ -40,7 +40,7 @@ export { SIZES }
 /** level = 0 nghĩa là bốc thăm. size là thứ tự trong SIZES. */
 export interface Config { mode: Mode; size: number; level: number }
 export type Phase = 'lobby' | 'loading' | 'countdown' | 'playing' | 'result'
-export interface SeatView { seat: number; name: string; badge: Badge; online: boolean; ready: boolean; loaded: boolean; left: boolean }
+export interface SeatView { seat: number; name: string; badge: Badge; online: boolean; ready: boolean; loaded: boolean; left: boolean; /** Mã các món Mây của bạn này đang mặc. */ look: string }
 export interface RoomView { code: string; phase: Phase; config: Config; host: number; seats: SeatView[]; notice: string }
 /** count là số món đã đặt, không nói đúng hay sai. bank là điểm các kệ đã chốt. Đi chợ: count là số đơn vị đã lấy đúng danh sách. */
 export interface Progress { seat: number; count: number; total: number; bank: number; round: number; finished: number | null; trip?: Trip }
@@ -73,12 +73,13 @@ export type Joined = Reply<{ seat: number; key: string; room: RoomView; match: M
 
 export interface ToServer {
   time: (ack: (now: number) => void) => void
-  create: (p: { name: string; badge: Badge; data: string }, ack: (r: Joined) => void) => void
-  join: (p: { code: string; name: string; badge: Badge; data: string }, ack: (r: Joined) => void) => void
+  create: (p: { name: string; badge: Badge; data: string; look?: string }, ack: (r: Joined) => void) => void
+  join: (p: { code: string; name: string; badge: Badge; data: string; look?: string }, ack: (r: Joined) => void) => void
   resume: (p: { code: string; key: string; data: string }, ack: (r: Joined) => void) => void
   sync: (ack: (r: { room: RoomView; match: MatchView | null } | null) => void) => void
   config: (c: Config) => void
   ready: (on: boolean) => void
+  look: (look: string) => void
   loaded: (match: string) => void
   op: (op: Op, ack: (r: OpAck) => void) => void
   heart: () => void

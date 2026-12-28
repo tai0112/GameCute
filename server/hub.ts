@@ -117,7 +117,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
       if (++q.made > 30 || rooms.size >= MAX_ROOMS) return ack({ ok: false, error: 'Đang có nhiều phòng quá. Bạn đợi một phút rồi thử lại nhé.' })
       quit()
       const room = makeRoom()
-      const seat = room.join(p.name, p.badge, now())
+      const seat = room.join(p.name, p.badge, now(), p.look)
       ack(typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
     })
     on('join', (p, ack) => {
@@ -127,7 +127,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
       const room = rooms.get(String(p.code))
       if (!room) { q.bad++; return ack({ ok: false, error: 'Không tìm thấy phòng này. Bạn xem lại mã sáu số nhé.' }) }
       quit()
-      const seat = room.join(p.name, p.badge, now())
+      const seat = room.join(p.name, p.badge, now(), p.look)
       ack(typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
     })
     on('resume', (p, ack) => {
@@ -141,6 +141,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     on('sync', (ack) => ack(s.data.room ? { room: s.data.room.view(), match: s.data.room.matchView(s.data.seat!) } : null))
     on('config', (c) => withRoom((r, seat) => r.setConfig(seat, c)))
     on('ready', (v) => withRoom((r, seat, t) => r.ready(seat, v, t)))
+    on('look', (v) => withRoom((r, seat) => { if (s.data.hearts >= 1) { s.data.hearts -= 0.5; r.dress(seat, v) } }))
     on('loaded', (id) => withRoom((r, seat, t) => r.loaded(seat, id, t)))
     on('op', (o, ack) => { if (typeof ack === 'function') ack(s.data.room ? s.data.room.op(s.data.seat!, o, now()) : { ok: false, reason: 'old', rev: 0 }) })
     on('heart', () => withRoom((r, seat) => { if (s.data.hearts >= 1) { s.data.hearts--; io.to(r.code).volatile.emit('heart', seat) } }))

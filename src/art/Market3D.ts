@@ -1,124 +1,205 @@
 import * as T from 'three'
-import { NODES, walkAt, ZONES, type Fair, type Place, type Trip } from '../../shared/market'
+import { NODES, walkAt, ZONES, type Fair, type Place, type Trip, type ZoneId } from '../../shared/market'
+import { Cat } from '../engine/cat'
+import { clamp, deg, hitBall, hitBox, nearest, Orbit, type V3 } from '../engine/orbit'
+import type { Outfit } from '../engine/outfit'
+import { DOLL_CAPS, makeDoll, TALL, type Doll, type Load, type Mood, type Move } from './doll'
+import { gl, mount } from './gl'
 import { GOODS } from './goods'
-import { makeMochi } from './mochi'
-import type { Finish, Geo } from './models'
-import { makeKit, Pace, Pile, Soft } from './three'
+import { CAT_CAPS, makeMochi } from './mochi'
+import { UNIT, type Finish, type Geo } from './models'
+import { mat } from './rig'
+import { Pile, Soft } from './three'
 
-export interface Walker { seat: number; color: string; trip: Trip; me: boolean }
-const TILT = 0.92, STAND_W = 2.5
+export interface Walker { seat: number; color: string; trip: Trip; me: boolean; look: string; outfit: Outfit; load: Load[]; mood: Mood; wave: boolean }
+export type Pick = { t: 'mon'; sku: string; zone: ZoneId } | { t: 'khu'; zone: Place } | { t: 'meo' } | null
+export interface Sign { zone: Place; x: number; y: number; brief: boolean }
+/** Góc mặc định giữ nguyên như bản cũ. */
+const TILT = 0.92, STAND_W = 2.5, SIZE = 0.37
 /** Tâm quầy hàng, nằm sát chỗ đứng của khu. */
 const stand = (z: Place) => { const [x, y] = NODES[z]; return { x: Math.sign(x) * (Math.abs(x) + 1.65), z: y - 0.25 } }
+const turnTo = (z: Place) => (z === 'quay' ? 0 : z === 'cua' ? 1.1 : Math.sign(NODES[z][0]) * 1.02)
 
-/** Chợ nhìn từ trên cao, máy quay cố định. Người đi được nội suy ngay trên máy từ hành trình của máy chủ. */
-export function createMarket(canvas: HTMLCanvasElement, now: () => number, events: { onDraw: () => void; onLost: () => void; onLayout: () => void }) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true })
-  renderer.toneMapping = T.NoToneMapping
-  const pace = new Pace(() => renderer.setPixelRatio(pace.dpr))
-  renderer.setPixelRatio(pace.dpr)
-  const kit = makeKit(), scene = new T.Scene(), camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 80)
+/** Đội hình khi cùng đi một lối, và chỗ đứng khi nhiều bạn ở cùng một nơi. Chỉ là hình vẽ, không đổi quyền lấy hàng. */
+const LANE = [[-0.3, 0.34], [0.34, 0.3], [-0.34, -0.36], [0.3, -0.4]] as const
+function spread(z: Place, i: number, n: number): [number, number] {
+  if (z === 'cua') return [[-0.35, -0.75], [0.65, -0.62], [-0.3, 0.42], [0.72, 0.5]][i] as [number, number]
+  if (z === 'quay') return [(i - (n - 1) / 2) * 0.86, -0.1]
+  return n < 2 ? [0, 0] : [i % 2 ? -Math.sign(NODES[z][0]) * 0.86 : Math.sign(NODES[z][0]) * 0.05, (i - (n - 1) / 2) * 0.68]
+}
+
+/** Một người đi chợ: giữ nhịp chân, hướng và chỗ đứng riêng theo mã ghế, không tạo lại khi có gói mạng. */
+class Shopper {
+  doll: Doll = makeDoll(); worn = ''; x = 0; z = 0; yaw = 0; ox = 0; oz = 0; fresh = true; pickAt = -1e4; sadAt = -1e4
+  move: Move = { dist: 0, go: 0, turn: 0, up: 0, mood: 0, reach: 0, wave: 0, basket: null, small: false }
+  constructor() { this.doll.root.rotation.order = 'YXZ' }
+}
+
+/** Chợ 3D xoay được, dùng chung bộ vẽ với cả game. Vị trí người đi tính từ hành trình của máy chủ. */
+export function createMarket(host: HTMLElement, now: () => number, events: { onDraw: () => void; onLost: () => void; onSigns: (s: Sign[]) => void }) {
+  const { kit, renderer, pace } = gl(), scene = new T.Scene(), camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 160), orbit = new Orbit()
+  orbit.low = deg(25); orbit.high = deg(80); Object.assign(orbit.goal, { yaw: 0, pitch: TILT }); orbit.snap()
   scene.background = new T.Color('#e4f5e6')
-  const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), B = new T.Matrix4(), L = new T.Matrix4()
-  const mat = (x: number, y: number, z: number, w: number, h: number, d: number, rx = 0, rz = 0) => M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, 0, rz)), S.set(w, h, d))
-  const room = { ball: 260, bead: 160, slab: 60, box: 260, tube: 260, cone: 90, heart: 160, star: 130, slant: 0 }
+  const B = new T.Matrix4(), L = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3()
+  const room: Partial<Record<Geo, number>> = { ball: 330, bead: 180, slab: 60, box: 330, tube: 280, cone: 90, heart: 180, star: 130, frill: 8, torus: 8 }
   // Hàng và quầy chỉ ghi một lần cho mỗi sơ đồ; người đi ghi mỗi khung.
-  const still = new Pile(kit, scene, room), busy = new Pile(kit, scene, { ball: 24, tube: 12, cone: 8, heart: 8, bead: 24 })
-  const ground = new Soft(scene, 90, 0), shade = new Soft(scene, 8, 1)
-  const mochi = makeMochi(kit, scene)
-  let zones: Place[] = [], walkers: Walker[] = [], calm = false, light = false, cheer = -5000, frame = 0, last = 0, prev = 0, lost = false, drawn = false, W = 1, H = 1, depth = 11, mid = 0.8
+  const still = new Pile(kit, scene, room), busy = new Pile(kit, scene, Object.fromEntries(Object.entries(DOLL_CAPS).map(([g, n]) => [g, n * 4 + 4])))
+  const ground = new Soft(scene, 90, 0), shade = new Soft(scene, 16, 1)
+  // Mochi ngồi trên quầy, thu nhỏ theo cả nhóm.
+  const perch = new T.Group(), fur = new Pile(kit, perch, CAT_CAPS), dim = new Soft(perch, 4, 1), mochi = makeMochi(), cat = new Cat({ spots: { tham: { x: 0, z: 0, y: 0, lie: false } }, hub: { x: 0, z: 0 }, bounds: { x0: -1, x1: 1, z0: -1, z1: 1 }, posts: [] })
+  perch.position.set(0.42, 0.94, 6); perch.scale.setScalar(0.5); scene.add(perch); cat.put({ x: 0, z: 0, y: 0, lie: false }, 0); cat.still = true
+  const people = new Map<number, Shopper>(), goods: { sku: string; zone: ZoneId; lo: V3; hi: V3 }[] = []
+  let zones: Place[] = [], walkers: Walker[] = [], calm = false, light = false, prev = 0, depth = 11, mid = 0.8, fitted = true, told = '', flash = { sku: '', t: -1e4 }, target: Place = 'cua'
 
   function lay(f: Fair) {
-    zones = [...f.zones]
+    zones = [...f.zones]; goods.length = 0
     const rows = zones.length / 2, back = Math.min(...zones.map((z) => NODES[z][1])) - 2.2
     depth = 6.6 - back; mid = (6.6 + back) / 2
     still.begin(); ground.begin()
-    const put = (g: Geo, c: string, x: number, y: number, z: number, w: number, h: number, d: number, fin: Finish = 'gloss', rx = 0, rz = 0) => still.add(g, mat(x, y, z, w, h, d, rx, rz), c, fin)
-    put('slab', '#dff0d8', 0, -0.35, mid, 60, 0.2, 60, 'matte')
+    const put = (g: Geo, c: string, x: number, y: number, z: number, w: number, h: number, d: number, fin: Finish = 'gloss', rx = 0, rz = 0, ry = 0) => still.add(g, mat(x, y, z, w, h, d, rx, ry, rz), c, fin)
+    put('slab', '#dff0d8', 0, -0.35, mid, 90, 0.2, 90, 'matte')
     put('box', '#fff3e4', 0, -0.2, mid + 0.1, 9.6, 0.36, depth + 0.6, 'matte')
     // Lối đi giữa thông thoáng và các nhánh vào khu.
     put('slab', '#ffe0cf', 0, -0.01, (back + 7.4) / 2, 1.5, 0.05, 7.2 - back, 'matte')
     for (const z of zones) { const [x, y] = NODES[z]; put('slab', '#ffe9dc', x / 2 + Math.sign(x) * 0.3, -0.01, y, 1.6, 0.045, 1.2, 'matte') }
     put('slab', '#ffe9dc', -1.6, -0.01, 4.5, 3.2, 0.045, 1.2, 'matte')
     for (const zone of f.zones) {
-      const { x, z } = stand(zone), color = ZONES[zone].color, goods = f.shelves[zone]!, cols = goods.length > 4 ? 3 : 2
+      const { x, z } = stand(zone), color = ZONES[zone].color, list = f.shelves[zone]!, cols = list.length > 4 ? 3 : 2
       ground.add('blob', mat(x, 0.02, z + 0.1, STAND_W * 1.35, 2.7, 1, -Math.PI / 2), '#8a5a4e', 0.35)
-      put('box', '#ffeedd', x, 0.36, z, STAND_W, 0.72, 1.5); put('box', color, x, 0.36, z + 0.76, STAND_W - 0.2, 0.5, 0.08)
+      put('box', '#ffeedd', x, 0.36, z, STAND_W, 0.72, 1.5); put('box', color, x, 0.36, z + 0.76, STAND_W - 0.2, 0.5, 0.08); put('heart', '#fffaf4', x, 0.36, z + 0.82, 0.3, 0.3, 0.06)
+      // Hông và lưng quầy cũng được trang trí để xoay ra sau vẫn đẹp.
+      for (const q of [-1, 1]) put('box', color, x + q * (STAND_W / 2 + 0.01), 0.36, z, 0.06, 0.5, 1.3)
+      put('box', color, x, 0.62, z - 0.78, STAND_W - 0.2, 0.98, 0.08); put('heart', '#fffaf4', x, 0.66, z - 0.84, 0.42, 0.42, 0.08, 'gloss', 0, 0, Math.PI); for (const q of [-0.75, 0.75]) put('bead', '#fffaf4', x + q, 0.66, z - 0.83, 0.16, 0.16, 0.06)
       put('box', '#fff8ef', x, 0.74, z + 0.3, STAND_W + 0.06, 0.08, 0.95); put('box', '#ffeedd', x, 0.95, z - 0.45, STAND_W, 0.6, 0.62); put('box', '#fff8ef', x, 1.27, z - 0.45, STAND_W + 0.06, 0.08, 0.7)
       // Mái sọc thấp phía sau, không che hàng.
       for (let i = 0; i < 6; i++) put('ball', i % 2 ? '#fffaf4' : color, x + (i - 2.5) * 0.42, 1.52, z - 0.95, 0.46, 0.34, 0.6)
       for (const q of [-1, 1]) put('tube', '#f3c069', x + q * 1.16, 0.8, z - 0.95, 0.08, 1.6, 0.08, 'metal')
-      goods.forEach((sku, i) => {
-        const g = GOODS.get(sku)!, row = Math.floor(i / cols), k = 0.68 / Math.max(0.8, g.w)
-        B.compose(P.set(x + (i % cols - (cols - 1) / 2) * (STAND_W / cols), row ? 0.79 : 1.31, row ? z + 0.36 : z - 0.42), Q.identity(), S.setScalar(k))
-        for (const p of g.parts) still.add(p.geo, L.multiplyMatrices(B, mat(p.at[0], p.at[1], p.at[2], ...p.size, p.rx, p.rz)), p.color, p.finish)
+      list.forEach((sku, i) => {
+        const g = GOODS.get(sku)!, row = Math.floor(i / cols), k = 0.68 / Math.max(0.8, g.w), at: V3 = [x + (i % cols - (cols - 1) / 2) * (STAND_W / cols), row ? 0.79 : 1.31, row ? z + 0.36 : z - 0.42], w = Math.max(0.3, (g.w * k) / 2), d = Math.max(0.26, (g.d * k) / 2)
+        goods.push({ sku, zone, lo: [at[0] - w, at[1] - 0.04, at[2] - d], hi: [at[0] + w, at[1] + Math.max(0.5, g.h * k), at[2] + d] })
+        B.compose(P.set(...at), Q.identity(), S.setScalar(k))
+        for (const p of g.parts) still.add(p.geo, L.multiplyMatrices(B, mat(p.at[0], p.at[1], p.at[2], ...p.size, p.rx, 0, p.rz)), p.color, p.finish)
       })
     }
     // Quầy thu ngân ở dưới giữa, cửa vào bên trái.
     ground.add('blob', mat(0, 0.02, 6, 4, 1.9, 1, -Math.PI / 2), '#8a5a4e', 0.35)
-    put('box', '#ffd3de', 0, 0.42, 6, 3, 0.84, 0.95); put('box', '#fff8ef', 0, 0.88, 6, 3.16, 0.12, 1.1); put('heart', '#ff7fa5', 0, 0.4, 6.5, 0.5, 0.5, 0.1); put('box', '#c9b3f5', -0.95, 1.14, 5.95, 0.6, 0.44, 0.5); put('box', '#fffaf4', -0.95, 1.42, 5.9, 0.5, 0.3, 0.1); put('tube', '#f3c069', 1.2, 1.0, 6.1, 0.3, 0.14, 0.3, 'metal')
-    put('box', '#ffc77a', -4.1, 0.7, 5.4, 0.2, 1.5, 1.7); put('box', '#fff6e8', -3.98, 0.62, 5.4, 0.08, 1.1, 1.2)
+    put('box', '#ffd3de', 0, 0.42, 6, 3, 0.84, 0.95); put('box', '#fff8ef', 0, 0.88, 6, 3.16, 0.12, 1.1); for (const s of [-1, 1]) { put('heart', '#ff7fa5', 0, 0.4, 6 + s * 0.5, 0.5, 0.5, 0.1, 'gloss', 0, 0, s < 0 ? Math.PI : 0); put('box', '#ffeef3', s * 0.95, 0.42, 6 + 0.49, 0.6, 0.44, 0.04); put('box', '#ffeef3', s * 0.95, 0.42, 6 - 0.49, 0.6, 0.44, 0.04) }
+    put('box', '#c9b3f5', -0.95, 1.14, 5.95, 0.6, 0.44, 0.5); put('box', '#fffaf4', -0.95, 1.42, 5.9, 0.5, 0.3, 0.1); put('tube', '#f3c069', 1.2, 1.0, 6.1, 0.3, 0.14, 0.3, 'metal')
+    put('box', '#ffc77a', -4.1, 0.7, 5.4, 0.2, 1.5, 1.7); for (const s of [-1, 1]) put('box', '#fff6e8', -4.1 + s * 0.12, 0.62, 5.4, 0.08, 1.1, 1.2)
     ground.add('panel', mat(-3.2, 0.03, 5.4, 1.3, 1.3, 1, -Math.PI / 2), '#ff9dbb', 0.5)
-    for (let i = 0; i <= rows; i++) for (const s of [-1, 1]) { const z = back + 0.6 + i * 2.8, x = s * 4.55; put('tube', '#f3dcb8', x, 0.16, z, 0.42, 0.32, 0.42); put('ball', '#8fd0a0', x, 0.55, z, 0.62, 0.66, 0.62); put('bead', '#ff9dbb', x + 0.1, 0.8, z + 0.2, 0.14, 0.14, 0.14) }
-    still.end(); ground.end()
-    mochi.group.position.set(0.35, 0.94, 5.95); mochi.group.scale.setScalar(0.72)
-    resize(); request()
+    for (let i = 0; i <= rows; i++) for (const s of [-1, 1]) { const z = back + 0.6 + i * 2.8, x = s * 4.55; put('tube', '#f3dcb8', x, 0.16, z, 0.42, 0.32, 0.42); put('ball', '#8fd0a0', x, 0.55, z, 0.62, 0.66, 0.62); for (const q of [-1, 1]) put('bead', '#ff9dbb', x + q * 0.1, 0.8, z + q * 0.2, 0.14, 0.14, 0.14) }
+    still.end(); ground.end(); resize(orbit.W, orbit.H); told = ''; wake()
   }
-  function resize() {
-    W = canvas.clientWidth; H = canvas.clientHeight
-    if (!W || !H) return
-    renderer.setSize(W, H, false)
-    const tall = depth * Math.sin(TILT) + 1.6, wide = 9.9, span = Math.max(tall, wide / (W / H))
-    camera.top = span / 2; camera.bottom = -span / 2; camera.right = (span * W) / H / 2; camera.left = -camera.right
-    camera.position.set(0, Math.sin(TILT) * 30, mid + Math.cos(TILT) * 30); camera.lookAt(0, 0.45, mid); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
-    events.onLayout()
-    if (!lost) { cancelAnimationFrame(frame); frame = 0; draw(performance.now()) }
+  // ───── Máy quay
+  function fit() {
+    const g = orbit.goal, c = Math.abs(Math.cos(g.yaw)), s = Math.abs(Math.sin(g.yaw)), wide = c * 9.9 + s * (depth + 0.4), deep = s * 9.6 + c * depth
+    // Giữ đúng cỡ của bản cũ ở góc mặc định; góc thấp cần thêm chỗ cho đầu nhân vật.
+    const span = Math.max(deep * Math.sin(g.pitch) + 1.0 + 1.6 * Math.cos(g.pitch), wide / (orbit.W / orbit.H))
+    orbit.fly({ x: 0, y: 0.45, z: mid, span }); orbit.near = Math.min(span, 4); orbit.far = Math.max(span * 1.5, 12); fitted = true
   }
-  const observer = new ResizeObserver(resize)
-  observer.observe(canvas)
-  const request = () => { if (!frame && !document.hidden && !lost) frame = requestAnimationFrame(draw) }
-  const wake = () => { last = 0; if (document.hidden) { cancelAnimationFrame(frame); frame = 0 } else request() }
-  const onLost = (e: Event) => { e.preventDefault(); lost = true; events.onLost() }, onBack = () => { lost = false; request() }
-  document.addEventListener('visibilitychange', wake); canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onBack)
+  const clampAim = () => { const g = orbit.goal; g.x = clamp(g.x, -4.6, 4.6); g.z = clamp(g.z, mid - depth / 2, mid + depth / 2); fitted = false }
+  function resize(w: number, h: number) { const first = orbit.W === 1; orbit.W = w; orbit.H = h; if (fitted) { fit(); if (first) orbit.snap(); else Object.assign(orbit.now, { span: orbit.goal.span, x: orbit.goal.x, y: orbit.goal.y, z: orbit.goal.z }) } told = '' }
+  function lens() {
+    const a = orbit.now, o = orbit.out(), h = a.span / 2, w = (h * orbit.W) / orbit.H
+    camera.left = -w; camera.right = w; camera.top = h; camera.bottom = -h
+    camera.position.set(a.x + o[0] * orbit.reach, a.y + o[1] * orbit.reach, a.z + o[2] * orbit.reach); camera.lookAt(a.x, a.y, a.z); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+  }
+  /** Biển tên theo máy quay; biển chồng nhau thì biển sau rút gọn còn biểu tượng. */
+  function signs() {
+    if (!zones.length) return
+    const o = orbit.out(), n = Math.hypot(o[0], o[2]) || 1, all = [...zones, 'quay' as const].map((zone) => {
+      const c = zone === 'quay' ? { x: 0, z: 6 } : stand(zone), hx = zone === 'quay' ? 1.5 : 1.3, hz = zone === 'quay' ? 0.6 : 0.85, k = Math.min(hx / Math.max(1e-6, Math.abs(o[0] / n)), hz / Math.max(1e-6, Math.abs(o[2] / n))), p = orbit.project([c.x + (o[0] / n) * k, 0.2, c.z + (o[2] / n) * k])
+      return { zone: zone as Place, x: clamp(p.x, 24, orbit.W - 24), y: clamp(p.y + 5, 14, orbit.H - 14), brief: false, depth: p.depth }
+    }).sort((a, b) => Number(b.zone === target) - Number(a.zone === target) || b.depth - a.depth)
+    const done: typeof all = [], size = (s: (typeof all)[number]) => (s.brief ? 19 : s.zone === 'quay' ? 40 : 44)
+    for (const s of all) {
+      const hits = () => done.some((d) => Math.abs(d.x - s.x) < size(d) + size(s) && Math.abs(d.y - s.y) < 26)
+      if (hits()) s.brief = true
+      for (let i = 0; i < 3 && hits(); i++) s.y += s.y > orbit.H - 40 ? -26 : 26
+      if (!s.brief) s.x = clamp(s.x, 48, orbit.W - 48)
+      done.push(s)
+    }
+    const out = done.map(({ zone, x, y, brief }) => ({ zone, x: Math.round(x), y: Math.round(y), brief })), key = JSON.stringify(out)
+    if (key !== told) { told = key; events.onSigns(out) }
+  }
+  /** Vật gần máy nhất nằm trên tia nhìn. Quầy và mái chắn nên không chọn xuyên từ phía sau. */
+  function pick(px: number, py: number): Pick {
+    const { o, d } = orbit.ray(px, py); let best = Infinity, hit: Pick = null
+    const offer = (t: number | null, h: Pick) => { if (t !== null && t < best) { best = t; hit = h } }
+    for (const g of goods) offer(hitBox(o, d, g.lo, g.hi), { t: 'mon', sku: g.sku, zone: g.zone })
+    for (const zone of zones) {
+      const { x, z } = stand(zone), w = STAND_W / 2
+      offer(hitBox(o, d, [x - w, 0, z - 0.8], [x + w, 0.76, z + 0.8]), { t: 'khu', zone }); offer(hitBox(o, d, [x - w, 0.7, z - 0.8], [x + w, 1.3, z - 0.12]), { t: 'khu', zone }); offer(hitBox(o, d, [x - w - 0.05, 1.32, z - 1.25], [x + w + 0.05, 1.7, z - 0.72]), { t: 'khu', zone })
+    }
+    offer(hitBox(o, d, [-1.6, 0, 5.4], [1.6, 0.94, 6.55]), { t: 'khu', zone: 'quay' }); offer(hitBall(o, d, [0.42, 1.35, 6], 0.5), { t: 'meo' })
+    if (!hit) {
+      // Chạm nền: chọn khu gần nhất nếu đủ gần, như bấm vào lối đi dẫn tới khu đó.
+      const t = (0 - o[1]) / Math.min(-1e-6, d[1]), x = o[0] + d[0] * t, z = o[2] + d[2] * t, near = [...zones, 'quay' as const].map((q) => ({ q, d: Math.hypot(NODES[q][0] - x, NODES[q][1] - z) })).sort((a, b) => a.d - b.d)[0]
+      if (near && near.d < 1.1) hit = { t: 'khu', zone: near.q }
+    }
+    return hit
+  }
 
-  function draw(t: number) {
-    frame = 0
-    if (lost || !zones.length) return
-    if (last) pace.add(t - last)
-    last = t
+  // ───── Mỗi khung
+  function draw(t: number): boolean {
+    if (!zones.length) return true
     const at = now(), local = performance.now(), going = walkers.some((w) => w.trip.end > at)
-    if ((light || pace.level === 3 || (!going && local - cheer > 900)) && t - prev < 30) { request(); return }
-    prev = t
+    if ((light || pace.level === 3) && t - prev < 30) return true
+    const dt = Math.min(64, t - prev || 16), first = !prev, s = dt / 1000; prev = t
+    const run = orbit.step(dt, calm); lens(); signs()
     busy.begin(); shade.begin()
-    walkers.forEach((w, i) => {
-      const { at: [x, z] } = walkAt(w.trip, at), moving = w.trip.end > at, hop = moving && !calm ? Math.abs(Math.sin(local * 0.012 + i)) * 0.12 : 0
-      // Đứng cùng chỗ thì xếp lệch nhau một chút, không ai chắn ai.
-      const o = moving ? 0 : (i - (walkers.length - 1) / 2) * 0.42, k = w.me ? 1 : 0.72, X = x + o, Z = z + (w.me ? 0.15 : -0.05)
-      shade.add('blob', mat(X, 0.05, Z, 0.75 * k, 0.6 * k, 1, -Math.PI / 2), '#6b3f58', 0.45)
-      if (w.me) shade.add('ring', mat(X, 0.05, Z, 0.95, 0.95, 1, -Math.PI / 2), w.color, 0.9)
-      const put = (g: Geo, c: string, dx: number, y: number, dz: number, a: number, b: number, d: number) => busy.add(g, mat(X + dx * k, hop + y * k, Z + dz * k, a * k, b * k, d * k), c, 'gloss')
-      put('cone', w.color, 0, 0.32, 0, 0.56, 0.62, 0.5); put('ball', '#fff0dc', 0, 0.78, 0, 0.56, 0.5, 0.5); for (const s of [-1, 1]) { put('ball', w.color, s * 0.17, 1.02, 0, 0.17, 0.26, 0.12); put('bead', '#4d2f45', s * 0.11, 0.8, 0.24, 0.07, 0.09, 0.05) }
-      put('heart', '#ffffff', 0, 0.36, 0.24, 0.2, 0.2, 0.07)
-    })
+    const px = (orbit.H / orbit.now.span) * TALL * SIZE, stay = new Map<string, number[]>()
+    for (const w of walkers) if (w.trip.end <= at) stay.set(w.trip.to, [...(stay.get(w.trip.to) ?? []), w.seat])
+    for (const w of walkers) {
+      let p = people.get(w.seat); if (!p) people.set(w.seat, (p = new Shopper()))
+      if (p.worn !== w.look) { p.worn = w.look; p.doll.dress(w.outfit, null) }
+      const moving = w.trip.end > at, m = p.move, ease = (v: number, to: number, k: number) => (calm || p!.fresh ? to : v + (to - v) * (1 - Math.exp(-s * k)))
+      // Góc rẽ được bo nhẹ bằng trung bình hai mốc thời gian; điểm đầu, điểm cuối và thời gian không đổi.
+      const a = walkAt(w.trip, at - 70).at, b = walkAt(w.trip, at + 70).at, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ahead = walkAt(w.trip, at + 150).at, behind = walkAt(w.trip, at - 50).at
+      // Đứng cùng chỗ thì xếp hàng lệch nhau, không ai chắn ai.
+      const row = stay.get(w.trip.to) ?? [], [sx, sz] = moving ? LANE[w.seat % 4] : spread(w.trip.to, row.indexOf(w.seat), row.length)
+      p.ox = ease(p.ox, sx, 6); p.oz = ease(p.oz, sz, 6)
+      const X = x + p.ox, Z = z + p.oz, far = Math.hypot(X - p.x, Z - p.z), jump = p.fresh || far > 1.5
+      const dx = ahead[0] - behind[0], dz = ahead[1] - behind[1], want = moving && Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : turnTo(w.trip.to)
+      p.yaw = jump || calm ? want : p.yaw + (nearest(p.yaw, want) - p.yaw) * (1 - Math.exp(-s * (moving ? 13 : 8)))
+      if (!jump) m.dist += far
+      p.x = X; p.z = Z; p.fresh = false
+      m.go = calm ? (moving ? 0.6 : 0) : ease(m.go, moving ? Math.min(1, far / Math.max(1e-3, s) / 3) : 0, 11)
+      const reach = clamp(1 - Math.abs((local - p.pickAt) / 260 - 1), 0, 1), sad = local - p.sadAt < 2600
+      m.reach = moving ? 0 : reach * reach * (3 - 2 * reach); m.wave = ease(m.wave, w.wave && !moving ? 1 : 0, 7)
+      // Đầu quay về hướng sắp đi trước, thân xoay theo sau; đứng thì liếc nhìn hàng rồi nhìn về phía máy quay.
+      const look = moving ? clamp(nearest(0, want - p.yaw), -0.6, 0.6) : clamp(nearest(0, orbit.now.yaw - p.yaw) * 0.38, -0.55, 0.55); m.turn = ease(m.turn, look, 9)
+      // Máy quay ở trên cao nên hơi ngẩng mặt để luôn thấy mắt.
+      m.up = 0.42 * Math.sin(orbit.now.pitch) * Math.max(0.25, Math.cos(nearest(0, orbit.now.yaw - p.yaw)))
+      m.mood = sad ? 2 : w.wave || w.mood === 1 || (local - p.pickAt > 200 && local - p.pickAt < 1500) ? 1 : moving ? 0 : w.mood; m.small = px < 62; m.basket = { load: w.load, color: w.color, mark: w.seat }
+      const r = p.doll.root; r.position.set(X, 0.03, Z); r.rotation.y = p.yaw; r.scale.setScalar(UNIT * SIZE * (w.me ? 1 : 0.94))
+      shade.add('ring', mat(X, 0.045, Z, 1.02, 1.02, 1, -Math.PI / 2), w.color, w.me ? 0.95 : 0.7)
+      p.doll.draw(busy, shade, local, 0, calm, m)
+      if (w.me) { const y = p.doll.top + 0.36 + (calm ? 0 : Math.sin(local / 320) * 0.05); busy.add('tip', mat(X, y, Z, 0.24, 0.26, 0.24, Math.PI, orbit.now.yaw), w.color, 'gloss'); busy.add('bead', mat(X, y + 0.16, Z, 0.17, 0.17, 0.17), '#ffffff', 'gloss') }
+    }
+    for (const id of people.keys()) if (!walkers.some((w) => w.seat === id)) people.delete(id)
+    const q = clamp(1 - (local - flash.t) / 420, 0, 1), g = q ? goods.find((x) => x.sku === flash.sku) : null
+    if (g) shade.add('ring', mat((g.lo[0] + g.hi[0]) / 2, g.lo[1] + 0.06, (g.lo[2] + g.hi[2]) / 2, 0.75 + (1 - q) * 0.35, 0.75 + (1 - q) * 0.35, 1, -Math.PI / 2), '#a43e66', q)
     busy.end(); shade.end()
-    const jump = mochi.live(local, calm, 0, cheer)
-    mochi.group.position.y = 0.94 + jump * 0.45
+    if (!calm || !cat.quiet || first) { cat.tick(s); cat.events.length = 0; fur.begin(); dim.begin(); mochi.draw(cat, fur, dim, calm, 0); fur.end(); dim.end() }
     renderer.render(scene, camera)
-    if (!drawn) { drawn = true; events.onDraw() }
-    if (!calm || going) request(); else last = 0
+    return !calm || going || run || !cat.quiet || q > 0
   }
+  const m = mount(host, { resize, draw, ready: () => zones.length > 0 }, { draw: events.onDraw, lost: events.onLost })
+  const wake = () => m.request()
   return {
-    lay,
-    set(w: Walker[], c: boolean, l: boolean) { walkers = w; calm = c; light = l; request() },
-    cheer() { cheer = performance.now(); request() },
-    /** Chỗ đặt biển tên của một khu trên khung vẽ. */
-    locate(z: Place) { const p = z === 'quay' ? P.set(0, 0.2, 6.75) : z === 'cua' ? P.set(-3.4, 1.5, 5.2) : P.set(stand(z).x, 0.2, stand(z).z + 1.08); p.project(camera); return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H } },
-    stats: () => pace.stats(renderer),
-    dispose() {
-      observer.disconnect(); cancelAnimationFrame(frame); lost = true
-      document.removeEventListener('visibilitychange', wake); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack)
-      still.dispose(); busy.dispose(); ground.dispose(); shade.dispose(); mochi.dispose(); kit.dispose(); renderer.dispose()
-      setTimeout(() => { if (!canvas.isConnected) renderer.forceContextLoss() })
-    },
+    canvas: m.canvas, orbit, wake, fit: () => { fit(); wake() }, clamp: clampAim, pick, lay,
+    front: () => { orbit.fly({ yaw: 0, pitch: TILT }); fit(); wake() }, rotate: (a: number) => { orbit.fly({ yaw: orbit.goal.yaw + a }); if (fitted) fit(); wake() }, zoom: () => 1,
+    set(w: Walker[], c: boolean, l: boolean, to: Place) { walkers = w; calm = c; light = l; if (to !== target) { target = to; told = '' } wake() },
+    /** Người chơi vừa lấy một món: với tay ngay, không chờ máy chủ; món chỉ vào giỏ khi đã xác nhận. */
+    reach(seat: number, sku?: string) { const p = people.get(seat); if (p) p.pickAt = performance.now(); if (sku) flash = { sku, t: performance.now() }; wake() },
+    puzzled(seat: number) { const p = people.get(seat); if (p) p.sadAt = performance.now(); wake() },
+    cheer() { cat.cheer(); wake() },
+    /** Cho kiểm thử: vị trí trên khung vẽ của một món hoặc một khu. */
+    locate(id: string) { const g = goods.find((x) => x.sku === id), c = g ? ([(g.lo[0] + g.hi[0]) / 2, (g.lo[1] + g.hi[1]) / 2, (g.lo[2] + g.hi[2]) / 2] as V3) : ((s) => [s.x, 0.3, s.z] as V3)(id === 'quay' ? { x: 0, z: 6 } : stand(id as Place)); return orbit.project(c) },
+    people: () => [...people].map(([seat, p]) => ({ seat, x: p.x, z: p.z, yaw: p.yaw, go: p.move.go, dist: p.move.dist, load: p.move.basket?.load.length ?? 0 })), feet: (seat: number) => people.get(seat)?.doll.feet() ?? [],
+    stats: () => ({ ...pace.stats(renderer), dropped: still.dropped + busy.dropped + fur.dropped }),
+    dispose() { m.stop(); for (const p of [still, busy, fur]) p.dispose(); for (const s of [ground, shade, dim]) s.dispose() },
   }
 }
 export type Market = ReturnType<typeof createMarket>

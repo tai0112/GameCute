@@ -113,7 +113,7 @@ function createWorld() {
   /** Khung vừa khít cho từng kiểu xem, giữ nguyên góc đang nhìn. */
   function fit(mode: Mode): Aim {
     const a = aspect(), g = orbit.goal, keep = { yaw: g.yaw, pitch: g.pitch }
-    if (mode === 'phong') { const b = hall!.box, w = b.x1 - b.x0, d = b.z1 - b.z0, wide = (w * 0.78 + d * 0.62) * (a < 0.8 ? 0.94 : 1); return { ...keep, x: (b.x0 + b.x1) / 2, y: bottom + (a < 0.8 ? 2 : 3), z: (b.z0 + b.z1) / 2, span: Math.max(wide / a, 14.6) } }
+    if (mode === 'phong') { const b = hall!.box, w = b.x1 - b.x0, d = b.z1 - b.z0, wide = (w * 0.78 + d * 0.62) * (a < 0.8 ? 0.87 : 1); return { ...keep, x: (b.x0 + b.x1) / 2, y: bottom + (a < 0.8 ? 2 : 3), z: (b.z0 + b.z1) / 2, span: Math.max(wide / a, 14.6) } }
     if (mode === 'meo') return { ...keep, x: cat.x, y: bottom + cat.y + 0.85, z: cat.z, span: clamp(3.7 / Math.min(1, a), 3.7, 6) }
     if (mode === 'may') { const p = hall!.doll; return { ...keep, x: p.x, y: bottom + 2.9, z: p.z, span: Math.max(6.9, 4.4 / a) } }
     const two = paired(), crest = a < 1 && orbit.H / ((BAY + 0.42) / 0.95 / a) >= orbit.H / (frame.top + CREST + SHELF + 0.15) ? 0.55 : CREST, shelf = frame.top + crest + SHELF + 0.15
@@ -187,7 +187,7 @@ function createWorld() {
       }
     }
     if (roomy()) for (const p of hall!.props) if (p.k > 0.5) offer(hitBox(o, d, p.lo, p.hi), { t: 'do', name: p.name })
-    if (dollShown()) { const p = doll.root.position; for (const [y, r] of [[4.5, 0.75], [3.3, 0.5], [2.4, 0.75], [1.4, 0.85], [0.5, 0.5]]) offer(hitBall(o, d, [p.x, p.y + y, p.z], r), { t: 'may' }) }
+    if (dollShown()) { const p = doll.root.position; for (const [y, r] of [[3.84, 1.02], [2.5, 0.55], [1.5, 0.98], [0.5, 0.5]]) offer(hitBall(o, d, [p.x, p.y + y, p.z], r), { t: 'may' }) }
     if (catShown()) {
       // Mèo nằm lọt trong ghế và ổ nên được ưu tiên hơn hộp bao của chúng.
       const c = mochi.hit(o, d, tool === 'luoc', cat.touching?.zone), b = cat.ball
@@ -329,7 +329,7 @@ function createWorld() {
     if (roomy()) run = lower(dt, v.calm) || run
     else { dollK = v.bare ? 0 : 1; closetK = v.mode === 'may' ? 0 : 1 }
     hall.hide(!roomy()); closet.visible = closetK > 0.5
-    set?.show(v.mode === 'may')
+    set?.show(v.mode === 'may', orbit.now.yaw)
 
     for (const x of things.values()) if (step(x, now, v.calm)) run = true
     const { list, px } = visibleBays(), detail = px > 24 || low === still, key = list.join() + detail

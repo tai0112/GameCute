@@ -177,8 +177,8 @@ export class Net {
     if (!s?.connected) { this.set({ error: 'Chưa nối được với máy chủ. Bạn đợi vài giây rồi thử lại nhé.' }); return false }
     try { return this.enter(await f(s)) } catch { this.set({ error: 'Máy chủ chưa trả lời. Bạn thử lại nhé.' }); return false }
   }
-  create = (name: string, badge: Badge) => this.ask((s) => s.timeout(6000).emitWithAck('create', { name, badge, data: dataVersion() }))
-  join = (code: string, name: string, badge: Badge) => this.ask((s) => s.timeout(6000).emitWithAck('join', { code, name, badge, data: dataVersion() }))
+  create = (name: string, badge: Badge, look?: string) => this.ask((s) => s.timeout(6000).emitWithAck('create', { name, badge, look, data: dataVersion() }))
+  join = (code: string, name: string, badge: Badge, look?: string) => this.ask((s) => s.timeout(6000).emitWithAck('join', { code, name, badge, look, data: dataVersion() }))
   leave() { this.s?.emit('leave'); session.write(null); this.set({ ...EMPTY, link: this.state.link }) }
   /** Hiện ngay lựa chọn mới để hai lần đổi liền nhau không đè lên nhau; máy chủ gửi lại bản chuẩn sau đó. */
   config = (p: Partial<Config>) => {
@@ -190,6 +190,7 @@ export class Net {
     this.s.emit('config', config)
   }
   ready = (on: boolean) => { if (this.s?.connected) this.s.emit('ready', on) }
+  look = (look: string) => { if (this.s?.connected) this.s.emit('look', look) }
   loaded = (id: string) => { if (this.s?.connected) this.s.emit('loaded', id) }
   finish = () => { if (this.s?.connected) this.s.emit('finish') }
   lobby = () => { if (this.s?.connected) this.s.emit('lobby') }

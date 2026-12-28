@@ -5,7 +5,7 @@ import { decorItems, decorPlan } from '../engine/decor'
 import type { Outfit } from '../engine/outfit'
 import { Frame, type Plan } from '../engine/plan'
 import type { Backdrop, Layout } from '../engine/save'
-import { DOLL_CAPS, makeDoll } from './doll'
+import { DOLL_CAPS, makeDoll, REST, type Move } from './doll'
 import { gl, shoot, type Gl } from './gl'
 import { chestOf, drawFrame, drawLining, SKY } from './hall'
 import { shapeOf, UNIT } from './models'
@@ -40,14 +40,14 @@ export function shootShelf(plan: Plan, items: Item[], outline: boolean, w: numbe
   for (const p of [body, goods]) p.dispose(); lining.dispose(); scene.remove(group)
   return pic
 }
-const VIEW: Record<Slot, [y: number, high: number]> = { hair: [252, 196], dress: [116, 236], top: [192, 104], bottom: [118, 150], shoes: [22, 72], head: [296, 132], bag: [84, 100], jewel: [212, 62] }
-export function shootDoll(outfit: Outfit, slot: Slot | null, w: number, h: number, sky: string | null, yaw = 0.4): string {
-  const { scene, doll, pile, shade } = table(), ear = slot === 'jewel' && FASHIONS.get(outfit.jewel ?? '')?.cut.startsWith('tai'), [y, high] = slot ? (ear ? [256, 124] : VIEW[slot]) : [168, 372], k = Math.max(high * UNIT / h, ((slot === 'dress' ? 170 : slot === 'bag' ? 76 : slot ? high * 0.8 : 176) * UNIT) / w)
+const VIEW: Record<Slot, [y: number, high: number]> = { hair: [232, 220], dress: [102, 176], top: [152, 84], bottom: [98, 130], shoes: [22, 62], head: [262, 212], bag: [84, 84], jewel: [168, 66] }
+export function shootDoll(outfit: Outfit, slot: Slot | null, w: number, h: number, sky: string | null, yaw = 0.4, pitch = slot === 'shoes' ? 0.45 : 0.12, move?: Partial<Move>): string {
+  const { scene, doll, pile, shade } = table(), ear = slot === 'jewel' && FASHIONS.get(outfit.jewel ?? '')?.cut.startsWith('tai'), [y, high] = slot ? (ear ? [236, 150] : VIEW[slot]) : [178, 392], k = Math.max(high * UNIT / h, ((slot === 'dress' ? 170 : slot === 'bag' ? 76 : slot === 'head' ? 214 : slot === 'hair' ? 226 : slot ? high * 0.9 : 286) * UNIT) / w)
   doll.dress(outfit, slot); pile.begin(); shade.begin()
   // Vài nhịp để tay về đúng chỗ trước khi chụp.
-  for (let i = 0; i < 40; i++) { pile.begin(); shade.begin(); doll.draw(pile, shade, 0, 0, true) }
+  for (let i = 0; i < 2; i++) { pile.begin(); shade.begin(); doll.draw(pile, shade, 0, 0, true, move && { ...REST, ...move }) }
   pile.end(); shade.end()
-  const pic = shoot(scene, lens(0, y * UNIT, 0, k * w, k * h, yaw, slot === 'shoes' ? 0.45 : 0.12), w, h, sky).toDataURL('image/png')
+  const pic = shoot(scene, lens(0, y * UNIT, 0, k * w, k * h, yaw, pitch), w, h, sky).toDataURL('image/png')
   pile.begin(); pile.end(); shade.begin(); shade.end()
   return pic
 }

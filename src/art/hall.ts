@@ -4,7 +4,7 @@ import type { World as Ground } from '../engine/cat'
 import type { V3 } from '../engine/orbit'
 import { BAY, CHEST, CREST, Frame, SHELF, TIER, type Plan } from '../engine/plan'
 import type { Geo } from './models'
-import { bake, mat, Rig, type Caps, type Put } from './rig'
+import { mat, Rig, type Caps, type Put } from './rig'
 import { Pile, Soft, type Kit } from './three'
 
 export const ACCENT = ['#ffe3e4', '#eee4ff', '#ffecd6', '#ffdbe7', '#d9f3ee', '#ffd9e4', '#dfecfb', '#ffeccb', '#e6e0ff', '#eadcf6', '#ffe6ee']
@@ -157,14 +157,18 @@ export const SKY = { dau: { sky: '#ffe4ec', deco: '#ffb3c8', ground: '#bfe8c8' }
 /** Bệ chụp ảnh tròn, trang trí đủ một vòng để xoay hướng nào cũng có cảnh. */
 export function buildSet(kit: Kit, scene: T.Object3D, kind: keyof typeof SKY, at: { x: number; y: number; z: number }) {
   const s = SKY[kind], g = new T.Group(); g.position.set(at.x, at.y, at.z); scene.add(g)
-  const pile = bake(kit, g, (put) => {
+  /** `from` là hướng máy quay: phần trang trí cao nằm giữa máy và Mây thì không vẽ, để không che người. */
+  const paint = (from: number) => (put: Put) => {
     put('tube', s.ground, 0, -0.16, 0, 9, 0.3, 9, 'matte'); put('tube', '#fffaf4', 0, -0.02, 0, 3.4, 0.1, 3.4); put('torus', GOLD, 0, 0.02, 0, 3.4, 0.14, 3.4, 'metal')
     for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + 0.2, r = 4, x = Math.sin(a) * r, z = Math.cos(a) * r, h = 1 + ((i * 7) % 5) * 1.05, k = 0.8 + (i % 3) * 0.25
-      if (kind === 'dau') { put('heart', s.deco, x, h + 0.6, z, k * 0.8, k * 0.8, 0.24, 'gloss', 0, a); put('ball', '#8fd0a0', x, 0.2, z, 1.2, 0.9, 1.2, 'matte'); put('bead', '#f0405f', x * 0.94, 0.5, z * 0.94, 0.2, 0.22, 0.2) }
-      else if (kind === 'dem') { put('star', s.deco, x, h + 0.8, z, k * 0.62, k * 0.62, 0.16, 'metal', 0, a); put('ball', '#7a6cb6', x, 0.1, z, 1.7, 0.7, 1.3, 'matte') }
-      else { for (const [d, q] of [[-0.45, 0.7], [0, 1], [0.5, 0.65]]) put('ball', s.deco, x + Math.cos(a) * d * k, h + 0.7, z - Math.sin(a) * d * k, q * k, q * k * 0.72, q * k * 0.7); put('tube', kind === 'tim' ? '#c9b9ff' : '#a8e5d3', x, 0.3, z, 0.24, 0.6, 0.24); put('ball', kind === 'tim' ? '#b9a5f2' : '#ffc9a0', x, 0.75, z, 0.5, 0.5, 0.5) }
+      const a = (i / 14) * Math.PI * 2 + 0.2, r = 4, x = Math.sin(a) * r, z = Math.cos(a) * r, h = 1 + ((i * 7) % 5) * 1.05, k = 0.8 + (i % 3) * 0.25, high = Math.cos(a - from) < 0.25
+      if (kind === 'dau') { if (high) put('heart', s.deco, x, h + 0.6, z, k * 0.8, k * 0.8, 0.24, 'gloss', 0, a); put('ball', '#8fd0a0', x, 0.2, z, 1.2, 0.9, 1.2, 'matte'); put('bead', '#f0405f', x * 0.94, 0.5, z * 0.94, 0.2, 0.22, 0.2) }
+      else if (kind === 'dem') { if (high) put('star', s.deco, x, h + 0.8, z, k * 0.62, k * 0.62, 0.16, 'metal', 0, a); put('ball', '#7a6cb6', x, 0.1, z, 1.7, 0.7, 1.3, 'matte') }
+      else { if (high) for (const [d, q] of [[-0.45, 0.7], [0, 1], [0.5, 0.65]]) put('ball', s.deco, x + Math.cos(a) * d * k, h + 0.7, z - Math.sin(a) * d * k, q * k, q * k * 0.72, q * k * 0.7); put('tube', kind === 'tim' ? '#c9b9ff' : '#a8e5d3', x, 0.3, z, 0.24, 0.6, 0.24); put('ball', kind === 'tim' ? '#b9a5f2' : '#ffc9a0', x, 0.75, z, 0.5, 0.5, 0.5) }
     }
-  })
-  return { sky: s.sky, show(v: boolean) { g.visible = v }, dispose() { pile.dispose(); scene.remove(g) } }
+  }
+  const pile = new Pile(kit, g, { tube: 20, torus: 2, heart: 16, ball: 60, bead: 16, star: 16 }); let seen = NaN
+  const face = (yaw: number) => { const q = Math.round(yaw / 0.22); if (q === seen) return; seen = q; pile.begin(); paint(q * 0.22)((g, c, x, y, z, w, h, d, f = 'gloss', rx = 0, ry = 0, rz = 0) => pile.add(g, mat(x, y, z, w, h, d, rx, ry, rz), c, f)); pile.end() }
+  face(0)
+  return { sky: s.sky, show(v: boolean, yaw: number) { g.visible = v; if (v) face(yaw) }, dispose() { pile.dispose(); scene.remove(g) } }
 }

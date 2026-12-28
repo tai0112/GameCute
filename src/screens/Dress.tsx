@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { DollShot, WearShot } from '../art/pictures'
 import { BACKDROPS, PrincessPicture } from '../art/Princess'
 import { MochiIcon } from '../art/Room'
-import { FASHION, INVITES, SLOT_NAMES, type Invite, type Slot } from '../data/fashion'
+import { FASHION, INVITES, LOOKS, SLOT_NAMES, type Invite, type Slot } from '../data/fashion'
 import { INVITE_REWARDS } from '../data/rewards'
 import { inviteDone, meets, toggleWear, type Outfit } from '../engine/outfit'
 import { uid, type Backdrop } from '../engine/save'
@@ -12,11 +12,13 @@ import { decorItems, decorPlan } from '../engine/decor'
 import { Scene } from '../ui/Scene'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
 
+const sorted = (o: Outfit) => Object.entries(o).filter((x) => x[1]).sort()
+
 /** Phối tự do khi không có `invite`; có `invite` thì mượn được cả kho đồ. */
 export function Dress({ invite }: { invite?: Invite }) {
   const s = useSave()
   const owned = useOwned()
-  const [slot, setSlot] = useState<Slot>('dress')
+  const [slot, setSlot] = useState<Slot | 'bo'>(invite ? 'dress' : 'bo')
   const [open, setOpen] = useState<'photo' | 'saved' | 'back' | null>(null)
   const [win, setWin] = useState<{ first: boolean } | null>(null)
   const outfit: Outfit = invite ? s.inviteDrafts[invite.id] ?? s.outfit : s.outfit
@@ -48,11 +50,11 @@ export function Dress({ invite }: { invite?: Invite }) {
       </div>
       <div className="closet">
         {invite && <div className="wish"><p><MochiIcon /> {invite.note}</p><ul>{invite.conditions.map((c) => { const ok = meets(outfit, c); return <li key={c.text} className={ok ? 'ok' : ''}><i>{ok && <Icon name="check" />}</i>{c.text}<span className="sr">{ok ? ', đã đạt' : ', chưa đạt'}</span></li> })}</ul><Btn kind="main" label="Mây sẵn sàng rồi!" disabled={!ready} onClick={finish} /></div>}
-        <div className="slots" role="group" aria-label="Loại trang phục">{(Object.keys(SLOT_NAMES) as Slot[]).map((k) => <button type="button" key={k} aria-pressed={slot === k} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}</div>
-        <div className="clothes">
+        <div className="slots" role="group" aria-label="Loại trang phục">{!invite && <button type="button" aria-pressed={slot === 'bo'} onClick={() => setSlot('bo')}>Cả bộ</button>}{(Object.keys(SLOT_NAMES) as Slot[]).map((k) => <button type="button" key={k} aria-pressed={slot === k} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}</div>
+        {slot === 'bo' ? <div className="clothes sets">{LOOKS.map((l) => <button type="button" key={l.id} data-look={l.id} aria-pressed={JSON.stringify(sorted(outfit)) === JSON.stringify(sorted(l.outfit))} onClick={() => { play('place'); setOutfit({ ...l.outfit }) }}><DollShot outfit={l.outfit} backdrop={s.backdrop} /><span>{l.name}</span></button>)}</div> : <div className="clothes">
           {list.map((f) => <button type="button" key={f.id} data-wear={f.id} aria-pressed={outfit[f.slot] === f.id} onClick={() => { play('place'); setOutfit(toggleWear(outfit, f.id)) }}><WearShot id={f.id} /><span>{f.name}</span>{!owned.fashion.has(f.id) && <em title="Chỉ dùng cho thư mời này">Mượn</em>}</button>)}
           {missing > 0 && <p className="empty">Còn {missing} món đang chờ trong các gói quà.</p>}
-        </div>
+        </div>}
       </div>
       {open === 'photo' && <PhotoDialog shot={{ type: 'outfit', title: invite?.title ?? 'Bộ đồ của Mây', outfit, backdrop: s.backdrop }} onClose={() => setOpen(null)} />}
       {open === 'back' && <Dialog title="Đổi phông" onClose={() => setOpen(null)}><div className="choices">{(Object.keys(BACKDROPS) as Backdrop[]).map((b) => <button type="button" key={b} aria-pressed={s.backdrop === b} onClick={() => update({ backdrop: b })}><DollShot outfit={outfit} backdrop={b} />{BACKDROPS[b].name}</button>)}</div></Dialog>}

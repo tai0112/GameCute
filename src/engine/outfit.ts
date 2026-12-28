@@ -1,7 +1,7 @@
-import { FASHIONS, type Condition, type Invite, type Slot } from '../data/fashion'
+import { FASHIONS, LOOKS, type Condition, type Invite, type Slot } from '../data/fashion'
 
 export type Outfit = Partial<Record<Slot, string>>
-export const DEFAULT_OUTFIT: Outfit = { hair: 'h-dai', dress: 'd-may', shoes: 's-bup' }
+export const DEFAULT_OUTFIT: Outfit = { ...LOOKS[0].outfit }
 
 /** Mặc hoặc tháo một món. Váy liền và áo/chân váy loại trừ nhau; tóc luôn có một kiểu. */
 export function toggleWear(o: Outfit, id: string): Outfit {
