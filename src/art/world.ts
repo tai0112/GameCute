@@ -299,7 +299,9 @@ function createWorld() {
   }
   /** Hạ tường gần mắt và món nội thất chắn chủ thể. Trả về true khi còn đang chuyển. */
   function lower(dt: number, calm: boolean) {
-    const o = orbit.out(), k = calm ? 1 : 1 - Math.exp(-dt / 90), m = view!.mode, h = hall!
+    const o = orbit.out(), m = view!.mode, h = hall!, k = calm || lowered !== m ? 1 : 1 - Math.exp(-dt / 90)
+    // Vừa mở hoặc vừa đổi cảnh thì tường gần mắt phải hạ ngay, kẻo che mất tủ trên máy vẽ chậm.
+    lowered = m
     let run = false
     const move = (x: { k: number }, to: number) => { if (Math.abs(to - x.k) < 0.004) { if (x.k !== to) { x.k = to; return true } return false } x.k += (to - x.k) * k; run = true; return true }
     let changed = false
@@ -324,12 +326,12 @@ function createWorld() {
     if (!v || !hall) return false
     const now = performance.now(), quiet = now - used > 4000
     if ((v.light || pace.level === 3 || (quiet && !hand)) && t - prev < 30) return true
-    const dt = Math.min(64, t - prev || 16)
+    const wide = t - prev || 16, dt = Math.min(64, wide)
     prev = t
     if (v.mode === 'meo') { const g = orbit.goal, f = fit('meo'); g.x = f.x; g.y = f.y; g.z = f.z }
     let run = orbit.step(dt, v.calm)
     lens(camera, orbit.W, orbit.H)
-    if (roomy()) run = lower(dt, v.calm) || run
+    if (roomy()) run = lower(Math.min(400, wide), v.calm) || run
     else { dollK = v.bare ? 0 : 1; closetK = v.mode === 'may' ? 0 : 1 }
     hall.hide(!roomy()); closet.visible = closetK > 0.5
     set?.show(v.mode === 'may', orbit.now.yaw)
@@ -412,7 +414,7 @@ function createWorld() {
     if (!drawn) drawn = true
     return !v.calm || run || !!hand || !!look
   }
-  let turned = 0, rub: { x: number; y: number } | null = null
+  let lowered: Mode | null = null, turned = 0, rub: { x: number; y: number } | null = null
 
   const api = {
     on, orbit, pick, draw, pace,

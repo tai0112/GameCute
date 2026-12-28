@@ -44,12 +44,14 @@ Không quét được thì gõ địa chỉ in dưới mã QR vào Safari, gồm
 | Đua 90 giây | Cùng chuỗi kệ. Mỗi ô đang đúng được một điểm, cộng điểm các kệ đã chốt. Kiểm tra đúng thì sang kệ mới. |
 | Đi chợ | Mua đúng danh sách, vừa đủ tiền. Ai có hóa đơn đúng đầu tiên thì thắng. Tối đa 5 phút. |
 
+Ở sảnh, mỗi bạn chọn một dáng cho Mây: Dâu sữa, Thỏ bạc hà, Công chúa sao hoặc bộ đang mặc. Chọn trùng nhau vẫn phân biệt được nhờ màu vòng dưới chân và ký hiệu trên giỏ. Mỗi người tự xoay góc nhìn của mình, không ảnh hưởng máy khác.
+
 Xếp sai vẫn đặt được và sửa được. **Kiểm tra** chỉ báo tổng số đúng và số còn sai hoặc thiếu, không chỉ vị trí. Khi đua, mọi người xem được mẫu nhưng không có Gợi ý; thanh tiến độ chỉ đếm số món đã đặt, không nói đúng hay sai. Hoàn tác không đè lên thay đổi mới của bạn khác. Kết quả chỉ giữ trong phòng, không ghi vào tiến độ cá nhân.
 
 ### Đi chợ cùng Mochi
 
 1. Mọi người nhận cùng danh sách và cùng số tiền, xuất phát ở cửa.
-2. Chạm một khu để đi tới. Tới nơi thì quầy hàng mở ra, tối đa 6 món.
+2. Chạm một khu hoặc chính quầy trong chợ để đi tới. Kéo nền để xoay chợ. Tới nơi thì quầy hàng mở ra, tối đa 6 món.
 3. Chạm món để lấy một đơn vị. Bấm **−** để trả lại, ở đâu cũng trả được. Hàng của ai người nấy lấy, không sợ hết.
 4. Đọc kỹ tên và quy cách: sữa dâu 180 ml khác sữa dâu 250 ml. Lấy sai vẫn bị tính tiền nhưng không tăng tiến độ.
 5. Bấm **Về quầy**, đi tới nơi rồi bấm **Thanh toán**. Sai thì game nói lý do và giữ nguyên giỏ để sửa.
@@ -136,7 +138,7 @@ Các bước:
 - [ ] Quét QR bằng Camera, mở được bằng Safari trên iPhone và iPad.
 - [ ] Rút Internet khỏi router, giữ Wi-Fi: tạo phòng, vào phòng và chơi bình thường.
 - [ ] Kéo đồ và chạm để đặt trên iPhone dọc, iPad ngang. Cuộn giỏ không làm trang trượt.
-- [ ] Chụm hai ngón để phóng tủ, kéo nền để dời, chạm hai lần để phóng nhanh. Xoay máy giữa lúc kéo: món về chỗ cũ, không kẹt.
+- [ ] Kéo nền để xoay đủ vòng, hai ngón để dời và phóng, chạm hai lần để phóng nhanh. Vuốt trán, hai má và cằm Mochi. Xoay máy giữa lúc kéo: món về chỗ cũ, không kẹt.
 - [ ] Giữ món sát mép tủ khoảng nửa giây: sang khoang bên cạnh, thả đúng chỗ.
 - [ ] Đi chợ: khóa máy giữa đường rồi mở lại, giỏ và hành trình còn nguyên.
 - [ ] iPad Split View một nửa và một phần ba.

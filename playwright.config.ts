@@ -17,7 +17,8 @@ export default defineConfig({
     { name: 'dien-thoai', testIgnore: 'lan.spec.ts', use: { ...chromium, viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
     { ...lan, name: 'lan-chromium', use: { ...chromium, baseURL: `http://localhost:${LAN}` } },
     // Bộ máy của Safari. Không thay cho việc thử trên iPhone và iPad thật.
-    { ...lan, name: 'lan-webkit', use: { baseURL: `http://localhost:${LAN}`, browserName: 'webkit', launchOptions: { executablePath: process.env.WEBKIT_PATH || undefined, env: quiet } } },
+    // Trên Linux WebKit vẽ bằng CPU nên bốn trang 3D cùng lúc chậm hơn máy thật nhiều; cho thêm thời gian chờ.
+    { ...lan, timeout: 180_000, expect: { timeout: 20_000 }, name: 'lan-webkit', use: { baseURL: `http://localhost:${LAN}`, browserName: 'webkit', launchOptions: { executablePath: process.env.WEBKIT_PATH || undefined, env: quiet } } },
   ],
   webServer: [
     { command: `npm run build && npm run build:server && npx vite preview --port ${STATIC} --strictPort`, port: STATIC, reuseExistingServer: false },

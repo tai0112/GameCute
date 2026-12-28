@@ -285,7 +285,7 @@ async function shopFor(p: Page, need: Awaited<ReturnType<typeof wanted>>, skip =
 const pay = async (p: Page) => { await p.getByRole('button', { name: 'Về quầy' }).click(); await expect(p.getByRole('button', { name: 'Thanh toán' })).toBeVisible({ timeout: 8000 }) }
 
 test('đi chợ: cùng sơ đồ, giỏ sai không thắng, sửa rồi thắng, chơi lại đổi hàng', async ({ browser }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(Math.max(90_000, test.info().timeout))
   const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang'), c = await player(browser, 'ipad'), pages = [a, b, c]
   const code = await create(a, 'Mây')
   await join(b, code, 'Bông'); await join(c, code, 'Dâu')
@@ -336,7 +336,7 @@ test('đi chợ: cùng sơ đồ, giỏ sai không thắng, sửa rồi thắng,
 })
 
 test('đi chợ: đứt mạng giữa đường, sửa giỏ lúc chờ, lưới dự phòng, tải lại trang', async ({ browser, baseURL }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(Math.max(90_000, test.info().timeout))
   const net = await wifi(lanPort(baseURL), 100)
   try {
     const a = await player(browser), b = await player(browser, 'iphone', '/', true)
@@ -384,7 +384,7 @@ test('trang quản lý có QR và địa chỉ, sai mã được báo rõ', asyn
 type Fair = { market: { locate: (id: string) => { x: number; y: number }; pick: (x: number, y: number) => { t: string; zone?: string; sku?: string } | null; orbit: { fly: (a: object) => void; snap: () => void; goal: { yaw: number } }; wake: () => void; stats: () => { dropped: number }; people: () => { seat: number; load: number }[] } }
 const fair = <T,>(p: Page, code: string) => p.locator('.ground canvas').evaluate((c, code) => new Function('m', `return (${code})`)((c as unknown as Fair).market) as T, code) as Promise<T>
 test('đi chợ: hai máy nhìn hai góc ngược nhau vẫn cùng ván; chạm quầy và hàng đúng ở mọi góc', async ({ browser }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(Math.max(90_000, test.info().timeout))
   const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang')
   await a.goto('/#/choi-chung'); await a.locator('[data-look="tho"]').click()
   await join(b, await create(a, 'Mây'), 'Bông')
