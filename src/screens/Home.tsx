@@ -29,7 +29,7 @@ export function Home() {
         <RoomContents plan={plan} room={s.room} shelf={shelf} outfit={s.outfit} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album') }} />
       </svg>
       <div className="hud"><strong className="logo">bbisummer princes</strong><span className="grow" /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => setOpen('photo')} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
-      <div className="continue"><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
+      <div className="continue"><Btn label="Phòng 3D" onClick={() => go('studio')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
       {open === 'photo' && <PhotoDialog shot={{ type: 'room', title: 'Căn phòng của Mây', layout: shelf, outfit: s.outfit, room: s.room }} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}

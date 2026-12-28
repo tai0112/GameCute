@@ -1,6 +1,6 @@
 # bbisummer princes · Căn phòng nhỏ của công chúa
 
-Web game 2D tiếng Việt: xếp kệ mỹ phẩm theo mẫu, tự trang trí và thay đồ cho công chúa Mây. Chạy trên trình duyệt điện thoại và máy tính, không cần đăng nhập.
+Web game 2D và 3D tiếng Việt: xếp kệ mỹ phẩm theo mẫu, tự trang trí và thay đồ cho công chúa Mây. Chạy trên trình duyệt điện thoại và máy tính, không cần đăng nhập.
 
 ## Chạy
 
@@ -18,7 +18,7 @@ npx playwright install chromium && npm run e2e   # chơi thử tự động trê
 
 ## Nội dung hiện có
 
-20 màn xếp (2 chương), 48 mẫu mỹ phẩm, 40 món thời trang, 5 thư mời, 4 kiểu kệ và 2 chủ đề phòng. Kế hoạch đầy đủ ở `docs/ke-hoach.md`.
+20 màn xếp 2D (2 chương) và 100 thử thách 3D, 48 mẫu mỹ phẩm, 40 món thời trang, 5 thư mời, 4 kiểu kệ và 2 chủ đề phòng. Kế hoạch đầy đủ ở `docs/ke-hoach.md`.
 
 ## Cấu trúc
 
@@ -45,3 +45,11 @@ Tiến độ nằm trong IndexedDB của trình duyệt, không đồng bộ gi�
 ## Khác với kế hoạch
 
 Kế hoạch đề xuất PixiJS. Bản này dùng SVG trong React vì số hình trên màn hình ít, nét sắc ở mọi kích thước và xuất PNG trực tiếp được.
+
+## Phòng 3D
+
+Mở Phòng 3D từ trang chủ hoặc danh sách màn. 100 thử thách độc lập có từ 12 đến 72 món, thuộc 10 chương. Chọn màn bất kỳ. Xem mẫu để đọc yêu cầu theo từng ô. Năm màn đầu tự bật hướng dẫn, từ màn 6 dùng Gợi ý. Chạm hoặc kéo món từ giỏ. Đổi kệ bằng các nút số. Chạm Mochi để vuốt ve.
+
+Ở chế độ Tự do, chọn cỡ phòng 24, 48 hoặc 72 ô. Chạm đồ trên kệ rồi chọn ô khác để đổi chỗ hoặc bấm Cất đi. Thu nhỏ phòng chỉ ẩn kệ thừa. Bản lưu bao gồm đồ đã xếp, số tim, các màn đang làm và sao. Khi thiếu WebGL, game chuyển sang lưới.
+
+Màn được sinh cố định trong src/engine/studio.ts. Giữ nguyên thứ tự danh mục mỹ phẩm và thuật toán khi bổ sung nội dung hoặc di chuyển dữ liệu màn dở sang phiên bản mới.
