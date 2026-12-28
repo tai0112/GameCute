@@ -25,12 +25,14 @@ async function dragTo(page: Page, from: Locator, to: { x: number; y: number }, m
 }
 const good = (page: Page, model: string) => page.locator(`.good[data-piece="${model}"]`)
 const cell = (page: Page, id: string) => page.locator(`[data-cell="${id}"] > rect`)
+const check = (page: Page) => page.getByRole('button', { name: 'Kiểm tra' }).click()
 async function tapSolve(page: Page, id: number) {
   await page.goto(`/#/man/${id}`)
   const ready = page.getByRole('button', { name: 'Xếp thôi' })
   await page.locator('.shelf').waitFor()
   if (await ready.isVisible()) await ready.click()
   for (const [r, row] of LEVELS[id - 1].solution.entries()) for (const [c, model] of row.entries()) { await good(page, model).click(); await cell(page, `${r}-${c}`).click() }
+  await check(page)
   await expect(page.getByRole('heading', { name: 'Xếp xong rồi!' })).toBeVisible()
 }
 
@@ -45,24 +47,48 @@ test('kéo thả màn 01, thả ngoài thì về giỏ, tải lại giữ màn d
   await page.reload()
   await expect(page.locator('.thing[data-piece="son-tho"]')).toBeVisible()
   await dragTo(page, page.locator('.thing[data-piece="son-tho"]'), await base('0-0'), mobile)
+  // Không bóng đáp án nào trên kệ, ảnh mẫu chỉ mở khi được hỏi.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.cell .thing, .cell [data-shade]')).toHaveCount(0)
+  // Đặt từ giỏ lên ô có đồ: món cũ về giỏ. Thử sai trước rồi đổi chỗ hai món trên kệ.
   await dragTo(page, good(page, 'phan-tim'), await base('0-0'), mobile)
-  await expect(good(page, 'phan-tim')).toBeVisible()
-  await dragTo(page, good(page, 'phan-tim'), await base('0-1'), mobile)
+  await expect(good(page, 'son-tho')).toBeVisible()
+  await dragTo(page, good(page, 'son-tho'), await base('0-1'), mobile)
   await dragTo(page, good(page, 'nuochoa-no'), await base('0-2'), mobile)
+  await check(page)
+  await expect(page.locator('.say')).toContainText('Đúng 1 món, còn 2 món sai hoặc thiếu.')
+  await dragTo(page, page.locator('.thing[data-piece="phan-tim"]'), await base('0-1'), mobile)
+  await expect(page.getByRole('button', { name: /^Son thỏ, tầng 1, ô 1/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  await expect(page.getByRole('button', { name: /^Son thỏ, tầng 1, ô 2/ })).toBeVisible()
+  // Nhấc lại nhiều lần, lần nào thả cũng có chuyển động và không sinh bản sao.
+  for (let k = 0; k < 10; k++) {
+    await dragTo(page, page.locator('.thing[data-piece="son-tho"]'), await base(k % 2 ? '0-1' : '0-0'), mobile)
+    expect(await page.locator('.thing[data-piece="son-tho"] .slide').evaluate((e) => e.getAnimations().length), `lần ${k + 1}`).toBeGreaterThan(0)
+    await expect(page.locator('.thing')).toHaveCount(3)
+    await page.waitForTimeout(400)
+  }
+  await dragTo(page, page.locator('.thing[data-piece="son-tho"]'), await base('0-0'), mobile)
+  await check(page)
   await expect(page.getByRole('heading', { name: 'Xếp xong rồi!' })).toBeVisible()
   await expect(page.getByText('Nơ dâu đeo tóc')).toBeVisible()
 })
 
-test('màn 03 sai tầng có lời nhắc, gợi ý hai bước, mang đồ mượn sang trang trí', async ({ page }) => {
+test('màn 03 xếp sai chỉ báo số, gợi ý hai bước tự tắt, hoán vị nào cũng được, mang đồ mượn sang trang trí', async ({ page }) => {
   await page.goto('/#/man/3')
   const wrong = [['son-tho', '1-0'], ['son-la', '0-0'], ['son-tim', '0-1'], ['nuochoa-no', '0-2'], ['nuochoa-tim', '1-1'], ['nuochoa-la', '1-2']]
   for (const [m, c] of wrong) { await good(page, m).click(); await cell(page, c).click() }
-  await expect(page.locator('.say')).toContainText('chưa hợp với ngăn')
-  await page.getByRole('button', { name: 'Gợi ý' }).click(); await page.getByRole('button', { name: 'Gợi ý' }).click()
-  await expect(page.locator('.say')).toContainText('ra trước')
-  await page.locator('.thing[data-piece="son-tho"]').click(); await page.getByRole('button', { name: /^Cất/ }).click()
-  await page.locator('.thing[data-piece="nuochoa-no"]').click(); await cell(page, '1-0').click()
-  await good(page, 'son-tho').click(); await cell(page, '0-2').click()
+  await expect(page.locator('.say')).not.toContainText(/chưa hợp|cần đứng/)
+  await check(page)
+  await expect(page.locator('.say')).toContainText('Đúng 4 món, còn 2 món sai hoặc thiếu.')
+  await page.getByRole('button', { name: 'Gợi ý' }).click()
+  await expect(page.locator('.say')).toContainText('Mỗi ngăn cần')
+  await expect(page.locator('.cell .pulse')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Gợi ý' }).click()
+  await expect(page.locator('.cell .pulse')).toHaveCount(1)
+  await expect(page.locator('.cell .pulse')).toHaveCount(0, { timeout: 2600 })
+  await page.locator('.thing[data-piece="son-tho"]').click(); await page.locator('.thing[data-piece="nuochoa-no"]').click()
+  await check(page)
   await page.getByRole('button', { name: 'Mang sang góc trang trí' }).click()
   await expect(page.locator('[data-placed]')).toHaveCount(6)
 })

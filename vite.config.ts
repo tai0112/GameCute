@@ -5,4 +5,9 @@ import react from '@vitejs/plugin-react'
 const LAN = 'http://localhost:4319'
 
 // base tương đối để chạy được cả ở thư mục con trên Nginx.
-export default defineConfig({ base: './', plugins: [react()], server: { proxy: { '/api/lan': LAN, '/socket.io': { target: LAN, ws: true } } } })
+export default defineConfig({
+  base: './', plugins: [react()],
+  // Bản xem thử phải giống bản tĩnh phát hành: không nối tới dịch vụ LAN.
+  preview: { proxy: {} },
+  server: { proxy: { '/api/lan': LAN, '/socket.io': { target: LAN, ws: true } } },
+})

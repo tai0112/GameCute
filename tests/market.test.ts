@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { Room } from '../server/room'
+import { audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
+import type { ShopAction } from '../shared/protocol'
+
+const LIST = [{ sku: 'suadau-1', qty: 2 }, { sku: 'banhtho-0', qty: 1 }, { sku: 'tao-1', qty: 1 }]
+describe('luật tiền', () => {
+  it.each([
+    ['đúng cả bốn món', { 'suadau-1': 2, 'banhtho-0': 1, 'tao-1': 1 }, 70000, 0, true, /^$/],
+    ['một hộp 180 ml', { 'suadau-1': 1, 'suadau-0': 1, 'banhtho-0': 1, 'tao-1': 1 }, 67000, 3000, false, /sai dung tích, cần 250 ml mà giỏ có 180 ml/],
+    ['một hộp 500 ml', { 'suadau-1': 1, 'suadau-2': 1, 'banhtho-0': 1, 'tao-1': 1 }, 78000, -8000, false, /sai dung tích, cần 250 ml mà giỏ có 500 ml/],
+    ['bánh gấu cùng giá', { 'suadau-1': 2, 'banhgau-0': 1, 'tao-1': 1 }, 70000, 0, false, /Thiếu 1 × Bánh thỏ.*Bánh gấu.*không có trong danh sách/],
+    ['thiếu một hộp', { 'suadau-1': 1, 'banhtho-0': 1, 'tao-1': 1 }, 58000, 12000, false, /^Thiếu 1 × Sữa dâu 250 ml$/],
+    ['dư một túi táo', { 'suadau-1': 2, 'banhtho-0': 1, 'tao-1': 2 }, 98000, -28000, false, /^Dư 1 × Táo đỏ túi 1 kg$/],
+  ] as [string, Cart, number, number, boolean, RegExp][])('%s', (_, cart, total, diff, ok, why) => {
+    const b = audit({ list: LIST, budget: 70000 }, cart)
+    expect(b).toMatchObject({ total, diff, ok }); expect(b.issues.join('; ')).toMatch(why)
+  })
+})
+describe('sơ đồ chợ', () => {
+  it('100 seed mỗi màn: đủ hàng, tới được, có cặp thay thế, ván sau đổi chỗ', () => {
+    for (let level = 1; level <= MARKET_LEVELS; level++) {
+      let prev: Fair | null = null
+      for (let seed = 0; seed < 100; seed++) { const f = makeFair(level, seed * 7717, prev); const why = faultOf(f, prev); if (why) throw new Error(`màn ${level} seed ${seed}: ${why}`); prev = f }
+    }
+    expect([1, 11, 21].map((l) => { const f = makeFair(l, 5); return [f.zones.length, Object.values(f.shelves).flat().length, f.list.length] })).toEqual([[3, 12, 4], [4, 24, 6], [6, 36, 8]])
+  })
+  it('cùng seed cho cùng sơ đồ', () => { expect(makeFair(30, 99)).toEqual(makeFair(30, 99)) })
+  it('đường đi liên tục, đổi đích giữa đường không nhảy chỗ và không nhanh hơn', () => {
+    const from = standAt('cua', 0)
+    for (const mid of [100, 700, 1500, 2600]) for (const to of ['quay', 'sua', 'do-dung', 'rau-cu'] as const) {
+      const a = travel(from, 'do-dung', 0), at = walkAt(a, mid).at, b = travel(a, to, mid), c = travel(b, 'quay', mid + 40)
+      expect(b.points[0]).toEqual(at)
+      const direct = Math.hypot(b.points.at(-1)![0] - at[0], b.points.at(-1)![1] - at[1])
+      expect(b.end - b.start).toBeGreaterThanOrEqual((direct / SPEED) * 1000 - 1e-6)
+      expect(Math.hypot(...[0, 1].map((k) => c.points[0][k] - at[k]) as [number, number])).toBeLessThanOrEqual(SPEED * 0.04 + 1e-6)
+      expect(c.points.at(-1)).toEqual([0, 5])
+    }
+    expect(route('trai-cay', 'nuoc')).toEqual(['trai-cay', 'a1', 'a2', 'nuoc'])
+  })
+})
+
+function shop(n: number, level = 25) {
+  const g = { t: 1000, sent: [] as { to: number | 'all'; ev: string; args: any[] }[] }
+  const room = new Room('123456', { to: (to, ev, ...args) => { g.sent.push({ to, ev, args }) }, all: (ev, ...args) => { g.sent.push({ to: 'all', ev, args }) } }, 0)
+  const keys = Array.from({ length: n }, (_, i) => (room.join(`B${i}`, 'tho', i) as { key: string }).key)
+  room.setConfig(0, { mode: 'market', size: 1, level })
+  const start = () => { for (let i = 0; i < n; i++) room.ready(i, true, g.t); for (let i = 0; i < n; i++) room.loaded(i, room.match!.id, g.t); g.t = room.match!.start!; room.tick(g.t) }
+  start()
+  let k = 0
+  const cart = (s: number) => room.match!.players.get(s)!.shop!
+  const act = (s: number, a: ShopAction, id = `o${k++}`, rev = cart(s).rev) => room.op(s, { match: room.match!.id, round: 0, id, rev, act: a }, g.t)
+  const walk = (s: number, to: any) => { const r = act(s, { kind: 'go', to }); g.t = Math.max(g.t, r.trip!.end); return r }
+  /** Mua đúng danh sách rồi tới quầy, chưa trả tiền. */
+  const buy = (s: number, skip = 0) => { const f = room.match!.fair!; f.list.slice(skip).forEach((l) => { walk(s, PRODUCT.get(l.sku)!.zone); for (let i = 0; i < l.qty; i++) expect(act(s, { kind: 'take', sku: l.sku }).ok).toBe(true) }); walk(s, 'quay') }
+  return { room, g, act, walk, buy, cart, start, keys }
+}
+describe('một ván đi chợ', () => {
+  it('chỉ lấy đồ khi đã tới khu, chỉ trả tiền tại quầy, trả đồ ở đâu cũng được', () => {
+    const { room, g, act, walk } = shop(2)
+    const f = room.match!.fair!, sku = f.list[0].sku, zone = PRODUCT.get(sku)!.zone
+    expect(act(0, { kind: 'take', sku }).reason).toBe('away')
+    const r = act(0, { kind: 'go', to: zone })
+    g.t = r.trip!.end - 1; expect(act(0, { kind: 'take', sku }).reason).toBe('away')
+    g.t++; expect(act(0, { kind: 'take', sku }).ok).toBe(true)
+    expect(act(0, { kind: 'pay' }).reason).toBe('away')
+    act(0, { kind: 'go', to: 'quay' }); expect(act(0, { kind: 'drop', sku }).ok).toBe(true)
+    expect(act(0, { kind: 'drop', sku }).reason).toBe('moved')
+    // Hai người cùng lấy một mặt hàng không ảnh hưởng nhau.
+    walk(1, zone); for (let i = 0; i < CART_MAX; i++) expect(act(1, { kind: 'take', sku }).ok).toBe(true)
+    expect(act(1, { kind: 'take', sku }).reason).toBe('full')
+    walk(0, zone); expect(act(0, { kind: 'take', sku }).ok).toBe(true)
+    for (const bad of [{ kind: 'go', to: 'cua' }, { kind: 'go', to: 'nha' }, { kind: 'take', sku: 'zzz' }, { kind: 'drop', sku: '__proto__' }]) expect(act(0, bad as ShopAction).ok).toBe(false)
+  })
+  it('giỏ sai tới quầy trước không giữ chỗ; hai hóa đơn đúng sát nhau chỉ một người thắng', () => {
+    const { room, g, act, buy, cart } = shop(3)
+    buy(2, 1)
+    expect(act(2, { kind: 'pay' })).toMatchObject({ ok: false, reason: 'bill' })
+    const kept = cart(2).cart
+    buy(0); buy(1)
+    expect(act(1, { kind: 'pay' }, 'tra')).toMatchObject({ ok: true })
+    expect(act(0, { kind: 'pay' })).toMatchObject({ ok: false, reason: 'late' })
+    // Nhấn đúp hoặc gửi lại sau mất mạng nhận lại đúng kết quả cũ.
+    g.t += 500; expect(act(1, { kind: 'pay' }, 'tra')).toMatchObject({ ok: true })
+    expect(cart(2).cart).toBe(kept)
+    const r = room.match!.result!
+    expect(r.won).toBe(true); expect(r.ranks.filter((x) => x.rank === 1).map((x) => x.seat)).toEqual([1]); expect(r.ranks[0].seat).toBe(1)
+    expect(g.sent.filter((x) => x.ev === 'match' && x.to === 0 && x.args[0].result)).toHaveLength(1)
+  })
+  it('đổi giỏ sau khi bấm trả tiền thì hóa đơn cũ bị từ chối', () => {
+    const { act, buy, cart, room } = shop(2)
+    buy(0)
+    const rev = cart(0).rev, sku = room.match!.fair!.list[0].sku
+    act(0, { kind: 'drop', sku })
+    expect(act(0, { kind: 'pay' }, 'x', rev).reason).toBe('stale')
+  })
+  it('hết 5 phút không ai mua đúng thì không có người thắng', () => {
+    const { room, g } = shop(2)
+    g.t = room.match!.start! + MARKET_LIMIT; room.tick(g.t)
+    expect(room.match!.result).toMatchObject({ won: false }); expect(room.match!.result!.ranks.every((r) => r.rank === null)).toBe(true)
+  })
+  it('kết nối lại giữ sơ đồ, giỏ và hành trình; chơi lại 10 ván luôn đổi hàng; mọi máy cùng sơ đồ', () => {
+    const { room, g, act, walk, start, keys } = shop(4)
+    const sku = room.match!.fair!.list[0].sku
+    walk(0, PRODUCT.get(sku)!.zone); act(0, { kind: 'take', sku }); act(0, { kind: 'go', to: 'quay' })
+    const before = JSON.stringify(room.matchView(0)!.shop)
+    room.offline(0, g.t); room.resume(keys[0], g.t + 200)
+    expect(JSON.stringify(room.matchView(0)!.shop)).toBe(before)
+    for (let i = 0; i < 10; i++) {
+      const prev = room.match!.fair!
+      g.t = room.match!.end!; room.tick(g.t); start()
+      expect(faultOf(room.match!.fair!, prev)).toBe('')
+      expect(new Set([0, 1, 2, 3].map((s) => JSON.stringify(room.matchView(s)!.shop!.fair))).size).toBe(1)
+      expect(room.matchView(0)!.shop!.cart).toEqual({})
+    }
+    expect(tierOf(21).max).toBe(3)
+  })
+})

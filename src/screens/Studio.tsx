@@ -1,284 +1,109 @@
-import { useMemo, useRef, useState } from 'react'
-import { CosmeticIcon } from '../art/Cosmetic'
-import { COSMETIC, COSMETICS } from '../data/cosmetics'
-import { CAP, MAX, challenge, nameOf, remaining, type Board } from '../engine/studio'
-import { go, update, useSave } from '../ui/store'
-import { Dialog } from '../ui/common'
-import { Stage, Tray, type StageApi } from '../ui/Stage'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { COSMETIC } from '../data/cosmetics'
+import { CAP, cellsOf, grade, hintCell, LAST, MAX, modelOf, nameOf, puzzle, SIZES, baysOf, type Board } from '../engine/studio'
+import type { Action } from '../../shared/protocol'
+import { apply, inverse, judge } from '../../shared/table'
+import { getSave, go, update, useSave } from '../ui/store'
+import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
+import { Stage, stillHeld, type Held, type StageApi } from '../ui/Stage'
 import { play } from '../ui/audio'
 import './studio.css'
 
+const SEEN = 'bbisummer-huong-dan'
+const seen = () => { try { return localStorage.getItem(SEEN) === '1' } catch { return false } }
 export default function Studio() {
   const { studio: s, settings } = useSave()
-  const save = (patch: Partial<typeof s>) => update({ studio: { ...s, ...patch } })
-  const [preview, showPreview] = useState(false)
-  const [assist, guide] = useState(false)
-  const [free, setFree] = useState(false),
-    [focus, setFocus] = useState(0),
-    [angle, turn] = useState(0)
-  const [msg, say] = useState(''),
-    [chosen, choose] = useState(''),
-    [source, lift] = useState(-1)
-  const [flat, setFlat] = useState(false)
+  const save = (patch: Partial<typeof s>) => update((all) => ({ studio: { ...all.studio, ...patch } }))
+  const [free, setFree] = useState(false)
+  const [sheet, setSheet] = useState<'sample' | 'howto' | null>(() => (seen() || s.stars.length ? null : 'howto'))
+  const [msg, say] = useState(''), [held, hold] = useState<Held | null>(null), [flat, setFlat] = useState(false)
+  const [past, setPast] = useState<Action[]>([]), [round, again] = useState(0)
+  const [asked, ask] = useState(false), [hint, point] = useState<number | null>(null)
   const stage = useRef<StageApi>(null)
-  const g = useMemo(() => challenge(s.level), [s.level])
-  const size = free ? s.size : Math.ceil(g.target.length / CAP)
-  const board = free
-    ? s.free.slice(0, size * CAP)
-    : (s.drafts[s.level] ?? Array<string | null>(g.target.length).fill(null))
-  const bag = free ? COSMETICS.map((m) => m.id) : remaining(g.bag, board)
-  const model = source >= 0 ? board[source] : bag.includes(chosen) ? chosen : free ? null : bag[0]
-  const done = !free && !bag.length
-  const hint = board.flatMap((id, i) => (!id && model && (free || g.fits(i, model)) ? [i] : []))
-  const marks = free || s.level <= 5 || assist ? hint : []
-  const chapter = free ? 0 : Math.floor((s.level - 1) / 10)
-  function reset() {
-    guide(false)
-    choose('')
-    lift(-1)
-    say('')
-    setFocus(0)
-    turn(0)
+  const level = free ? 0 : s.level, g = level ? puzzle(level) : null, cells = cellsOf(level, s.size)
+  const board = useMemo<Board>(() => (free ? s.free.slice(0, cells) : (s.drafts[level] ?? Array<null>(cells).fill(null))), [free, s.free, s.drafts, level, cells])
+  const done = !free && s.sealed.includes(level), count = board.filter((x) => x !== null).length
+  const chapter = free ? 0 : Math.floor((level - 1) / 10)
+  const now = stillHeld(held, level, board), model = now ? modelOf(level, now.id) : null
+
+  useEffect(() => { hold(null); setPast([]); say(''); ask(false); point(null) }, [level, cells, round])
+  // Gợi ý vị trí tự tắt sau hai giây.
+  useEffect(() => { if (hint === null) return; const t = setTimeout(() => { point(null); say('') }, 2000); return () => clearTimeout(t) }, [hint])
+
+  function write(next: Board) {
+    if (free) save({ free: [...next, ...getSave().studio.free.slice(next.length)] })
+    else save({ drafts: { ...getSave().studio.drafts, [level]: next }, sealed: getSave().studio.sealed.filter((n) => n !== level) })
   }
+  function act(a: Action, undoing = false) {
+    if (done) return false
+    const t = { level, board, owners: [], rev: 0 }, v = judge(t, a, 0)
+    if (!v.ok) return false
+    write(apply(t, v.changes, 1).board)
+    setPast((p) => (undoing ? p.slice(0, -1) : [...p.slice(-99), a]))
+    say(''); point(null); play(a.kind === 'store' ? 'back' : 'place')
+    return true
+  }
+  function undo() { const a = past.at(-1); if (a) { hold(null); if (!act(inverse(a), true)) setPast((p) => p.slice(0, -1)) } }
   function pet() {
-    save({ hearts: s.hearts + 1 })
-    play('tap')
-    say(
-      ['Meo! Mochi thích được gãi cằm ♥', 'Rừ rừ… Thêm chút nữa nhé!', 'Mochi dụi đầu vào tay bạn ♥'][
-        s.hearts % 3
-      ],
-    )
+    save({ hearts: s.hearts + 1 }); play('tap')
+    say(['Meo! Mochi thích được gãi cằm ♥', 'Rừ rừ… Thêm chút nữa nhé!', 'Mochi dụi đầu vào tay bạn ♥'][s.hearts % 3])
   }
-  function commit(next: Board) {
-    guide(false)
-    if (free) save({ free: [...next, ...s.free.slice(next.length)] })
-    else {
-      const won = next.every(Boolean)
-      save({
-        drafts: { ...s.drafts, [s.level]: next },
-        stars: won && !s.stars.includes(s.level) ? [...s.stars, s.level] : s.stars,
-      })
-      if (won) play('win')
-    }
-    lift(-1)
-    choose('')
-    say('')
-    play('place')
+  function check() {
+    const r = grade(level, board)
+    hold(null)
+    if (!r.ok) { say(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); play('tap'); return }
+    if (done) return
+    save({ sealed: [...s.sealed, level], stars: s.stars.includes(level) ? s.stars : [...s.stars, level] })
+    play('win')
   }
-  function act(i: number, id = model) {
-    if (i === -1) {
-      pet()
-      return
-    }
-    if (i >= board.length || done) return
-    if (!flat && focus === -1) {
-      setFocus(Math.floor(i / CAP))
-      return
-    }
-    const next = [...board]
-    if (board[i]) {
-      if (!free) {
-        say(COSMETIC.get(board[i]!)!.name + ' đã ở đúng chỗ.')
-        return
-      }
-      if (source >= 0) {
-        next[i] = board[source]
-        next[source] = board[i]
-        commit(next)
-      } else {
-        lift(i)
-        choose('')
-        say('Chọn ô để di chuyển hoặc đổi chỗ.')
-        play('lift')
-      }
-      return
-    }
-    if (!id) {
-      say('Chọn mỹ phẩm trong giỏ trước nhé!')
-      return
-    }
-    if (!free && (!bag.includes(id) || !g.fits(i, id))) {
-      say('Ô này cần ' + g.label(g.target[i]) + '.')
-      return
-    }
-    if (source >= 0) next[source] = null
-    next[i] = id
-    commit(next)
+  function help() {
+    if (!asked) { ask(true); say(RULE_TEXT[g!.rule]); return }
+    if (!model) { say('Chọn một món trước, rồi bấm Gợi ý để xem một vị trí.'); return }
+    const i = hintCell(level, board, model)
+    if (i === undefined) { say('Các vị trí hợp với món này đã đủ rồi.'); return }
+    stage.current?.bay(Math.floor(i / CAP)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
   }
-  const title = done
-    ? 'Kệ xinh quá! Bạn đã hoàn thành màn này.'
-    : msg ||
-      (model
-        ? COSMETIC.get(model)!.name + (free ? '' : ' · ' + g.label(model))
-        : 'Chọn một món rồi chạm lên kệ')
-  function select(id: string) {
-    choose(id)
-    lift(-1)
-    say('')
-    play('lift')
-  }
+  const title = done ? 'Tủ xinh quá! Bạn đã hoàn thành màn này.' : msg || (model ? COSMETIC.get(model)!.name + (g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : '') : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : 'Chọn một món để bắt đầu')
+  const next = () => save({ level: s.level === MAX || s.level === LAST ? 1 : s.level + 1 })
   return (
-    <main className="studio">
+    <main className="studio solo">
       <header>
-        <button onClick={() => go('')} aria-label="Về phòng">
-          ‹
-        </button>
-        <button
-          aria-pressed={!free}
-          onClick={() => {
-            reset()
-            setFree(false)
-          }}
-        >
-          Thử thách
-        </button>
-        <button
-          aria-pressed={free}
-          onClick={() => {
-            reset()
-            setFree(true)
-          }}
-        >
-          Tự do
-        </button>
-        <button onClick={pet} aria-label="Vuốt ve Mochi">
-          ♥ {s.hearts}
-        </button>
-      </header>
-      <section>
+        <button onClick={() => go('')} aria-label="Về phòng">‹</button>
+        <div className="seg2"><button aria-pressed={!free} onClick={() => setFree(false)}>Thử thách</button><button aria-pressed={free} onClick={() => setFree(true)}>Tự do</button></div>
         {free ? (
-          <select
-            aria-label="Cỡ phòng"
-            value={size}
-            onChange={(e) => {
-              reset()
-              save({ size: +e.target.value })
-            }}
-          >
-            {['Nhỏ', 'Vừa', 'Lớn'].map((t, i) => (
-              <option key={t} value={i + 1}>
-                {t} · {(i + 1) * CAP} ô
-              </option>
-            ))}
-          </select>
+          <select aria-label="Cỡ phòng" value={s.size} onChange={(e) => save({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select>
         ) : (
-          <select
-            aria-label="Chọn màn"
-            value={s.level}
-            onChange={(e) => {
-              reset()
-              save({ level: +e.target.value })
-            }}
-          >
-            {Array.from({ length: MAX }, (_, j) => (
-              <option key={j} value={j + 1}>
-                {s.stars.includes(j + 1) ? '★ ' : ''}Màn {j + 1} · {nameOf(j + 1)}
-              </option>
+          <select aria-label="Chọn màn" value={s.level} onChange={(e) => save({ level: +e.target.value })}>
+            {[['100 màn', 1, MAX], ['Tủ lớn, tùy chọn', MAX + 1, LAST]].map(([name, a, b]) => (
+              <optgroup key={name} label={name as string}>{Array.from({ length: +b - +a + 1 }, (_, j) => +a + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {nameOf(n)}{n > MAX ? ` · ${puzzle(n).target.length} món` : ''}</option>)}</optgroup>
             ))}
           </select>
         )}
-        <strong>
-          {free ? 'Phòng của Mây' : g.rule} · {board.filter(Boolean).length}/{board.length}
-        </strong>
-      </section>
-      {preview && (
-        <Dialog title={g.rule + ' · Màn ' + s.level} onClose={() => showPreview(false)}>
-          <p>Đây là một cách xếp đúng. Chọn Gợi ý để Mochi chỉ ô cho món đang cầm.</p>
-          {Array.from({ length: size }, (_, k) => (
-            <div key={k}>
-              <h3>Kệ {k + 1}</h3>
-              <div className="flat">
-                {g.target.slice(k * CAP, k * CAP + CAP).map((id, i) => (
-                  <span key={i} title={g.label(id)}>
-                    <CosmeticIcon model={id} size={0.54} />
-                    <small>{g.label(id)}</small>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </Dialog>
-      )}
+        <button onClick={pet} aria-label="Vuốt ve Mochi">♥ {s.hearts}</button>
+      </header>
       <Stage
-        api={stage}
-        board={board}
-        size={size}
-        chapter={chapter}
-        focus={focus}
-        onFocus={setFocus}
-        angle={angle}
-        onTurn={turn}
-        calm={settings.calm}
-        marks={marks}
-        shelfHint={hint}
-        pet={s.hearts}
-        flat={flat}
-        onFlat={setFlat}
-        onCell={act}
+        api={stage} level={level} board={board} chapter={chapter} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} onAct={act} onPet={pet} locked={done}
+        hint={hint} pets={s.hearts} calm={settings.calm} flat={flat} onFlat={setFlat}
+        line={
+          <section className="sayline">
+            <span aria-live="polite"><small>{free ? 'Phòng của Mây' : g!.rule} · <strong>{count}/{cells}</strong></small><b>{title}</b></span>
+            {!done && <button aria-label="Hoàn tác" disabled={!past.length} onClick={undo}>↶</button>}
+            {!done && now?.from != null && <button onClick={() => { act({ kind: 'store', item: now.id, from: now.from! }); hold(null) }}>Cất đi</button>}
+            {!done && !free && now?.from == null && <button onClick={help}>Gợi ý</button>}
+            {!done && !free && <button className="go" onClick={check}>Kiểm tra</button>}
+          </section>
+        }
+        foot={done ? (
+          <footer className="after">
+            <button onClick={() => { const { [level]: _, ...drafts } = s.drafts; save({ drafts, sealed: s.sealed.filter((n) => n !== level) }); again(round + 1) }}>Chơi lại</button>
+            <button aria-pressed="true" onClick={next}>{s.level === MAX || s.level === LAST ? 'Về màn 1' : 'Màn tiếp theo'}</button>
+          </footer>
+        ) : undefined}
       >
-        {!free && (
-          <button className="flatSwitch sample" onClick={() => showPreview(true)}>
-            Xem mẫu
-          </button>
-        )}
+        <div className="corner">{!free && <button onClick={() => setSheet('sample')}>Xem mẫu</button>}<button aria-label="Cách xếp" onClick={() => setSheet('howto')}>?</button></div>
       </Stage>
-      <section aria-live="polite">
-        <b>{title}</b>
-        {source >= 0 ? (
-          <button
-            onClick={() => {
-              const next = [...board]
-              next[source] = null
-              commit(next)
-            }}
-          >
-            Cất đi
-          </button>
-        ) : (
-          !done && (
-            <button
-              onClick={() => {
-                if (hint.length) {
-                  guide(true)
-                  setFocus(Math.floor(hint[0] / CAP))
-                  say('Chạm ô xanh để đặt đồ nhé!')
-                } else if (!model) say('Chọn mỹ phẩm trong giỏ trước nhé!')
-                else say('Kệ đầy rồi. Chạm vào món để cất đi.')
-              }}
-            >
-              Gợi ý
-            </button>
-          )
-        )}
-      </section>
-      {done ? (
-        <footer>
-          <button
-            onClick={() => {
-              reset()
-              const drafts = { ...s.drafts }
-              delete drafts[s.level]
-              save({ drafts })
-            }}
-          >
-            Chơi lại
-          </button>
-          <button
-            aria-pressed="true"
-            onClick={() => {
-              reset()
-              save({ level: (s.level % MAX) + 1 })
-            }}
-          >
-            {s.level === MAX ? 'Về màn 1' : 'Màn tiếp theo'}
-          </button>
-        </footer>
-      ) : (
-        <Tray bag={bag} model={model} onSelect={select} onDrop={(x, y, id) => {
-          const i = stage.current?.pick(x, y)
-          if (i !== undefined) act(i, id)
-        }} />
-      )}
+      {sheet === 'sample' && g && <Sample level={level} board={board} onClose={() => setSheet(null)} />}
+      {sheet === 'howto' && <HowTo onClose={() => { setSheet(null); try { localStorage.setItem(SEEN, '1') } catch { /* Lần sau hiện lại cũng không sao. */ } }} />}
     </main>
   )
 }

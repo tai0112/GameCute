@@ -38,12 +38,23 @@ Không quét được thì gõ địa chỉ in dưới mã QR vào Safari, gồm
 
 | Kiểu | Luật |
 |---|---|
-| Chung một kệ | Chung giỏ, chung kệ, không tính giờ. Xếp đủ là cả nhóm thắng. |
-| Trang trí tự do | Chung một phòng 24, 48 hoặc 72 ô. Đặt, đổi chỗ, cất đồ. Chủ phòng bấm Hoàn tất. |
-| Đua xếp kệ | Mỗi người một bàn, cùng đề. Người đầu về đích mở 15 giây cuối cho các bạn còn lại. Tối đa 5 phút. |
-| Đua 90 giây | Cùng chuỗi kệ, mỗi món đúng được một điểm. Đầy kệ thì sang kệ mới. |
+| Chung một kệ | Chung giỏ, chung tủ, không tính giờ. Ai cũng bấm Kiểm tra được. Đúng hết là cả nhóm thắng. |
+| Trang trí tự do | Chung một tủ 24, 48, 72, 96 hoặc 144 ô. Đặt, đổi chỗ, cất đồ. Chủ phòng bấm Hoàn tất. |
+| Đua xếp kệ | Mỗi người một tủ, cùng đề. Xếp xong thì bấm Kiểm tra; đúng hết mới về đích. Người đầu tiên mở 15 giây cuối. Tối đa 5 phút. |
+| Đua 90 giây | Cùng chuỗi kệ. Mỗi ô đang đúng được một điểm, cộng điểm các kệ đã chốt. Kiểm tra đúng thì sang kệ mới. |
+| Đi chợ | Mua đúng danh sách, vừa đủ tiền. Ai có hóa đơn đúng đầu tiên thì thắng. Tối đa 5 phút. |
 
-Khi đua, xếp sai thì món về giỏ và không trừ điểm. Mọi người đều xem được mẫu, không ai có gợi ý tự chỉ ô. Kết quả chỉ giữ trong phòng, không ghi vào tiến độ cá nhân.
+Xếp sai vẫn đặt được và sửa được. **Kiểm tra** chỉ báo tổng số đúng và số còn sai hoặc thiếu, không chỉ vị trí. Khi đua, mọi người xem được mẫu nhưng không có Gợi ý; thanh tiến độ chỉ đếm số món đã đặt, không nói đúng hay sai. Hoàn tác không đè lên thay đổi mới của bạn khác. Kết quả chỉ giữ trong phòng, không ghi vào tiến độ cá nhân.
+
+### Đi chợ cùng Mochi
+
+1. Mọi người nhận cùng danh sách và cùng số tiền, xuất phát ở cửa.
+2. Chạm một khu để đi tới. Tới nơi thì quầy hàng mở ra, tối đa 6 món.
+3. Chạm món để lấy một đơn vị. Bấm **−** để trả lại, ở đâu cũng trả được. Hàng của ai người nấy lấy, không sợ hết.
+4. Đọc kỹ tên và quy cách: sữa dâu 180 ml khác sữa dâu 250 ml. Lấy sai vẫn bị tính tiền nhưng không tăng tiến độ.
+5. Bấm **Về quầy**, đi tới nơi rồi bấm **Thanh toán**. Sai thì game nói lý do và giữ nguyên giỏ để sửa.
+
+Tới quầy trước mà giỏ chưa đúng thì không giữ được chỗ. Mỗi ván hàng được xáo lại trong từng khu. Có 30 màn: 1–10 Chợ nhỏ, 11–20 Chợ phố, 21–30 Siêu thị. Nút **Lưới** đổi sang bản không cần 3D, thời gian đi vẫn như nhau.
 
 Mất mạng hoặc khóa máy thì ghế được giữ 30 giây, còn đồng hồ thi đấu vẫn chạy. Quá 30 giây là rời ván; nếu đó là chủ phòng thì quyền chuyển cho bạn đã kết nối lâu nhất.
 
@@ -86,16 +97,30 @@ Tiến độ chơi đơn gắn với từng địa chỉ trang. Tiến độ ở
 
 ## Số đo
 
-Đo ngày 28/12/2026 trên máy phát triển Linux, GPU AMD Radeon tích hợp, Chromium, màn hình 1180 × 746 @2. Một người kéo đồ liên tục ở 72 ô, ba kết nối khác đổi chỗ đồ cùng lúc. Máy chủ và trình duyệt ở cùng một máy nên thời gian xác nhận **chưa gồm độ trễ Wi-Fi**.
+Đo ngày 28/12/2026 trên máy phát triển Linux, GPU AMD Radeon tích hợp, Chromium. Một trình duyệt chơi thật, ba kết nối khác thao tác cùng lúc. Máy chủ và trình duyệt ở cùng một máy nên thời gian xác nhận **chưa gồm độ trễ Wi-Fi**.
 
-| | Mục tiêu | CPU bình thường | CPU giả lập chậm 4 lần |
-|---|---|---|---|
-| Khoảng cách khung, p95 | ≤ 20 ms | 16,8 ms | 16,8 ms |
-| Khung chậm hơn 34 ms | | 0/1509 | 9/2043 |
-| Phản hồi trên máy, p95 | ≤ 50 ms | 31 ms | 35 ms |
-| Máy chủ xác nhận, p95 | ≤ 100 ms | 20 ms | 91 ms |
+| 4 người | Màn hình | CPU | Khung p95 khi kéo liên tục | Khung p95 khi chuyển khoang | Khung chậm hơn 34 ms | Phản hồi trên máy p95 | Máy chủ xác nhận p95 |
+|---|---|---|---|---|---|---|---|
+| Mục tiêu | | | ≤ 20 ms | ≤ 20 ms | | ≤ 50 ms | ≤ 100 ms |
+| 72 món | 1180 × 746 @2 | thường | 16,8 ms | 16,7 ms | 0 | 31 ms | 18 ms |
+| 96 món | 1180 × 746 @2 | thường | 16,7 ms | 16,7 ms | 0 | 31 ms | 17 ms |
+| 144 món | 1180 × 746 @2 | thường | 16,8 ms | 16,8 ms | 0 | 31 ms | 19 ms |
+| 144 món | 1180 × 746 @2 | giả lập chậm 4 lần | 16,8 ms | 16,7 ms | 0 | 27 ms | 78 ms |
+| 144 món | 390 × 664 @3 | thường | 16,8 ms | 16,7 ms | 0 | 31 ms | 18 ms |
 
-Phản hồi và xác nhận chỉ có 12 lần đo mỗi cột. Chạy 10 ván liền với 4 trình duyệt: số hình học, texture và ngữ cảnh WebGL không tăng, không có lần đồng bộ lại nào.
+Phản hồi và xác nhận ở bảng trên chỉ có 4 lần đo mỗi dòng. Màn hình thử chạy 60 Hz nên 16,7 ms là mức thấp nhất đo được.
+
+Đi chợ, 4 người, 36 mặt hàng, 390 × 664 @3, có xoay màn hình giữa ván:
+
+| | 10 ván liền, CPU thường | 2 ván, CPU giả lập chậm 4 lần |
+|---|---|---|
+| Khung p95 | 16,7 ms | 16,8 ms |
+| Khung chậm hơn 34 ms | 0/6184 | 0/1223 |
+| Phản hồi p95 | 31 ms (120 lần) | 29 ms (24 lần) |
+| Máy chủ xác nhận p95 | 16 ms | 18 ms |
+| Sơ đồ khác nhau | 10/10 | 2/2 |
+
+Qua 10 ván, số hình học (17), texture (0) và lượt vẽ (36) không tăng. Không có lần đồng bộ lại nào. Phòng chợ có kiểm thử riêng cho việc mất kết nối rồi quay lại giữa đường.
 
 **Chưa đo trên iPhone, iPad thật, trên Wi-Fi thật hay trên Windows.** Không dùng bảng trên để kết luận về các máy đó.
 
@@ -111,10 +136,12 @@ Các bước:
 - [ ] Quét QR bằng Camera, mở được bằng Safari trên iPhone và iPad.
 - [ ] Rút Internet khỏi router, giữ Wi-Fi: tạo phòng, vào phòng và chơi bình thường.
 - [ ] Kéo đồ và chạm để đặt trên iPhone dọc, iPad ngang. Cuộn giỏ không làm trang trượt.
-- [ ] Đặt hai ngón tay lên màn hình, xoay máy giữa lúc kéo: món về giỏ, không kẹt.
+- [ ] Chụm hai ngón để phóng tủ, kéo nền để dời, chạm hai lần để phóng nhanh. Xoay máy giữa lúc kéo: món về chỗ cũ, không kẹt.
+- [ ] Giữ món sát mép tủ khoảng nửa giây: sang khoang bên cạnh, thả đúng chỗ.
+- [ ] Đi chợ: khóa máy giữa đường rồi mở lại, giỏ và hành trình còn nguyên.
 - [ ] iPad Split View một nửa và một phần ba.
 - [ ] Gõ biệt danh và mã phòng: trang không tự phóng to, bàn phím không che nút.
 - [ ] Khóa máy 10 giây rồi mở: vào lại đúng ván. Khóa 40 giây: báo đã rời ván.
 - [ ] Có nhạc và tiếng sau lần chạm đầu tiên, kể cả sau khi khóa máy.
-- [ ] Chơi liền 15 phút, 10 ván, phòng 72 ô, 4 người: không nóng bất thường, không giật dần.
+- [ ] Chơi liền 15 phút, 10 ván, tủ 144 ô, 4 người: không nóng bất thường, không giật dần.
 - [ ] `npm run lan` trên Windows 11, kể cả khi bật WSL hoặc VPN.

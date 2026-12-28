@@ -9,8 +9,8 @@ import { CLEAR, INNER, placeFree, shelfHeight, spread, surface, tierAt, toX, W, 
 import { play } from '../ui/audio'
 import { Btn, Confirm, Dialog, PhotoDialog } from '../ui/common'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
-import { inside, onKey, toSvg, useDrag, type Drag } from '../ui/useDrag'
-import { Ghost } from './Play'
+import { inside, onKey, toSvg, useDrag, type Drag, type Point } from '../ui/useDrag'
+import { Ghost, Slide } from './Play'
 
 type Load = { t: 'item'; model: string; uid?: string } | { t: 'sticker'; kind: StickerKind; uid?: string }
 const blank = (n: number): Layout => ({ id: uid(), name: `Kệ của Mây ${n}`, shelf: 'keo', rows: 3, wall: 'kem', even: false, items: [], stickers: [], borrowed: [] })
@@ -30,7 +30,7 @@ function Decor({ layout }: { layout: Layout }) {
   const [future, setFuture] = useState<Layout[]>([])
   const [sel, setSel] = useState<Load | null>(null)
   const [msg, setMsg] = useState('')
-  const [popped, setPopped] = useState('')
+  const [slides, slide] = useState<{ n: number; id: string; from: Point }>({ n: 0, id: '', from: { x: 0, y: 0 } })
   const [tab, setTab] = useState<'item' | 'sticker'>('item')
   const [filter, setFilter] = useState({ kind: '', tone: '', theme: '' })
   const [open, setOpen] = useState<'look' | 'list' | 'clear' | 'photo' | null>(null)
@@ -59,7 +59,9 @@ function Decor({ layout }: { layout: Layout }) {
       const from = layout.items.find((i) => i.uid === id)?.tier
       commit({ items: layout.even && from !== undefined && from !== tier ? spread(items, from) : items })
     }
-    setSel(null); setPopped(id); play('place')
+    setSel(null); play('place')
+    // Trượt tiếp từ đúng điểm thả, lần nào cũng vậy.
+    slide({ n: slides.n + 1, id, from: { x, y } })
   }
   const remove = (load: Load) => {
     const items = layout.items.filter((i) => i.uid !== load.uid)
@@ -111,10 +113,10 @@ function Decor({ layout }: { layout: Layout }) {
           {layout.items.map((i) => {
             const load: Load = { t: 'item', model: i.model, uid: i.uid }, m = COSMETIC.get(i.model)!
             return (
-              <g key={i.uid} transform={`translate(${toX(i.u)} ${surface(i.tier)})`} opacity={hide(i.uid)} className="thing" role="button" tabIndex={0} aria-label={`${m.name}, tầng ${i.tier + 1}`} aria-pressed={sel?.uid === i.uid} data-placed={i.model} onPointerDown={(e) => start(e, load)} onClick={(e) => e.stopPropagation()} onKeyDown={onKey(() => pick(load))}>
+              <g key={i.uid} transform={`translate(${toX(i.u)} ${surface(i.tier)})`} visibility={drag?.payload.uid === i.uid ? 'hidden' : undefined} className="thing" role="button" tabIndex={0} aria-label={`${m.name}, tầng ${i.tier + 1}`} aria-pressed={sel?.uid === i.uid} data-placed={i.model} onPointerDown={(e) => start(e, load)} onClick={(e) => e.stopPropagation()} onKeyDown={onKey(() => pick(load))}>
                 <rect x={-m.w / 2} y={-m.h} width={m.w} height={m.h} fill="transparent" />
                 {sel?.uid === i.uid && <ellipse cy={-2} rx={m.w / 2 + 6} ry={8} fill="#FFE08A" stroke={INK} strokeWidth={1.6} />}
-                <g className={popped === i.uid ? 'pop' : ''}><CosmeticArt model={i.model} /></g>
+                <Slide n={slides.n} from={slides.id === i.uid ? { x: slides.from.x - toX(i.u), y: slides.from.y - surface(i.tier) } : undefined} up={sel?.uid === i.uid} calm={save.settings.calm}><CosmeticArt model={i.model} /></Slide>
               </g>
             )
           })}

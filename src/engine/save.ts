@@ -7,7 +7,8 @@ import { DEFAULT_OUTFIT, type Outfit } from './outfit'
 import { cleanPlacement, type Placement } from './rules'
 import type { FreeItem } from './shelf'
 
-export const SAVE_VERSION = 1
+/** 2: phòng 3D lưu theo mã bản sao, giữ cả món đang xếp sai. Bản 1 được chuyển khi đọc. */
+export const SAVE_VERSION = 2
 export interface Sticker { uid: string; kind: StickerKind; x: number; y: number }
 export interface Layout {
   id: string; name: string; shelf: ShelfStyle; rows: number; wall: Wall; even: boolean
@@ -79,7 +80,7 @@ export function parseSave(raw: unknown): Save {
   const o = obj(raw)
   if (typeof o.version !== 'number' || !Array.isArray(o.done)) throw new Error('Tệp này không phải bản lưu của game.')
   if (o.version > SAVE_VERSION) throw new Error('Bản lưu này đến từ phiên bản game mới hơn. Bạn tải lại trang rồi thử lại nhé.')
-  if (o.version !== SAVE_VERSION) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
+  if (o.version !== 1 && o.version !== SAVE_VERSION) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
   const base = newSave()
   const drafts: Save['drafts'] = {}
   for (const [id, p] of Object.entries(obj(o.drafts))) {

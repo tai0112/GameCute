@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addresses } from '../server/address'
 import { cleanName, Room } from '../server/room'
-import { BLITZ_LIMIT, COUNTDOWN, EMPTY_LIMIT, HOLD, itemsOf, levelsFor, LOAD_LIMIT, puzzle, RACE_LIMIT, RACE_TAIL, type Action, type Config } from '../shared/protocol'
-import { judge, newTable } from '../shared/table'
+import { BLITZ_LIMIT, COUNTDOWN, EMPTY_LIMIT, HOLD, levelsFor, LOAD_LIMIT, puzzle, RACE_LIMIT, RACE_TAIL, type Act, type Action, type Config } from '../shared/protocol'
+import { apply, inverse, judge, newTable } from '../shared/table'
 
 /** Phòng với n bạn và đồng hồ giả. */
 function setup(n: number, config: Partial<Config> = {}, start = true) {
@@ -19,16 +19,18 @@ function setup(n: number, config: Partial<Config> = {}, start = true) {
   }
   if (start) run()
   let op = 0
-  const send = (seat: number, act: Action, id = `op${op++}`) => room.op(seat, { match: room.match!.id, round: room.match!.players.get(seat)!.round, id, rev: 0, act }, g.t)
-  /** Xếp k món đúng theo cách giải tham lam. */
-  const solve = (seat: number, k = 99) => {
+  const send = (seat: number, act: Act, id = `op${op++}`) => room.op(seat, { match: room.match!.id, round: room.match!.players.get(seat)!.round, id, rev: 0, act }, g.t)
+  /** Đặt k món đúng theo cách tham lam; đủ bàn thì bấm Kiểm tra. */
+  const solve = (seat: number, k = 999, check = true) => {
     for (let j = 0; j < k; j++) {
-      const m = room.match!, t = m.shared ?? m.players.get(seat)!.table
-      const item = itemsOf(t.level).findIndex((_, i) => !t.board.includes(i))
-      const to = t.board.findIndex((v, i) => v === null && puzzle(t.level).fits(i, itemsOf(t.level)[item]))
-      expect(send(seat, { kind: 'place', item, to }).ok).toBe(true)
-      if (m.result || m.players.get(seat)!.tick !== null) return
+      const m = room.match!, t = m.shared ?? m.players.get(seat)!.table, bag = puzzle(t.level).bag
+      const item = bag.findIndex((_, i) => !t.board.includes(i))
+      if (item < 0) break
+      const to = t.board.findIndex((v, i) => v === null && puzzle(t.level).fits(i, bag[item]))
+      expect(send(seat, { kind: 'place', item, to, other: null }).ok).toBe(true)
     }
+    const m = room.match!, t = m.shared ?? m.players.get(seat)!.table
+    if (check && t.board.every((v) => v !== null)) expect(send(seat, { kind: 'check' }).grade).toMatchObject({ ok: true })
   }
   return { room, g, keys, send, solve, run }
 }
@@ -37,15 +39,33 @@ const at = (level: number, item: number, taken: number[] = []) => puzzle(level).
 describe('chung một kệ', () => {
   it('hai thao tác độc lập cùng thành công, tranh món hoặc tranh ô chỉ một thắng', () => {
     const { room, send } = setup(2)
-    const a = at(1, 0)
-    const same = puzzle(1).target.findIndex((_, i) => i !== a && puzzle(1).fits(i, puzzle(1).bag[0]))
-    expect(send(0, { kind: 'place', item: 0, to: a })).toMatchObject({ ok: true, rev: 1 })
-    expect(send(1, { kind: 'place', item: 0, to: same })).toMatchObject({ ok: false, reason: 'item', by: 0 })
-    const other = puzzle(1).bag.findIndex((id, i) => i > 0 && puzzle(1).fits(a, id))
-    expect(send(1, { kind: 'place', item: other, to: a })).toMatchObject({ ok: false, reason: 'cell', by: 0 })
-    const c = at(1, other, [a])
-    expect(send(1, { kind: 'place', item: other, to: c })).toMatchObject({ ok: true, rev: 2 })
-    expect(room.match!.shared!.owners[c]).toBe(1)
+    expect(send(0, { kind: 'place', item: 0, to: 3, other: null })).toMatchObject({ ok: true, rev: 1 })
+    expect(send(1, { kind: 'place', item: 0, to: 4, other: null })).toMatchObject({ ok: false, reason: 'item', by: 0 })
+    expect(send(1, { kind: 'place', item: 1, to: 3, other: null })).toMatchObject({ ok: false, reason: 'cell', by: 0 })
+    expect(send(1, { kind: 'place', item: 1, to: 4, other: null })).toMatchObject({ ok: true, rev: 2 })
+    expect(room.match!.shared!.owners[4]).toBe(1)
+  })
+  it('đặt sai vẫn được, máy chủ không nói sai; Kiểm tra chỉ trả tổng số; sửa rồi mới thắng', () => {
+    const { room, g, send } = setup(2)
+    const p = puzzle(1), item = 0, wrong = p.target.findIndex((_, i) => !p.fits(i, p.bag[item]))
+    const ack = send(0, { kind: 'place', item, to: wrong, other: null })
+    expect(ack).toEqual({ ok: true, rev: 1 })
+    expect(send(1, { kind: 'check' }).grade).toEqual({ right: 0, total: 12, ok: false })
+    expect(g.log.filter((x) => x.ev === 'graded')).toHaveLength(1)
+    const right = p.target.findIndex((_, i) => p.fits(i, p.bag[item]))
+    send(1, { kind: 'move', item, from: wrong, to: right, other: null })
+    expect(send(1, { kind: 'check' }).grade!.right).toBe(1)
+    expect(room.phase).toBe('playing')
+  })
+  it('đặt lên ô có đồ thì món cũ về giỏ; hoàn tác không đè thay đổi mới của bạn khác', () => {
+    const { room, send } = setup(2)
+    send(0, { kind: 'place', item: 0, to: 3, other: null })
+    const a: Action = { kind: 'place', item: 1, to: 3, other: 0 }
+    expect(send(0, a).ok).toBe(true)
+    expect(room.match!.shared!.board.filter((v) => v !== null)).toEqual([1])
+    send(1, { kind: 'move', item: 1, from: 3, to: 7, other: null })
+    expect(send(0, inverse(a))).toMatchObject({ ok: false })
+    expect(room.match!.shared!.board[7]).toBe(1)
   })
   it('xếp đủ thì cả nhóm thắng, có kỷ lục trong phòng, chơi lại là ván sạch', () => {
     const { room, g, solve, run } = setup(3)
@@ -57,12 +77,12 @@ describe('chung một kệ', () => {
     run()
     expect(room.match!.id).not.toBe(first)
     expect(room.match!.shared!.board.every((v) => v === null)).toBe(true)
-    expect(room.op(0, { match: first, round: 0, id: 'cu', rev: 0, act: { kind: 'place', item: 0, to: at(1, 0) } }, g.t)).toMatchObject({ ok: false, reason: 'old' })
+    expect(room.op(0, { match: first, round: 0, id: 'cu', rev: 0, act: { kind: 'place', item: 0, to: 0, other: null } }, g.t)).toMatchObject({ ok: false, reason: 'old' })
   })
   it('trang trí tự do: đặt, đổi chỗ, cất; chỉ chủ phòng hoàn tất', () => {
     const { room, g, send } = setup(2, { mode: 'free', size: 3, level: 0 })
     expect(room.match!.shared!.board).toHaveLength(72)
-    send(0, { kind: 'place', item: 0, to: 71 }); send(1, { kind: 'place', item: 1, to: 0 })
+    send(0, { kind: 'place', item: 0, to: 71, other: null }); send(1, { kind: 'place', item: 1, to: 0, other: null })
     expect(send(1, { kind: 'move', item: 0, from: 71, to: 0, other: 1 }).ok).toBe(true)
     expect([room.match!.shared!.board[0], room.match!.shared!.board[71]]).toEqual([0, 1])
     // Bạn 0 thao tác theo hình ảnh cũ: không được làm mất món nào.
@@ -74,16 +94,16 @@ describe('chung một kệ', () => {
 })
 
 describe('đua xếp kệ', () => {
-  it('sai trả về giỏ, món đúng bị khóa, gửi lặp không cộng thêm', () => {
-    const { room, send } = setup(2, { mode: 'race' })
-    const to = at(1, 0), bad = puzzle(1).target.findIndex((_, i) => !puzzle(1).fits(i, puzzle(1).bag[0]))
-    expect(send(0, { kind: 'place', item: 0, to: bad })).toMatchObject({ ok: false, reason: 'wrong' })
-    const ok = send(0, { kind: 'place', item: 0, to }, 'x')
-    expect(send(0, { kind: 'place', item: 0, to }, 'x')).toEqual(ok)
-    expect(send(0, { kind: 'store', item: 0, from: to })).toMatchObject({ ok: false, reason: 'locked' })
+  it('món đúng không bị khóa, gửi lặp không tính hai lần, bàn riêng, không lộ đúng sai cho đối thủ', () => {
+    const { room, g, send } = setup(2, { mode: 'race' })
+    const to = at(1, 0)
+    const ok = send(0, { kind: 'place', item: 0, to, other: null }, 'x')
+    expect(send(0, { kind: 'place', item: 0, to, other: null }, 'x')).toEqual(ok)
     expect(room.matchView(0)!.progress.map((p) => p.count)).toEqual([1, 0])
-    // Bàn của người kia độc lập.
-    expect(send(1, { kind: 'place', item: 0, to }).ok).toBe(true)
+    expect(send(1, { kind: 'place', item: 0, to, other: null }).ok).toBe(true)
+    expect(send(0, { kind: 'store', item: 0, from: to }).ok).toBe(true)
+    send(0, { kind: 'check' })
+    expect(g.log.filter((x) => x.ev === 'graded' || (x.ev === 'patch' && x.to === 'all'))).toEqual([])
   })
   it('người đầu về đích mở 15 giây, người chưa xong xếp theo số món, bằng nhau đồng hạng', () => {
     const { room, g, solve, send } = setup(4, { mode: 'race' })
@@ -91,15 +111,15 @@ describe('đua xếp kệ', () => {
     g.t += 20_000; solve(0)
     expect(room.match!.end).toBe(g.t + RACE_TAIL)
     g.t += RACE_TAIL
-    expect(send(1, { kind: 'place', item: 11, to: 0 })).toMatchObject({ ok: false, reason: 'late' })
+    expect(send(1, { kind: 'place', item: 11, to: 0, other: null })).toMatchObject({ ok: false, reason: 'late' })
     room.tick(g.t)
     expect(room.match!.result!.ranks.map((r) => [r.seat, r.rank])).toEqual([[0, 1], [3, 2], [1, 3], [2, 3]])
   })
   it('về đích cùng nhịp 50 ms thì đồng hạng, khác nhịp thì không', () => {
     for (const [gap, ranks] of [[30, [1, 1]], [60, [1, 2]]] as const) {
-      const { room, g, solve } = setup(2, { mode: 'race' })
-      solve(0, 11); solve(1, 11)
-      g.t += 10_000; solve(0, 1); g.t += gap; solve(1, 1)
+      const { room, g, solve, send } = setup(2, { mode: 'race' })
+      solve(0, 99, false); solve(1, 99, false)
+      g.t += 10_000; send(0, { kind: 'check' }); g.t += gap; send(1, { kind: 'check' })
       expect(room.phase).toBe('result')
       expect(room.match!.result!.ranks.map((r) => r.rank)).toEqual(ranks)
     }
@@ -107,7 +127,7 @@ describe('đua xếp kệ', () => {
   it('hết 5 phút thì dừng, chưa đếm ngược xong thì chưa nhận thao tác', () => {
     const { room, g } = setup(2, { mode: 'race' })
     g.t = room.match!.start! - 1
-    expect(room.op(0, { match: room.match!.id, round: 0, id: 'som', rev: 0, act: { kind: 'place', item: 0, to: at(1, 0) } }, g.t)).toMatchObject({ reason: 'early' })
+    expect(room.op(0, { match: room.match!.id, round: 0, id: 'som', rev: 0, act: { kind: 'place', item: 0, to: 0, other: null } }, g.t)).toMatchObject({ reason: 'early' })
     g.t = room.match!.start! + RACE_LIMIT; room.tick(g.t)
     expect(room.match!.result!.ranks.map((r) => r.rank)).toEqual([1, 1])
     expect(room.match!.result!.record).toBeNull()
@@ -116,19 +136,23 @@ describe('đua xếp kệ', () => {
 
 describe('đua 90 giây', () => {
   it('cùng chuỗi kệ, tự sang kệ, giữ điểm, lệnh của kệ trước bị bỏ', () => {
-    const { room, g, solve } = setup(2, { mode: 'blitz' })
+    const { room, g, solve, send } = setup(2, { mode: 'blitz' })
     const m = room.match!
     solve(0, 12)
     const p = m.players.get(0)!
-    expect([p.round, p.score, p.table.level]).toEqual([1, 12, m.levels[1]])
-    expect(room.op(0, { match: m.id, round: 0, id: 'tre', rev: 0, act: { kind: 'place', item: 0, to: 0 } }, g.t)).toMatchObject({ reason: 'old' })
+    expect([p.round, p.bank, p.table.level]).toEqual([1, 12, m.levels[1]])
+    expect(room.op(0, { match: m.id, round: 0, id: 'tre', rev: 0, act: { kind: 'place', item: 0, to: 0, other: null } }, g.t)).toMatchObject({ reason: 'old' })
     solve(1, 12); expect(m.players.get(1)!.table.level).toBe(m.levels[1])
-    solve(1, 2)
+    solve(1, 3)
+    // Di chuyển món đúng sang ô sai thì mất điểm tạm; đặt lại không cộng lặp.
+    const t = m.players.get(1)!.table, from = t.board.findIndex((v) => v !== null), item = t.board[from]!, q = puzzle(t.level)
+    const bad = q.target.findIndex((_, i) => t.board[i] === null && !q.fits(i, q.bag[item]))
+    send(1, { kind: 'move', item, from, to: bad, other: null })
     g.t = m.start! + BLITZ_LIMIT; room.tick(g.t)
     expect(m.result!.ranks.map((r) => [r.seat, r.rank, r.count])).toEqual([[1, 1, 14], [0, 2, 12]])
   })
   it('chỉ chọn đề vừa cỡ phòng, bằng điểm đồng hạng', () => {
-    expect([1, 2, 3].map((s) => levelsFor(s).length)).toEqual([27, 63, 100])
+    expect([1, 2, 3, 4, 5].map((s) => levelsFor(s).length)).toEqual([27, 63, 100, 105, 110])
     const { room, g } = setup(2, { mode: 'blitz', level: 0 })
     expect(room.match!.levels.every((n) => puzzle(n).target.length <= 24)).toBe(true)
     g.t += BLITZ_LIMIT; room.tick(g.t)
@@ -178,7 +202,7 @@ describe('phòng', () => {
     expect(cleanName('a'.repeat(500))).toHaveLength(14)
     expect(cleanName(null)).toBe('Bạn nhỏ')
     const t = newTable(1, 1)
-    for (const a of [null, {}, { kind: 'place', item: -1, to: 0 }, { kind: 'place', item: 0, to: 1.5 }, { kind: 'place', item: 0, to: '0' }, { kind: 'bay', item: 0 }]) expect(judge(t, a as unknown as Action, 0)).toMatchObject({ reason: 'bad' })
+    for (const a of [null, {}, { kind: 'place', item: -1, to: 0, other: null }, { kind: 'place', item: 0, to: 1.5, other: null }, { kind: 'place', item: 0, to: '0', other: null }, { kind: 'place', item: 0, to: 0 }, { kind: 'bay', item: 0 }]) expect(judge(t, a as unknown as Action, 0)).toMatchObject({ reason: 'bad' })
     const { room, g } = setup(2)
     for (const o of [null, 5, 'x', {}, { id: 'a' }]) expect(room.op(0, o, g.t).ok).toBe(false)
   })
@@ -188,4 +212,12 @@ it('chọn Wi-Fi trước VPN, WSL và Docker', () => {
   const i = (address: string) => [{ address, family: 'IPv4' as const, internal: false, netmask: '', mac: '', cidr: null }]
   const list = addresses({ 'vEthernet (WSL)': i('172.20.0.1'), Tailscale: i('100.85.1.2'), docker0: i('172.17.0.1'), 'Wi-Fi': i('192.168.1.20'), Ethernet: i('10.0.0.4'), x: i('169.254.1.1') })
   expect(list.map((a) => a.ip)).toEqual(['192.168.1.20', '10.0.0.4', '100.85.1.2', '172.20.0.1', '172.17.0.1'])
+})
+
+it('hoàn tác mọi lệnh đưa bàn về đúng như cũ', () => {
+  let t = newTable(0, 5)
+  const acts: Action[] = [{ kind: 'place', item: 0, to: 143, other: null }, { kind: 'place', item: 48, to: 1, other: null }, { kind: 'move', item: 0, from: 143, to: 1, other: 48 }, { kind: 'place', item: 5, to: 1, other: 0 }, { kind: 'store', item: 48, from: 143 }]
+  const past = [t.board]
+  for (const a of acts) { const v = judge(t, a, 0); if (!v.ok) throw new Error(v.reason); t = apply(t, v.changes, t.rev + 1); past.push(t.board) }
+  for (const a of [...acts].reverse()) { past.pop(); const v = judge(t, inverse(a), 0); if (!v.ok) throw new Error(v.reason); t = apply(t, v.changes, t.rev + 1); expect(t.board).toEqual(past.at(-1)) }
 })

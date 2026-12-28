@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import qrcode from 'qrcode-generator'
-import { BADGES, COLORS, dataVersion, isRace, levelsFor, MODES, NAME_MAX, puzzle, SEATS, type Badge, type Mode } from '../../shared/protocol'
-import { CAP, nameOf } from '../engine/studio'
+import { BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, puzzle, SEATS, type Badge, type Mode } from '../../shared/protocol'
+import { baysOf, CAP, nameOf, SIZES } from '../engine/studio'
+import { tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
 import { Btn } from '../ui/common'
 import { go } from '../ui/store'
+import { Market } from './Market'
 import { Match } from './Match'
 import './studio.css'
 import './online.css'
@@ -101,7 +103,7 @@ function Session({ code, base }: { code: string; base: Base }) {
   if (!s.room) return <Entry net={net} s={s} code={code} />
   return (
     <>
-      {s.match && s.room.phase !== 'lobby' && s.table ? <Match net={net} s={s} onQuit={quit} /> : <Lobby net={net} s={s} base={base} onQuit={quit} />}
+      {s.match && s.room.phase !== 'lobby' && s.table ? (s.match.mode === 'market' ? <Market net={net} s={s} onQuit={quit} /> : <Match net={net} s={s} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
       {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bạn được giữ 30 giây…</p>}
     </>
   )
@@ -138,7 +140,6 @@ function Entry({ net, s, code }: { net: Net; s: NetState; code: string }) {
   )
 }
 
-const SIZES = ['Nhỏ', 'Vừa', 'Lớn']
 function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; onQuit: () => void }) {
   const room = s.room!, c = room.config, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat
   const url = base.base && `${base.base}/#/phong/${room.code}`
@@ -167,10 +168,10 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           {!host && <p>Chủ phòng chọn cách chơi.</p>}
           <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
           <div className="picks">
-            <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t} value={i + 1}>{t} · {(i + 1) * CAP} ô</option>)}</select></label>
-            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{levelsFor(c.size).map((n) => <option key={n} value={n}>Màn {n} · {nameOf(n)} · {puzzle(n).target.length} món</option>)}</select></label>}
+            {c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
+            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {c.mode === 'market' ? `${tierName(n)} · ${tierOf(n).lines} dòng` : `${nameOf(n)} · ${puzzle(n).target.length} món`}</option>)}</select></label>}
           </div>
-          {isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp sai thì món về giỏ, không trừ điểm.</p>}
+          {c.mode === 'market' ? <p>Mọi người cùng danh sách và cùng số tiền. Lấy nhầm thì trả lại được, chỉ thanh toán ở quầy.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
         </section>
       </div>
       <div className="readybar">

@@ -1,26 +1,50 @@
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
+import { puzzle } from '../src/engine/studio'
 
-test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại', async ({ page }) => {
+test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất rồi nhập bản lưu', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Phòng 3D', exact: true }).click()
+  // Lần đầu: hướng dẫn cử chỉ trên ví dụ riêng.
+  await page.getByRole('button', { name: 'Mình hiểu rồi' }).click()
   await page.getByLabel('Vuốt ve Mochi').click()
   await page.getByText('Tự do', { exact: true }).click()
   await page.getByLabel('Cỡ phòng').selectOption('3')
-  const grid = page.getByText('Lưới', { exact: true })
-  if (await grid.isVisible()) await grid.click()
-  await page.locator('.studio footer button').first().click()
+  if (!(await page.locator('.flat').isVisible())) { await page.getByLabel('Khung nhìn').click(); await page.getByText('Lưới', { exact: true }).click() }
+  await page.locator('.goods3 button').first().click()
   await page.getByLabel('Ô 72', { exact: true }).click()
   await page.getByLabel('Cỡ phòng').selectOption('1')
-  await expect(page.locator('.studio strong')).toContainText('0/24')
+  const count = page.locator('.studio strong')
+  await expect(count).toContainText('0/24')
   await page.getByText('Thử thách', { exact: true }).click()
-  for (let i = 0; i < 12; i++) await page.locator('.flat button[aria-pressed=true]').first().click()
+  // Màn 1 xếp theo màu: đổi thứ tự hai món cùng màu vẫn đúng.
+  const g = puzzle(1), used = new Set<number>()
+  for (const model of [...g.bag].reverse()) {
+    const i = g.target.findIndex((_, i) => !used.has(i) && g.fits(i, model)); used.add(i)
+    await page.locator(`.goods3 [data-model="${model}"]`).click()
+    await page.locator(`.flat [data-i="${i}"]`).click()
+  }
+  await expect(count).toContainText('12/12')
+  await expect(page.getByText(/đã hoàn thành màn/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Kiểm tra' }).click()
   await expect(page.getByText(/đã hoàn thành màn/)).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Vuốt ve Mochi')).toContainText('1')
-  await expect(page.locator('.studio strong')).toContainText('12/12')
+  await expect(count).toContainText('12/12')
+  await expect(page.getByText(/đã hoàn thành màn/)).toBeVisible()
+  await page.goto('/#/')
+  await page.getByRole('button', { name: 'Cài đặt' }).click()
+  const file = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Xuất bản lưu' }).click()
+  const save = readFileSync(await (await file).path())
+  await page.getByRole('button', { name: 'Chơi lại từ đầu' }).click(); await page.getByRole('button', { name: 'Xóa hết' }).click()
+  await page.setInputFiles('input[type=file]', { name: 'x.json', mimeType: 'application/json', buffer: save })
+  await page.getByRole('button', { name: 'Thay bằng bản lưu' }).click()
+  await page.goto('/#/studio')
+  await expect(count).toContainText('12/12')
   await page.getByText('Tự do', { exact: true }).click()
   await page.getByLabel('Cỡ phòng').selectOption('3')
-  await expect(page.locator('.studio strong')).toContainText('1/72')
+  await expect(count).toContainText('1/72')
 })
 
 test('bản tĩnh hướng dẫn mở dịch vụ khi chọn chơi mạng', async ({ page }) => {

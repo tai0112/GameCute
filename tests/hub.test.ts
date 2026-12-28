@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { io, type Socket } from 'socket.io-client'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { startHub } from '../server/hub'
-import { dataVersion, itemsOf, puzzle, type Config, type Joined, type MatchView, type OpAck, type RoomView, type ToClient, type ToServer } from '../shared/protocol'
+import { dataVersion, puzzle, type Act, type Config, type Joined, type MatchView, type OpAck, type RoomView, type ToClient, type ToServer } from '../shared/protocol'
 import { apply, newTable, type Table } from '../shared/table'
 
 let hub: Awaited<ReturnType<typeof startHub>>
@@ -35,7 +35,8 @@ class Bot {
   async create() { return this.in(await this.s.emitWithAck('create', { name: 'Chủ', badge: 'meo', data: dataVersion() })) }
   async join(code: string) { return this.in(await this.s.emitWithAck('join', { code, name: 'Khách', badge: 'tho', data: dataVersion() })) }
   async resume(code: string, key: string) { return this.in(await this.s.emitWithAck('resume', { code, key, data: dataVersion() })) }
-  place(item: number, to: number, id = Math.random().toString(36)): Promise<OpAck> { return this.s.emitWithAck('op', { match: this.match!.id, round: 0, id, rev: this.table.rev, act: { kind: 'place', item, to } }) }
+  op(act: Act, id = Math.random().toString(36), rev = this.table.rev): Promise<OpAck> { return this.s.emitWithAck('op', { match: this.match!.id, round: 0, id, rev, act }) }
+  place(item: number, to: number, id?: string) { return this.op({ kind: 'place', item, to, other: null }, id) }
 }
 async function party(n: number, config: Config) {
   const bots = Array.from({ length: n }, () => new Bot())
@@ -57,7 +58,7 @@ async function go(bots: Bot[]) {
   skew += 3600
   await until(() => bots.every((b) => b.room.phase === 'playing'))
 }
-const spot = (t: Table, item: number) => t.board.findIndex((v, i) => v === null && puzzle(t.level).fits(i, itemsOf(t.level)[item]))
+const spot = (t: Table, item: number) => t.board.findIndex((v, i) => v === null && puzzle(t.level).fits(i, puzzle(t.level).bag[item]))
 
 it('bốn máy tranh nhau cùng lúc, mọi máy hội tụ về một kệ', async () => {
   const bots = await party(4, { mode: 'coop', size: 3, level: 100 })
@@ -66,8 +67,8 @@ it('bốn máy tranh nhau cùng lúc, mọi máy hội tụ về một kệ', as
   // Mỗi máy lấy món ngẫu nhiên theo bàn mình đang thấy, nên va chạm liên tục.
   await Promise.all(bots.map(async (b) => {
     while (b.match && !b.match.result) {
-      const left = itemsOf(100).map((_, i) => i).filter((i) => !b.table.board.includes(i))
-      if (!left.length) { await new Promise((r) => setTimeout(r, 10)); continue }
+      const left = puzzle(100).bag.map((_, i) => i).filter((i) => !b.table.board.includes(i))
+      if (!left.length) { if (b === bots[0]) await b.op({ kind: 'check' }); await new Promise((r) => setTimeout(r, 10)); continue }
       const item = left[Math.floor(Math.random() * Math.min(6, left.length))]
       await b.place(item, spot(b.table, item)); await new Promise((r) => setTimeout(r, 45))
     }

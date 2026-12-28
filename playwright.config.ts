@@ -3,7 +3,9 @@ import { defineConfig } from '@playwright/test'
 // 4319 để dành cho npm run lan, nên kiểm thử dùng cổng riêng và chạy được cả khi đang mở phòng.
 const STATIC = 4329, LAN = 4330
 // Tắt loa khi thử tự động. WebKit không có cờ này nên trỏ âm thanh vào chỗ không tồn tại.
-const chromium = { launchOptions: { args: ['--mute-audio'] } }
+// GPU=1 dùng card đồ họa thật trên Linux; mặc định trình duyệt thử vẽ bằng CPU nên chậm hơn nhiều.
+const gpu = process.env.GPU ? ['--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : []
+const chromium = { launchOptions: { args: ['--mute-audio', ...gpu] } }
 const quiet = { ...(process.env as Record<string, string>), PULSE_SERVER: 'unix:/khong-co', PIPEWIRE_REMOTE: 'khong-co' }
 const lan = { testMatch: 'lan.spec.ts', timeout: 60_000 }
 export default defineConfig({

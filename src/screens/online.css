@@ -31,19 +31,12 @@
 .netline { position: fixed; z-index: 30; left: 50%; translate: -50% 0; top: calc(8px + env(safe-area-inset-top)); margin: 0; width: max-content; max-width: calc(100vw - 24px); background: #fff0c2; border: 2px solid var(--plum); border-radius: 14px; padding: 8px 14px; }
 
 /* Trong trận */
-.studio.net { overflow: hidden; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
-.net :is(button, select), .studio.net .flatSwitch { min-height: 44px; min-width: 44px; }
-.net header { padding-top: calc(6px + env(safe-area-inset-top)); gap: 8px; align-items: stretch; }
-.net header button:last-child { color: inherit; }
+.net header { gap: 8px; align-items: stretch; }
 .rivals { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
 .rivals li { min-width: 0; border-radius: 12px; padding: 3px 6px 5px; background: #fff; border: 2px solid transparent; align-content: center; } .rivals li[data-me] { border-color: var(--c); } .rivals li[data-off] { opacity: 0.5; }
 .rivals span { display: flex; align-items: center; gap: 3px; font-size: 0.8rem; } .rivals i { font-style: normal; } .rivals b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c); } .rivals em { font-style: normal; font-weight: 800; }
 .rivals u { display: block; height: 6px; border-radius: 3px; background: #f4dbe4; overflow: hidden; text-decoration: none; margin-top: 2px; } .rivals s { display: block; height: 100%; border-radius: 3px; background: var(--c); transition: width 0.25s; }
 .timer { align-self: center; font: 700 1.25rem 'Baloo 2', sans-serif; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; } .timer[data-hurry] { color: #b8173f; }
-.net .studioStage { min-height: 0; overflow: hidden; } .net .studioStage:has(.flat) { overflow: auto; }
-.net .flat [data-wait] { background: #fff0c2; }
-.net .sayline { justify-content: flex-start; padding-inline: 12px; } .sayline > span { flex: 1; min-width: 0; text-align: left; } .sayline small { position: static; display: block; } .sayline b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
-.studioSample .flat { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; } .studioSample .flat span { border-radius: 10px; background: #ffe6eb; display: grid; justify-items: center; align-content: start; padding: 4px 0; text-align: center; } .studioSample small { font-size: 10px; line-height: 1.15; }
 .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; } .fx span { position: absolute; font-size: 22px; translate: -50% -50%; text-shadow: 0 0 3px #fff, 0 0 3px #fff; } .fx b { font-size: 13px; }
 .pawmark { animation: paw 1.5s ease-out both; } .love { bottom: 16%; animation: love 1.7s ease-out both; }
 @keyframes paw { 0% { opacity: 0; transform: scale(1.7); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -61,16 +54,36 @@
   .lobby { grid-template-columns: 1fr 1fr; } .lobby .note, .lobby section:last-child { grid-column: 1 / -1; }
   .hostpage { grid-template-columns: 1fr 1fr; }
 }
-/* iPad ngang và điện thoại ngang: giỏ nằm cạnh kệ. Dựa trên vùng hiển thị nên Split View tự về bố cục dọc. */
+
+/* Đi chợ */
+.wallet { flex: none; display: flex; justify-content: space-between; gap: 6px; padding: 5px 12px; background: #fff0c2; font-size: 12.5px; } .wallet span { white-space: nowrap; } .wallet b { font-size: 14.5px; font-variant-numeric: tabular-nums; display: inline-block; } .wallet [data-short] { color: #a8123a; }
+.bazaar { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; background: #e4f5e6; } .market canvas { cursor: default; touch-action: manipulation; }
+/* Vùng chạm 44 px nhưng biển nhìn thấy nhỏ hơn, để không che hàng. */
+.studio .sign { position: absolute; translate: -50% -50%; z-index: 1; background: none; border: 0; box-shadow: none; padding: 0; } .sign span { display: block; background: var(--z); border: 2px solid #6b3f58; border-radius: 11px; color: #3f2238; padding: 1px 7px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px #6b3f5866; } .sign[aria-pressed='true'] span { background: #a43e66; color: #fff; }
+.bazaar { container-type: size; } @container (max-height: 290px) { .market .sign { display: none; } }
+/* Bản đồ quá thấp cho biển tên (điện thoại nằm ngang): chọn khu bằng thanh nút, chia hai bên bản đồ khi đủ rộng. */
+.studio .zonebar { display: none; position: absolute; z-index: 2; inset: auto 4px 6px; gap: 3px; justify-content: center; }
+.studio .zonebar button { flex: 0 1 57px; min-width: 44px; height: 48px; padding: 2px 0; display: grid; place-content: center; justify-items: center; line-height: 1.15; background: var(--z); color: #3f2238; } .zonebar small { font-size: 11px; white-space: nowrap; } .studio .zonebar button[aria-pressed='true'] { background: #a43e66; color: #fff; }
+@container (max-height: 290px) { .studio .zonebar { display: flex; } }
+@container (max-height: 290px) and (min-width: 500px) { .zonebar button:nth-child(4) { margin-left: auto; } }
+.shelfcards h2 span { flex: 1; white-space: nowrap; } .studio .shelfcards .chip { font-size: 19px; padding: 0; background: #ffeaf0; }
+.zonegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 58px 10px 10px; height: 100%; } .zonegrid i { font-style: normal; font-size: 1.6rem; display: block; } .zonegrid .wide { grid-column: 1 / -1; }
+.steps { position: relative; flex: none; width: 92px; height: 26px; border-radius: 13px; background: #ffe0e9; overflow: hidden; display: grid; place-items: center; } .steps i { position: absolute; inset: 0 auto 0 0; background: #ffabc4; } .steps b { position: relative; font-size: 12px; font-variant-numeric: tabular-nums; }
+.issues { flex: none; margin: 0 10px 6px; padding: 8px 12px; border-radius: 14px; background: #fff0c2; border: 2px solid #6b3f58; max-height: 22dvh; overflow: auto; font-size: 14px; line-height: 1.4; } .issues li::before { content: '✗ '; color: #a8123a; font-weight: 800; }
+.studio .shelfcards { display: block; padding: 2px 8px 6px; background: #fff9f3; border-top: 1.5px solid #f3cdd6; text-align: left; } .shelfcards h2 { display: flex; align-items: center; justify-content: space-between; font-size: 1.05rem; } .shelfcards h2 button { border: 0; background: none; box-shadow: none; font-size: 22px; }
+.shelfcards ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .shelfcards li { position: relative; } .shelfcards .pickup { width: 100%; height: 100%; min-height: 126px; padding: 3px 4px 6px; display: grid; justify-items: center; align-content: start; line-height: 1.2; font-size: 13.5px; } .pickup b { font-size: 14px; } .pickup span { font-weight: 800; color: #a43e66; font-size: 14.5px; } .pickup em { font-style: normal; font-variant-numeric: tabular-nums; }
+.qty { position: absolute; top: -2px; right: -2px; display: flex; align-items: center; } .qty b { position: absolute; right: 47px; top: 8px; background: #c9b9ff; border-radius: 9px; padding: 1px 7px; font-size: 13px; } .studio .minus { padding: 0; font-size: 22px; line-height: 1; background: #fff0c2; }
+.studio .shopbar { background: #fffaf5; gap: 8px; align-items: stretch; border-top: 1.5px solid #f3cdd6; } .shopbar button { flex: 1; min-height: 48px; } .shopbar [aria-expanded='true'] { background: #fff0c2; } .shopbar .pay { flex: 1.25; }
+.papers { display: none; } .papers[data-open] { display: block; position: absolute; z-index: 3; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); max-height: 62dvh; overflow: auto; border: 2px solid #6b3f58; border-radius: 20px; background: #fffdf8; padding: 10px 12px; box-shadow: 0 8px 26px #6b3f5844; } .papers[data-open='list'] .basket, .papers[data-open='cart'] .list { display: none; } .market { position: relative; }
+.paper h2 { font-size: 1.05rem; margin-bottom: 4px; } .lines li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed #efcfd9; } .lines span { flex: 1; min-width: 0; line-height: 1.2; } .lines small { display: block; } .lines em { font-style: normal; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; } .lines [data-ok] em { color: #17694f; } .lines [data-over] em { color: #a8123a; } .lines .none { color: #8a6179; } .thumb.blank { display: grid; place-items: center; font-style: normal; }
+.receipt { margin: 8px 0; } .receipt summary { cursor: pointer; font-weight: 800; min-height: 44px; display: flex; align-items: center; } .receipt table { width: 100%; border-collapse: collapse; font-size: 14px; } .receipt :is(td, th) { text-align: left; padding: 4px 2px; border-bottom: 1px dashed #efcfd9; } .receipt tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; } .receipt tr:not([data-ok]) td:first-child { color: #a8123a; } .receipt tr[data-ok] td:first-child { color: #17694f; }
+@media (max-height: 700px) and (max-aspect-ratio: 1/1) { .shelfcards .pickup { min-height: 108px; } .shelfcards .thumb { width: 46px; height: 46px; } }
 @media (min-width: 560px) and (min-aspect-ratio: 1/1) {
-  .studio.net { display: grid; grid-template-columns: minmax(0, 1fr) clamp(170px, 27vw, 290px); grid-template-rows: auto minmax(0, 1fr) auto auto; }
-  .net > header { grid-column: 1 / -1; } .net > .studioStage, .net > nav, .net > .sayline { grid-column: 1; }
-  .net > .studioStage:has(.flat) { grid-row: 2 / 4; } .net > .sayline { grid-row: 4; }
-  .net > footer { grid-column: 2; grid-row: 2 / 5; flex-wrap: wrap; align-content: flex-start; justify-content: center; overflow: hidden auto; border-left: 2px solid #eab4bd; } .net > footer button { touch-action: pan-y; }
+  .studio.market { grid-template-columns: minmax(0, 1fr) clamp(230px, 31vw, 350px); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
+  .market > .wallet { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; gap: 26px; } .market > .bazaar { grid-row: 3; grid-column: 1; } .market > .sayline { grid-row: 4; } .market > .issues { grid-row: 5; grid-column: 1; } .market > .shelfcards { grid-row: 6; grid-column: 1; }
+  .market > .papers, .market > .papers[data-open] { display: block; position: static; grid-column: 2; grid-row: 3 / 6; max-height: none; border: 0; border-left: 1.5px solid #f3cdd6; border-radius: 0; box-shadow: none; overflow: auto; background: #fffaf5; } .market > .papers .paper { display: block !important; margin: 10px 12px 14px; }
+  .market > .shopbar { grid-column: 2; grid-row: 6; align-items: center; } .shopbar .tab { display: none; } .shelfcards ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
-/* Điện thoại ngang rất thấp: nút đổi kệ sang cột giỏ để kệ được cao hết mức. */
 @media (min-width: 560px) and (max-height: 460px) {
-  .net :is(nav, section, header) { padding-block: 2px; min-height: 0; }
-  .studio.net { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .net > .studioStage, .net > .studioStage:has(.flat) { grid-row: 2 / 4; } .net > nav { grid-column: 2; grid-row: 2; flex-wrap: wrap; border-left: 2px solid #eab4bd; } .net > footer { grid-row: 3 / 5; }
+  .studio.market > .sayline { grid-column: 1; width: auto; min-height: 0; } .shelfcards { position: absolute !important; left: 0; z-index: 3; bottom: 0; width: calc(100% - clamp(230px, 31vw, 350px)); } .shelfcards .pickup { min-height: 92px; font-size: 12px; } .shelfcards .thumb { width: 34px; height: 34px; } .market > .papers { grid-row: 3 / 5; }
 }

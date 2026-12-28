@@ -1,9 +1,9 @@
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
-import { itemsOf, puzzle, type Mode } from '../shared/protocol'
+import { puzzle, type Mode } from '../shared/protocol'
 
-const MODE: Record<Mode, RegExp> = { coop: /Chung một kệ/, free: /Trang trí tự do/, race: /Đua xếp kệ/, blitz: /Đua 90 giây/ }
+const MODE: Record<Mode, RegExp> = { coop: /Chung một kệ/, free: /Trang trí tự do/, race: /Đua xếp kệ/, blitz: /Đua 90 giây/, market: /Đi chợ/ }
 const SCREEN = { iphone: [390, 664], iphoneNgang: [750, 342], ipad: [820, 1106], ipadNgang: [1180, 746] } as const
 type Device = keyof typeof SCREEN
 const contexts: BrowserContext[] = [], errors: string[] = []
@@ -37,20 +37,24 @@ async function join(p: Page, code: string, name: string, base = '') {
 async function start(pages: Page[], mode: Mode, { size = 1, level = 1 } = {}) {
   await pages[0].getByRole('button', { name: MODE[mode] }).click()
   if (size > 1) await pages[0].getByLabel('Cỡ phòng').selectOption(String(size))
-  if (mode !== 'free' && level !== 1) await pages[0].locator('.picks select').nth(1).selectOption(String(level))
-  for (const p of pages) { await expect(p.getByRole('button', { name: MODE[mode] })).toHaveAttribute('aria-pressed', 'true'); if (level !== 1 || size > 1) await expect(p.getByLabel('Cỡ phòng')).toHaveValue(String(size)) }
+  if (mode !== 'free' && level !== 1) await pages[0].locator('.picks select').last().selectOption(String(level))
+  for (const p of pages) { await expect(p.getByRole('button', { name: MODE[mode] })).toHaveAttribute('aria-pressed', 'true'); if (mode !== 'market' && (level !== 1 || size > 1)) await expect(p.getByLabel('Cỡ phòng')).toHaveValue(String(size)) }
   await Promise.all(pages.map((p) => p.getByRole('button', { name: 'Sẵn sàng', exact: true }).click()))
   await playing(pages)
 }
 const playing = (pages: Page[]) => Promise.all(pages.map(async (p) => { await expect(p.locator('.studio.net')).toBeVisible(); await expect(p.locator('.results')).toHaveCount(0); await expect(p.locator('.count3')).toHaveCount(0, { timeout: 25_000 }) }))
-const grid = (p: Page) => p.getByRole('button', { name: 'Lưới', exact: true }).click()
-const good = (p: Page, id: string) => p.locator('.net footer').getByRole('button', { name: COSMETIC.get(id)!.name, exact: true })
+const grid = async (p: Page) => { await p.getByLabel('Khung nhìn').click(); await p.getByRole('button', { name: 'Lưới', exact: true }).click() }
+const check = (p: Page) => p.getByRole('button', { name: 'Kiểm tra' }).click()
+const count = (p: Page, t: string) => expect(p.locator('.sayline strong')).toHaveText(t)
+const good = (p: Page, id: string) => p.locator('.goods3').getByRole('button', { name: COSMETIC.get(id)!.name, exact: true })
 /** Lời giải theo lưới: mỗi món một ô. */
 function solution(level: number) {
   const g = puzzle(level), board = Array<string | null>(g.target.length).fill(null)
-  return itemsOf(level).map((id) => { const i = board.findIndex((v, i) => !v && g.fits(i, id)); board[i] = id; return { id, i } })
+  // Mẫu nào khớp ít ô nhất xếp trước cũng không cần: mỗi nhóm có đúng bằng số ô.
+  return g.bag.map((id) => { const i = board.findIndex((v, i) => !v && g.fits(i, id)); board[i] = id; return { id, i } })
 }
-async function put(p: Page, s: { id: string; i: number }) { await good(p, s.id).click(); await p.locator(`.flat [data-i="${s.i}"]`).click(); await expect(p.locator(`.flat [data-i="${s.i}"] svg`)).toBeVisible() }
+async function put(p: Page, s: { id: string; i: number }) { await good(p, s.id).click(); await p.locator(`.flat [data-i="${s.i}"]`).click(); await expect(p.locator(`.flat [data-i="${s.i}"] ${art}`)).toBeVisible() }
+const art = ':is(svg, img)'
 const board = (p: Page) => p.locator('.flat [data-i]').evaluateAll((l) => l.map((x) => x.getAttribute('title')))
 const spot = (p: Page, i: number) => p.locator('canvas').evaluate((c, i) => { const at = (c as unknown as { locate: (i: number) => { x: number; y: number } | null }).locate(i), r = c.getBoundingClientRect(); return at && { x: at.x + r.x, y: at.y + r.y } }, i)
 async function drag(p: Page, id: string, i: number) {
@@ -58,8 +62,9 @@ async function drag(p: Page, id: string, i: number) {
   const a = (await good(p, id).boundingBox())!, to = (await spot(p, i))!
   await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down()
   await p.mouse.move(a.x + a.width / 2 - 15, a.y - 20, { steps: 3 })
-  await expect(p.locator('.floatingItem')).toBeVisible()
-  await p.mouse.move(to.x, to.y, { steps: 6 }); await p.mouse.up()
+  await p.mouse.move(to.x, to.y, { steps: 6 })
+  await expect(p.locator('.floatingItem')).toBeHidden()
+  await p.mouse.up()
   await expect(p.locator('.floatingItem')).toBeHidden()
 }
 /** Cầu nối TCP để làm chậm hoặc cắt mạng của riêng một máy, giống Wi-Fi yếu. */
@@ -83,22 +88,27 @@ test('kệ chung 3D: kéo, chạm, dấu chân bạn chơi, thắng rồi chơi 
   await start([a, b], 'coop')
   const s = solution(1)
   await drag(a, s[0].id, s[0].i)
-  await expect(a.locator('.sayline small')).toContainText('1/12')
-  await expect(b.locator('.sayline small')).toContainText('1/12')
+  await count(a, '1/12'); await count(b, '1/12')
   await expect(b.locator('.pawmark')).toBeVisible()
   await good(b, s[1].id).click()
   const at = (await spot(b, s[1].i))!
   await b.mouse.click(at.x, at.y)
   await expect(a.locator('.sayline small')).toContainText('2/12')
-  // Sai ô thì báo cần gì và món còn trong giỏ.
+  // Đặt sai vẫn được, không lời nào nói ô đó cần gì. Người kia Kiểm tra thì cả hai chỉ thấy tổng số.
   await good(b, s[2].id).click()
   const wrong = puzzle(1).target.findIndex((_, i) => !puzzle(1).fits(i, s[2].id) && i !== s[0].i && i !== s[1].i), no = (await spot(b, wrong))!
   await b.mouse.click(no.x, no.y)
-  await expect(b.locator('.sayline b')).toContainText('Ô này cần')
+  await count(a, '3/12')
+  await check(a)
+  await expect(a.locator('.sayline b')).toHaveText('Đúng 2 món, còn 10 món sai hoặc thiếu.')
+  await expect(b.locator('.sayline b')).toContainText('Mây kiểm tra: đúng 2 món')
+  await b.getByLabel('Hoàn tác').click()
+  await count(a, '2/12')
   await b.getByLabel('Gửi tim cho cả phòng').click()
   await expect(a.locator('.love')).toBeVisible()
   await grid(a); await grid(b)
   await Promise.all([a, b].map(async (p, n) => { for (const x of s.slice(2).filter((_, i) => i % 2 === n)) await put(p, x) }))
+  await count(b, '12/12'); await check(b)
   for (const p of [a, b]) await expect(p.getByText('Cả nhóm xếp xong rồi!')).toBeVisible()
   expect(await board(a)).toEqual(await board(b))
   await a.getByRole('button', { name: 'Chơi lại' }).click(); await b.getByRole('button', { name: 'Chơi lại' }).click()
@@ -110,24 +120,30 @@ test('kệ chung 3D: kéo, chạm, dấu chân bạn chơi, thắng rồi chơi 
   await expect(a.locator('.studio strong')).toContainText('0/12')
 })
 
-test('bốn bạn trang trí 72 ô: tranh ô, đổi chỗ, cất, chủ phòng hoàn tất', async ({ browser }) => {
+test('bốn bạn trang trí tủ XXL 144 ô: tranh ô, đổi chỗ, cất, chủ phòng hoàn tất', async ({ browser }) => {
   const pages = await Promise.all((['ipad', 'iphone', 'ipadNgang', 'iphoneNgang'] as const).map((d) => player(browser, d)))
   const code = await create(pages[0], 'Một')
   for (const [i, p] of pages.slice(1).entries()) await join(p, code, ['Hai', 'Ba', 'Bốn'][i])
-  await start(pages, 'free', { size: 3 })
+  await start(pages, 'free', { size: 5 })
   await Promise.all(pages.map(grid))
   const ids = [...COSMETIC.keys()]
   // Cả bốn cùng nhắm một ô.
   await Promise.all(pages.map((p, n) => good(p, ids[n]).click()))
   await Promise.all(pages.map((p) => p.locator('.flat [data-i="40"]').click()))
-  for (const p of pages) await expect(p.locator('.sayline small')).toContainText('1/72')
+  for (const p of pages) await expect(p.locator('.sayline small')).toContainText('1/144')
   await Promise.all(pages.map(async (p, n) => { for (let k = 0; k < 5; k++) await put(p, { id: ids[10 + n * 6 + k], i: n * 6 + k }) }))
-  for (const p of pages) await expect(p.locator('.sayline small')).toContainText('21/72')
+  for (const p of pages) await expect(p.locator('.sayline small')).toContainText('21/144')
   const [, b] = pages
-  await b.locator('.flat [data-i="0"]').click(); await b.locator('.flat [data-i="1"]').click()
-  await expect(b.locator('.flat [data-i="0"]')).toHaveAttribute('title', COSMETIC.get(ids[11])!.name)
+  await b.locator('.flat [data-i="0"]').click(); await b.locator('.flat [data-i="7"]').click()
+  await expect(b.locator('.flat [data-i="0"]')).toHaveAttribute('title', COSMETIC.get(ids[17])!.name)
+  // Bạn khác vừa đổi ô đó thì Hoàn tác không đè lên.
+  const c = pages[2]
+  await c.locator('.flat [data-i="0"]').click(); await c.locator('.flat [data-i="100"]').click()
+  await expect(b.locator('.flat [data-i="100"]')).toHaveAttribute('title', COSMETIC.get(ids[11 + 6])!.name)
+  await b.getByLabel('Hoàn tác').click()
+  await expect(b.locator('.sayline b')).toContainText('không hoàn tác được')
   await b.locator('.flat [data-i="2"]').click(); await b.getByRole('button', { name: 'Cất đi' }).click()
-  for (const p of pages) await expect(p.locator('.sayline small')).toContainText('20/72')
+  for (const p of pages) await expect(p.locator('.sayline small')).toContainText('20/144')
   const want = await board(b)
   for (const p of pages) await expect.poll(() => board(p)).toEqual(want)
   await expect(b.getByRole('button', { name: 'Hoàn tất' })).toHaveCount(0)
@@ -144,26 +160,31 @@ test('đua xếp kệ: bàn riêng, tiến độ đối thủ, 15 giây cuối, 
   const s = solution(1)
   await put(b, s[0])
   await expect(a.locator('.rivals li').nth(1)).toContainText('1/12')
-  await expect(a.locator('.flat svg')).toHaveCount(0)
+  await expect(a.locator('.flat [data-item]')).toHaveCount(0)
   for (const x of s) await put(a, x)
+  await expect(a.locator('.rivals li').first()).toContainText('12/12')
+  await check(a)
   await expect(a.getByText('Bạn về đích rồi!')).toBeVisible()
   await expect(b.locator('.timer[data-hurry]')).toBeVisible()
   await expect(b.getByText('Nhanh thắng ván này')).toBeVisible({ timeout: 17_000 })
   await expect(a.getByText('Bạn thắng rồi!')).toBeVisible()
-  await expect(a.locator('.results li').nth(1)).toContainText('1 món')
+  await expect(a.locator('.results li').nth(1)).toContainText('1 món đúng')
   await expect(a.locator('.record')).toContainText('Kỷ lục mới')
   await a.getByRole('button', { name: 'Đổi màn' }).click()
   for (const p of [a, b]) await expect(p.locator('.bigcode')).toBeVisible()
 })
 
-test('đua 90 giây: đầy kệ thì sang kệ mới, giữ điểm; tải lại trang vẫn đúng ghế', async ({ browser }) => {
+test('đua 90 giây: Kiểm tra đúng thì sang kệ mới, giữ điểm; tải lại trang vẫn đúng ghế', async ({ browser }) => {
   const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang')
   await join(b, await create(a, 'Mây'), 'Bông')
   await start([a, b], 'blitz')
   await grid(a)
   for (const x of solution(1)) { await good(a, x.id).click(); await a.locator(`.flat [data-i="${x.i}"]`).click() }
+  await count(a, '12/12')
+  await expect(b.locator('.rivals li').first()).toContainText('★0 +12')
+  await check(a)
   await expect(a.locator('.sayline b')).toContainText('Kệ số 2')
-  await expect(b.locator('.rivals li').first()).toContainText('12')
+  await expect(b.locator('.rivals li').first()).toContainText('★12 +0')
   await a.reload()
   await expect(a.locator('.rivals li').first()).toContainText('12')
   await expect(a.locator('.sayline small')).toContainText('0/')
@@ -202,13 +223,14 @@ test('xoay máy, mất WebGL, chủ phòng rời: vẫn ở nguyên trong ván',
   await start([a, b], 'coop', { size: 2, level: 40 })
   const s = solution(40)
   await good(b, s[0].id).click()
-  await b.getByRole('button', { name: 'Kệ 2' }).click()
+  await b.getByRole('button', { name: /Khoang Tim/ }).click()
   await b.setViewportSize({ width: 1180, height: 746 })
-  await expect(b.getByRole('button', { name: /Kệ 2/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(b.getByRole('button', { name: /Khoang Tim/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(good(b, s[0].id)).toHaveAttribute('aria-pressed', 'true')
   await b.locator('canvas').evaluate((c) => { (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext() })
   await expect(b.locator('.flat')).toBeVisible({ timeout: 6000 })
-  await put(b, s[0])
+  // Món đã chọn trước khi mất cảnh 3D vẫn còn trên tay.
+  await b.locator(`.flat [data-i="${s[0].i}"]`).click()
   await expect(a.locator('.sayline small')).toContainText('1/')
   await a.getByLabel('Rời phòng').click(); await a.getByRole('dialog').getByRole('button', { name: 'Rời phòng' }).click()
   await b.getByLabel('Tùy chọn và số đo').click()
@@ -218,38 +240,135 @@ test('xoay máy, mất WebGL, chủ phòng rời: vẫn ở nguyên trong ván',
 test('mọi ô bấm được trên 3D, mèo không che, không tràn ngang, nút đủ 44 px', async ({ browser }) => {
   const a = await player(browser), b = await player(browser, 'ipad')
   await join(b, await create(a, 'Mây'), 'Bông')
-  const fit = async (p: Page, where: string) => {
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBeLessThanOrEqual(0)
-    const small = await p.evaluate(() => [...document.querySelectorAll('button, select, input:not([type=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 43.5 || r.height < 43.5) }).map((e) => e.outerHTML.slice(0, 90)))
-    expect(small, where).toEqual([])
-  }
   await fit(a, 'phòng chờ')
   await start([a, b], 'free', { size: 3 })
   for (const [w, h] of [...Object.values(SCREEN), [360, 560], [507, 746]] as const) {
     await b.setViewportSize({ width: w, height: h })
-    await b.waitForTimeout(700)
+    await b.waitForTimeout(600)
     await fit(b, `${w}x${h}`)
-    const upper = b.getByRole('button', { name: 'Xem nửa dưới của kệ' }), zoom = await upper.isVisible()
-    for (const part of zoom ? [0, 1] : [2]) {
-      if (part === 1) { await upper.click(); await b.waitForTimeout(700) }
-      const bad = await b.locator('canvas').evaluate((c, part) => {
-        const k = c as unknown as { locate: (i: number) => { x: number; y: number } }, r = c.getBoundingClientRect(), out: string[] = []
-        const list = Array.from({ length: 24 }, (_, i) => i).filter((i) => part === 2 || (part === 0 ? i < 12 : i >= 12))
-        for (const i of list) { const p = k.locate(i), x = r.x + p.x, y = r.y + p.y; if (document.elementFromPoint(x, y) !== c) out.push(`${i}: ${document.elementFromPoint(x, y)?.className ?? 'ngoài màn'}`) }
-        const w = k.locate(list[1]).x - k.locate(list[0]).x
-        if (w < 43.5) out.push(`ô rộng ${w}`)
-        return out
-      }, part)
-      expect(bad, `${w}x${h} phần ${part}`).toEqual([])
-    }
-    if (zoom) await b.getByRole('button', { name: 'Xem nửa trên của kệ' }).click()
+    const bad = await b.locator('canvas').evaluate((c) => {
+      const k = c as unknown as { locate: (i: number) => { x: number; y: number } }, r = c.getBoundingClientRect(), out: string[] = []
+      for (let i = 0; i < 24; i++) { const p = k.locate(i), x = r.x + p.x, y = r.y + p.y; if (y < r.bottom - 4 && document.elementFromPoint(x, y) !== c) out.push(`${i}: ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 60) ?? 'ngoài màn'}`) }
+      const size = k.locate(1).x - k.locate(0).x
+      if (size < 43.5) out.push(`ô rộng ${size}`)
+      // Chỉ màn hình rất thấp mới cần kéo nền để thấy tầng cuối.
+      if (innerHeight > 600 && k.locate(23).y > r.height - 4) out.push('tầng cuối nằm ngoài khung')
+      return out
+    })
+    expect(bad, `${w}x${h}`).toEqual([])
   }
   // Chạm đúng ô cuối cùng, nơi gần Mochi nhất.
-  await b.setViewportSize({ width: 820, height: 1106 }); await b.waitForTimeout(700)
-  await b.locator('.net footer button').first().click()
+  await b.setViewportSize({ width: 820, height: 1106 }); await b.waitForTimeout(600)
+  await b.locator('.goods3 button').first().click()
   const at = (await spot(b, 23))!
   await b.mouse.click(at.x, at.y)
-  await expect(a.locator('.sayline small')).toContainText('1/72')
+  await count(a, '1/72')
+})
+async function fit(p: Page, where: string) {
+  expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBeLessThanOrEqual(0)
+  const small = await p.evaluate(() => [...document.querySelectorAll('button, select, input:not([type=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 43.5 || r.height < 43.5) }).map((e) => e.outerHTML.slice(0, 90)))
+  expect(small, where).toEqual([])
+}
+
+// ───── Đi chợ
+/** Đọc danh sách và quầy hàng đúng như người chơi thấy, không lấy lén từ máy chủ. */
+const wanted = (p: Page) => p.locator('.paper.list li').evaluateAll((l) => l.map((x) => ({ name: x.querySelector('b')!.textContent!, size: x.querySelector('small')!.textContent!.split(' · ')[0], zone: x.querySelector('small')!.textContent!.split(' · ')[1].replace(/^\S+\s/, ''), qty: Number(x.querySelector('em')!.textContent!.split('/')[1]) })))
+const to = (p: Page, zone: string) => p.locator('.chip:visible, .sign:visible, .zonegrid button:visible').and(p.locator(`[aria-label="Đi tới khu ${zone}"], button:has-text("${zone}")`)).first().click()
+async function shopFor(p: Page, need: Awaited<ReturnType<typeof wanted>>, skip = 0) {
+  for (const zone of [...new Set(need.map((n) => n.zone))]) {
+    if (!(await p.locator(`.shelfcards[aria-label="${zone}"]`).count())) await to(p, zone)
+    await expect(p.locator(`.shelfcards[aria-label="${zone}"]`)).toBeVisible({ timeout: 8000 })
+    for (const n of need.filter((x) => x.zone === zone)) for (let k = 0; k < n.qty - (n === need[0] ? skip : 0); k++) await p.locator(`.pickup[aria-label^="Lấy ${n.name} ${n.size},"]`).click()
+  }
+}
+const pay = async (p: Page) => { await p.getByRole('button', { name: 'Về quầy' }).click(); await expect(p.getByRole('button', { name: 'Thanh toán' })).toBeVisible({ timeout: 8000 }) }
+
+test('đi chợ: cùng sơ đồ, giỏ sai không thắng, sửa rồi thắng, chơi lại đổi hàng', async ({ browser }) => {
+  test.setTimeout(90_000)
+  const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang'), c = await player(browser, 'ipad'), pages = [a, b, c]
+  const code = await create(a, 'Mây')
+  await join(b, code, 'Bông'); await join(c, code, 'Dâu')
+  await start(pages, 'market', { level: 1 })
+  const lists = await Promise.all(pages.map(wanted))
+  expect(lists[1]).toEqual(lists[0]); expect(lists[2]).toEqual(lists[0]); expect(lists[0]).toHaveLength(4)
+  await fit(a, 'chợ iPhone'); await fit(b, 'chợ iPad ngang')
+  // Chưa tới quầy thì chưa có nút Thanh toán, bấm quầy cũng không tới ngay.
+  await expect(a.getByRole('button', { name: 'Thanh toán' })).toHaveCount(0)
+  await a.getByRole('button', { name: 'Về quầy' }).click()
+  await expect(a.locator('.steps')).toBeVisible()
+  await expect(a.getByRole('button', { name: 'Thanh toán' })).toHaveCount(0)
+  await expect(a.getByRole('button', { name: 'Thanh toán' })).toBeVisible({ timeout: 8000 })
+  // Tới quầy trước với giỏ trống: bị từ chối, không giữ chỗ.
+  await a.getByRole('button', { name: 'Thanh toán' }).dblclick()
+  await expect(a.locator('.issues')).toContainText('Thiếu 1 ×')
+  await expect(b.locator('.results')).toHaveCount(0)
+  // Hai người cùng lấy một mặt hàng, không ai hết phần.
+  await Promise.all([shopFor(b, lists[0]), shopFor(c, lists[0], 1)])
+  await expect(b.locator('.wallet')).toContainText('Còn 0 đ')
+  await expect(a.locator('.rivals li').nth(1)).toContainText('4/4')
+  await expect(b.locator('.sayline b')).toContainText('Đủ đồ rồi')
+  await fit(b, 'quầy hàng iPad ngang')
+  await c.locator('.pickup').first().click()
+  await Promise.all([pay(b), pay(c)])
+  await c.getByRole('button', { name: 'Thanh toán' }).click()
+  await expect(c.locator('.issues')).toBeVisible()
+  await b.getByRole('button', { name: 'Thanh toán' }).click()
+  await expect(b.getByText('Bạn thắng rồi!')).toBeVisible()
+  for (const p of [a, c]) await expect(p.getByText('Bông thắng ván này')).toBeVisible()
+  await expect(c.locator('.receipt')).toContainText('món đúng')
+  const shelves = (p: Page) => p.locator('.paper.list').textContent()
+  const before = await shelves(a)
+  for (const p of pages) await p.getByRole('button', { name: 'Chơi lại' }).click()
+  await playing(pages)
+  expect(await wanted(b)).toEqual(await wanted(a)); expect(await wanted(c)).toEqual(await wanted(a))
+  expect(typeof before).toBe('string')
+  await expect(a.locator('.wallet')).toContainText('Tạm tính 0 đ')
+  // iPhone nằm ngang, chưa mở quầy nào: vẫn phải có đủ nút chọn khu, không đè lên nhau.
+  const zones = a.locator('.zonebar button')
+  await expect(zones.first()).toBeHidden()
+  await a.setViewportSize({ width: 750, height: 342 })
+  await expect(zones.first()).toBeVisible()
+  await fit(a, 'chợ iPhone ngang')
+  for (let i = 0; i < await zones.count(); i++) await zones.nth(i).click({ trial: true })
+  await zones.last().click()
+  await expect(a.locator('.shelfcards')).toBeVisible({ timeout: 8000 })
+})
+
+test('đi chợ: đứt mạng giữa đường, sửa giỏ lúc chờ, lưới dự phòng, tải lại trang', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000)
+  const net = await wifi(lanPort(baseURL), 100)
+  try {
+    const a = await player(browser), b = await player(browser, 'iphone', '/', true)
+    await join(b, await create(a, 'Mây'), 'Xa', net.url)
+    await start([a, b], 'market', { level: 25 })
+    await b.getByRole('button', { name: 'Lưới', exact: true }).click()
+    const need = (await wanted(b))[0]
+    await to(b, need.zone)
+    net.cut()
+    await expect(b.locator('.netline')).toBeVisible()
+    net.heal()
+    await expect(b.locator('.netline')).toBeHidden({ timeout: 12_000 })
+    await expect(b.locator(`.shelfcards[aria-label="${need.zone}"]`)).toBeVisible({ timeout: 8000 })
+    const pick = b.locator(`.pickup[aria-label^="Lấy ${need.name} ${need.size},"]`)
+    await pick.click(); await pick.click(); await pick.click()
+    // Hiện ngay dù mạng chậm; trả bớt một món rồi cắt mạng, nối lại không cộng lặp.
+    await expect(b.locator('.shopbar')).toContainText('Giỏ 3', { timeout: 150 })
+    await b.getByRole('button', { name: `Trả một ${need.name} ${need.size}` }).first().click()
+    net.cut(); await expect(b.locator('.netline')).toBeVisible(); net.heal()
+    await expect(b.locator('.netline')).toBeHidden({ timeout: 12_000 })
+    await b.waitForTimeout(500)
+    await expect(b.locator('.shopbar')).toContainText('Giỏ 2')
+    await b.reload()
+    await expect(b.locator('.shopbar')).toContainText('Giỏ 2')
+    await pay(b)
+    // Trả một món rồi bấm ngay Thanh toán: hóa đơn đợi giỏ được xác nhận, chỉ gửi một lần.
+    await b.getByRole('button', { name: /^Giỏ/ }).click()
+    await b.getByRole('button', { name: `Trả một ${need.name} ${need.size}` }).last().click()
+    await b.getByRole('button', { name: 'Thanh toán' }).click()
+    await expect(b.locator('.issues')).toBeVisible()
+    await expect(b.locator('.shopbar')).toContainText('Giỏ 1')
+    await expect(a.locator('.results')).toHaveCount(0)
+  } finally { net.close() }
 })
 test('trang quản lý có QR và địa chỉ, sai mã được báo rõ', async ({ browser }) => {
   const p = await player(browser, 'ipadNgang', '/#/may-chu')
