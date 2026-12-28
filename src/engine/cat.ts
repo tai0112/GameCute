@@ -28,7 +28,7 @@ export const PATCHES = 6
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const STEP = 1 / 120
 /** Tham số thử nghiệm, đơn vị giây và đơn vị cảnh mỗi giây. */
-export const FEEL = { slow: 0.12, calm: 0.45, brisk: 4.2, fast: 6.5, build: 0.6, fade: 0.8, heart: 1.5, more: 1, full: 5, digest: 18 }
+export const FEEL = { slow: 0.08, calm: 0.3, brisk: 4.2, fast: 6.5, build: 0.6, fade: 0.8, heart: 1.5, more: 1, full: 5, digest: 18 }
 
 export class Cat {
   x = 0; y = 0; z = 0; yaw = 0

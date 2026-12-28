@@ -60,11 +60,12 @@ test('chạm Mochi, vuốt từng vùng, chơi bóng, rồi về đúng khoang v
   await inWorld(page, 'w.aim({ yaw: 0.35, pitch: 0.3 }, true)'); await page.waitForTimeout(100)
   const view = await where(page)
   await page.getByLabel('Tới chỗ Mochi').click(); await expect(page.getByLabel('Chơi với Mochi')).toBeVisible(); await settle(page)
-  const rolls: Record<string, number> = {}
-  for (const [zone, dx, dy] of [['tran', 20, 6], ['ma-trai', 12, 8], ['ma-phai', 12, 8], ['cam', 18, 4]] as const) {
+  const rolls: Record<string, number> = {}, unit = await inWorld<number>(page, 'w.orbit.H / w.orbit.now.span')
+  for (const [zone, dx, dy] of [['tran', 0.2, 0.06], ['ma-trai', 0.13, 0.08], ['ma-phai', 0.13, 0.08], ['cam', 0.18, 0.04]] as const) {
+    // Biên độ tính theo cỡ đầu mèo trên màn hình, để máy nào cũng là một cái vuốt như nhau.
     const p = await at(page, `w.catPoint("${zone}")`), got = new Set<string>()
     await page.mouse.move(p.x, p.y); await page.mouse.down()
-    for (let i = 0; i < 70; i++) { await page.mouse.move(p.x + Math.sin(i / 6) * dx, p.y + Math.sin(i / 6 + 0.6) * dy); await page.waitForTimeout(12); if (i > 20) got.add((await inWorld<string | null>(page, 'w.cat.touching?.zone ?? null')) ?? 'trượt') }
+    for (let i = 0; i < 70; i++) { await page.mouse.move(p.x + Math.sin(i / 5) * dx * unit, p.y + Math.sin(i / 5 + 0.6) * dy * unit); await page.waitForTimeout(12); if (i > 20) got.add((await inWorld<string | null>(page, 'w.cat.touching?.zone ?? null')) ?? 'trượt') }
     expect([...got], zone).toEqual([zone])
     expect(await inWorld<number>(page, 'w.cat.stroke'), zone).toBeGreaterThan(0.2)
     rolls[zone] = await inWorld<number>(page, 'w.cat.pose.roll')

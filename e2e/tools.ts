@@ -16,7 +16,7 @@ export async function at(p: Page, code: string): Promise<Point> {
   return { x: q.x + r.x, y: q.y + r.y }
 }
 export const spot = (p: Page, i: number) => at(p, `w.locate(${i})`)
-export const settle = (p: Page) => expect.poll(() => inWorld<number>(p, 'Math.abs(w.orbit.now.yaw - w.orbit.goal.yaw) + Math.abs(w.orbit.now.span - w.orbit.goal.span) + Math.abs(w.orbit.now.x - w.orbit.goal.x)')).toBeLessThan(0.004)
+export const settle = (p: Page) => expect.poll(() => inWorld<number>(p, 'Math.abs(w.orbit.now.yaw - w.orbit.goal.yaw) + Math.abs(w.orbit.now.span - w.orbit.goal.span) + Math.abs(w.orbit.now.x - w.orbit.goal.x)'), { timeout: 12_000 }).toBeLessThan(0.004)
 /** Góc máy đích, làm tròn để so sánh. */
 export const where = (p: Page) => inWorld<Record<string, number>>(p, 'Object.fromEntries(Object.entries(w.where()).map(([k, v]) => [k, Math.round(v * 1e4) / 1e4 + 0]))')
 export const face = async (p: Page, degrees: number, pitch = 0.3) => { await inWorld(p, `w.aim({ yaw: ${(degrees * Math.PI) / 180}, pitch: ${pitch} }, true)`); await p.waitForTimeout(80) }

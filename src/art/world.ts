@@ -414,7 +414,7 @@ function createWorld() {
     if (!drawn) drawn = true
     return !v.calm || run || !!hand || !!look
   }
-  let lowered: Mode | null = null, turned = 0, rub: { x: number; y: number } | null = null
+  let lowered: Mode | null = null, turned = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
 
   const api = {
     on, orbit, pick, draw, pace,
@@ -550,8 +550,13 @@ function createWorld() {
       let h = mochi.hit(o, d, tool === 'luoc', old?.zone)
       // Mèo dụi thì đầu đi, tay vẫn ở đó: chỉ đổi vùng hoặc tính là trượt khi chính ngón tay đã đi đủ xa.
       const near = old && rub && Math.hypot(px - rub.x, py - rub.y) < (0.5 * orbit.H) / orbit.now.span
-      if (near && old.zone !== 'lung' && old.zone !== 'duoi') { if (!h) h = { t: 0, touch: { ...old } }; else if (h.touch.zone !== old.zone) h.touch.zone = old.zone }
-      else rub = h ? { x: px, y: py } : null
+      if (near && old.zone !== 'lung' && old.zone !== 'duoi') { if (!h) h = { t: 0, touch: { ...old } }; else h.touch.zone = old.zone }
+      else rub = h ? { x: px, y: py, lx: rub?.lx ?? px, ly: rub?.ly ?? py } : null
+      if (h && rub) {
+        // Tốc độ vuốt tính theo ngón tay. Lấy điểm chạm trên đầu thì mỗi lần mèo cựa mình lại bị coi là vuốt quá nhanh.
+        if (old) { const u = orbit.now.span / orbit.H; h.touch.p = [old.p[0] + (px - rub.lx) * u, old.p[1] - (py - rub.ly) * u, old.p[2]] }
+        rub.lx = px; rub.ly = py
+      }
       cat.feel(h?.touch ?? null); comb = h && tool === 'luoc' ? [o[0] + d[0] * h.t, o[1] + d[1] * h.t, o[2] + d[2] * h.t] : null; wake(); return h?.touch.zone ?? null },
     unfeel() { rub = null; cat.feel(null); comb = null; wake() },
     /** Đưa cần câu hoặc bánh theo ngón tay, trong mặt phẳng đi qua mèo. */
