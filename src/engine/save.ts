@@ -3,13 +3,18 @@ import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS, INVITES, type Slot } from '../data/fashion'
 import { LEVEL } from '../data/levels'
 import { ROOMS, SHELVES, STICKERS, WALLS, type RoomTheme, type ShelfStyle, type StickerKind, type Wall } from '../data/shelves'
+import type { Aim } from './orbit'
 import { DEFAULT_OUTFIT, type Outfit } from './outfit'
 import { cleanPlacement, type Placement } from './rules'
 import type { FreeItem } from './shelf'
 
-/** 2: phòng 3D lưu theo mã bản sao, giữ cả món đang xếp sai. Bản 1 được chuyển khi đọc. */
-export const SAVE_VERSION = 2
-export interface Sticker { uid: string; kind: StickerKind; x: number; y: number }
+/** 2: phòng 3D lưu theo mã bản sao, giữ cả món đang xếp sai. 3: ảnh 3D mở lại được, góc xoay của món và hình dán mặt lưng. Bản cũ được chuyển khi đọc. */
+export const SAVE_VERSION = 3
+/** Tăng khi hình khối đổi nhiều, để biết ảnh cũ được chụp bằng bộ mô hình nào. */
+export const ASSETS = 1
+/** Góc máy và tư thế lúc chụp. Tệp ảnh gốc nằm riêng theo mã ảnh, cảnh thì dựng lại từ trạng thái. */
+export interface View3 { scene: 'phong' | 'tu' | 'may'; aim: Aim; turn: number; pose: number; assets: number; room: RoomTheme }
+export interface Sticker { uid: string; kind: StickerKind; x: number; y: number; /** Dán ở mặt lưng tủ. */ back?: boolean }
 export interface Layout {
   id: string; name: string; shelf: ShelfStyle; rows: number; wall: Wall; even: boolean
   items: FreeItem[]; stickers: Sticker[]
@@ -18,7 +23,7 @@ export interface Layout {
 }
 export type Backdrop = 'dau' | 'tim' | 'baoha' | 'dem'
 export interface SavedOutfit { id: string; name: string; outfit: Outfit; backdrop: Backdrop }
-export type Photo = { id: string; title: string; at: number } & (
+export type Photo = { id: string; title: string; at: number; view?: View3 } & (
   | { type: 'shelf'; layout: Layout }
   | { type: 'outfit'; outfit: Outfit; backdrop: Backdrop }
   | { type: 'room'; layout: Layout | null; outfit: Outfit; room: RoomTheme }
@@ -58,9 +63,16 @@ const BACKDROPS = { dau: 1, tim: 1, baoha: 1, dem: 1 }
 function readOutfit(v: unknown): Outfit {
   const out: Outfit = {}
   for (const [slot, id] of Object.entries(obj(v))) if (typeof id === 'string' && FASHIONS.get(id)?.slot === slot) out[slot as Slot] = id
-  if (!out.hair) out.hair = DEFAULT_OUTFIT.hair
+  if (!out.hair) out.hair = 'h-dai'
   if (out.dress) { delete out.top; delete out.bottom }
   return out
+}
+const SCENES = { phong: 1, tu: 1, may: 1 }
+function readView(v: unknown): View3 | undefined {
+  const o = obj(v), a = obj(o.aim)
+  if (typeof o.scene !== 'string' || !Object.hasOwn(SCENES, o.scene)) return undefined
+  const n = (k: string, lo: number, hi: number, d: number) => num(a[k], lo, hi, d)
+  return { scene: o.scene as View3['scene'], aim: { yaw: n('yaw', -1e4, 1e4, 0), pitch: n('pitch', 0, 1.57, 0.2), x: n('x', -60, 60, 0), y: n('y', -20, 40, 3), z: n('z', -30, 30, 0), span: n('span', 1, 80, 10) }, turn: num(o.turn, -1e4, 1e4, 0), pose: Math.round(num(o.pose, 0, 2, 0)), assets: Math.round(num(o.assets, 0, 999, 0)), room: key(ROOMS, o.room, 'dau') }
 }
 function readLayout(v: unknown): Layout {
   const o = obj(v)
@@ -68,9 +80,9 @@ function readLayout(v: unknown): Layout {
   return {
     id: str(o.id, uid()), name: str(o.name, 'Kệ của Mây'), shelf: key(SHELVES, o.shelf, 'keo'), rows, wall: key(WALLS, o.wall, 'kem'), even: o.even === true,
     items: arr(o.items).map(obj).filter((i) => COSMETIC.has(i.model as string) && typeof i.tier === 'number' && Number.isInteger(i.tier) && i.tier >= 0 && i.tier < rows)
-      .map((i) => ({ uid: str(i.uid, uid()), model: i.model as string, tier: i.tier as number, u: num(i.u, 0, 1, 0.5) })),
+      .map((i) => ({ uid: str(i.uid, uid()), model: i.model as string, tier: i.tier as number, u: num(i.u, 0, 1, 0.5), ...(typeof i.r === 'number' && Number.isFinite(i.r) && i.r ? { r: i.r % (Math.PI * 2) } : {}) })),
     stickers: arr(o.stickers).map(obj).filter((s) => typeof s.kind === 'string' && Object.hasOwn(STICKERS, s.kind))
-      .map((s) => ({ uid: str(s.uid, uid()), kind: s.kind as StickerKind, x: num(s.x, 0, 360, 180), y: num(s.y, 0, 420, 60) })),
+      .map((s) => ({ uid: str(s.uid, uid()), kind: s.kind as StickerKind, x: num(s.x, 0, 360, 180), y: num(s.y, 0, 420, 60), ...(s.back === true ? { back: true } : {}) })),
     borrowed: arr(o.borrowed).filter((m): m is string => COSMETIC.has(m as string)),
   }
 }
@@ -80,13 +92,15 @@ export function parseSave(raw: unknown): Save {
   const o = obj(raw)
   if (typeof o.version !== 'number' || !Array.isArray(o.done)) throw new Error('Tệp này không phải bản lưu của game.')
   if (o.version > SAVE_VERSION) throw new Error('Bản lưu này đến từ phiên bản game mới hơn. Bạn tải lại trang rồi thử lại nhé.')
-  if (o.version !== 1 && o.version !== SAVE_VERSION) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
+  if (![1, 2, SAVE_VERSION].includes(o.version)) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
   const base = newSave()
   const drafts: Save['drafts'] = {}
   for (const [id, p] of Object.entries(obj(o.drafts))) {
     const level = LEVEL.get(Number(id))
     if (level) drafts[id] = cleanPlacement(level, obj(p) as Placement)
   }
+  // Ai chưa từng đổi đồ thì Mây chuyển sang bộ mặc định mới; bộ đã tự phối luôn được giữ.
+  const worn = o.outfit ? readOutfit(o.outfit) : base.outfit, plain = o.version < 3 && Object.keys(worn).length === 3 && worn.hair === 'h-dai' && worn.dress === 'd-may' && worn.shoes === 's-bup'
   const layouts = arr(o.layouts).map(readLayout)
   const s = obj(o.settings)
   return {
@@ -97,11 +111,11 @@ export function parseSave(raw: unknown): Save {
     inviteDrafts: Object.fromEntries(Object.entries(obj(o.inviteDrafts)).filter(([id]) => INVITES.some((i) => i.id === id)).map(([id, v]) => [id, readOutfit(v)])),
     lastLevel: LEVEL.has(o.lastLevel as number) ? (o.lastLevel as number) : 1,
     favorite: layouts.some((l) => l.id === o.favorite) ? (o.favorite as string) : null,
-    outfit: o.outfit ? readOutfit(o.outfit) : base.outfit,
+    outfit: plain ? base.outfit : worn,
     backdrop: key(BACKDROPS, o.backdrop, 'dau'),
     outfits: arr(o.outfits).map(obj).map((x) => ({ id: str(x.id, uid()), name: str(x.name, 'Bộ đồ'), outfit: readOutfit(x.outfit), backdrop: key(BACKDROPS, x.backdrop, 'dau') })),
     album: arr(o.album).map(obj).filter((p) => p.type === 'shelf' || p.type === 'outfit' || p.type === 'room').map((p): Photo => {
-      const head = { id: str(p.id, uid()), title: str(p.title, 'Ảnh kỷ niệm'), at: num(p.at, 0, 8e15, 0) }
+      const head = { id: str(p.id, uid()), title: str(p.title, 'Ảnh kỷ niệm'), at: num(p.at, 0, 8e15, 0), ...(readView(p.view) ? { view: readView(p.view) } : {}) }
       if (p.type === 'room') return { ...head, type: 'room', layout: p.layout ? readLayout(p.layout) : null, outfit: readOutfit(p.outfit), room: key(ROOMS, p.room, 'dau') }
       return p.type === 'shelf' ? { ...head, type: 'shelf', layout: readLayout(p.layout) } : { ...head, type: 'outfit', outfit: readOutfit(p.outfit), backdrop: key(BACKDROPS, p.backdrop, 'dau') }
     }),

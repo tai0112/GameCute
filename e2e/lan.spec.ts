@@ -1,6 +1,7 @@
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
+import { ZONES, type ZoneId } from '../shared/market'
 import { puzzle, type Mode } from '../shared/protocol'
 
 const MODE: Record<Mode, RegExp> = { coop: /Chung một kệ/, free: /Trang trí tự do/, race: /Đua xếp kệ/, blitz: /Đua 90 giây/, market: /Đi chợ/ }
@@ -284,7 +285,7 @@ async function shopFor(p: Page, need: Awaited<ReturnType<typeof wanted>>, skip =
 const pay = async (p: Page) => { await p.getByRole('button', { name: 'Về quầy' }).click(); await expect(p.getByRole('button', { name: 'Thanh toán' })).toBeVisible({ timeout: 8000 }) }
 
 test('đi chợ: cùng sơ đồ, giỏ sai không thắng, sửa rồi thắng, chơi lại đổi hàng', async ({ browser }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(Math.max(90_000, test.info().timeout))
   const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang'), c = await player(browser, 'ipad'), pages = [a, b, c]
   const code = await create(a, 'Mây')
   await join(b, code, 'Bông'); await join(c, code, 'Dâu')
@@ -335,7 +336,7 @@ test('đi chợ: cùng sơ đồ, giỏ sai không thắng, sửa rồi thắng,
 })
 
 test('đi chợ: đứt mạng giữa đường, sửa giỏ lúc chờ, lưới dự phòng, tải lại trang', async ({ browser, baseURL }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(Math.max(90_000, test.info().timeout))
   const net = await wifi(lanPort(baseURL), 100)
   try {
     const a = await player(browser), b = await player(browser, 'iphone', '/', true)
@@ -378,4 +379,34 @@ test('trang quản lý có QR và địa chỉ, sai mã được báo rõ', asyn
   await p.goto('/#/phong/100000')
   await p.getByRole('button', { name: 'Vào phòng' }).click()
   await expect(p.getByRole('alert')).toContainText('Không tìm thấy phòng')
+})
+
+type Fair = { market: { locate: (id: string) => { x: number; y: number }; pick: (x: number, y: number) => { t: string; zone?: string; sku?: string } | null; orbit: { fly: (a: object) => void; snap: () => void; goal: { yaw: number } }; wake: () => void; stats: () => { dropped: number }; people: () => { seat: number; load: number }[] } }
+const fair = <T,>(p: Page, code: string) => p.locator('.ground canvas').evaluate((c, code) => new Function('m', `return (${code})`)((c as unknown as Fair).market) as T, code) as Promise<T>
+test('đi chợ: hai máy nhìn hai góc ngược nhau vẫn cùng ván; chạm quầy và hàng đúng ở mọi góc', async ({ browser }) => {
+  test.setTimeout(Math.max(90_000, test.info().timeout))
+  const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang')
+  await a.goto('/#/choi-chung'); await a.locator('[data-look="tho"]').click()
+  await join(b, await create(a, 'Mây'), 'Bông')
+  await start([a, b], 'market', { level: 1 })
+  const need = await wanted(b)
+  expect(need).toEqual(await wanted(a))
+  await fair(b, 'm.orbit.fly({ yaw: Math.PI }) ?? m.orbit.snap() ?? m.wake()'); await b.waitForTimeout(300)
+  // Điểm ngắm vào quầy nào thì ra đúng quầy đó, ở mọi góc kể cả sau nhiều vòng.
+  const ids = (Object.keys(ZONES) as ZoneId[]).filter((z) => need.some((n) => n.zone === ZONES[z].name))
+  expect(ids.length).toBeGreaterThan(1)
+  for (const deg of [0, 45, 89, 90, 135, 180, 270, 359, 900]) {
+    const miss = await fair<string[]>(b, `(m.orbit.fly({ yaw: ${(deg * Math.PI) / 180} }), m.orbit.snap(), ${JSON.stringify(ids)}.filter((z) => { const q = m.locate(z), h = m.pick(q.x, q.y); return !h || h.zone !== z }))`)
+    expect(miss, `${deg}°`).toEqual([])
+  }
+  await fair(b, 'm.orbit.fly({ yaw: Math.PI }) ?? m.orbit.snap() ?? m.wake()'); await b.waitForTimeout(400)
+  await Promise.all([shopFor(a, need), shopFor(b, need)])
+  await expect(a.locator('.wallet')).toContainText('Còn 0 đ'); await expect(b.locator('.wallet')).toContainText('Còn 0 đ')
+  // Đồ trong giỏ của nhân vật giống nhau trên hai máy, và góc nhìn của máy kia không bị kéo theo.
+  const loads = (p: Page) => fair<number[]>(p, 'm.people().sort((x, y) => x.seat - y.seat).map((x) => x.load > 0)')
+  await expect.poll(() => loads(a)).toEqual([true, true]); await expect.poll(() => loads(b)).toEqual([true, true])
+  expect(Math.cos(await fair<number>(b, 'm.orbit.goal.yaw'))).toBeLessThan(-0.9); expect(Math.cos(await fair<number>(a, 'm.orbit.goal.yaw'))).toBeGreaterThan(0.9)
+  expect(await fair<number>(a, 'm.stats().dropped')).toBe(0)
+  await pay(b); await b.getByRole('button', { name: 'Thanh toán' }).click()
+  await expect(b.getByText('Bạn thắng rồi!')).toBeVisible(); await expect(a.getByText('Bông thắng ván này')).toBeVisible()
 })

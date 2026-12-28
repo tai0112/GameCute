@@ -5,7 +5,8 @@ import type { Action } from '../../shared/protocol'
 import { apply, inverse, judge } from '../../shared/table'
 import { getSave, go, update, useSave } from '../ui/store'
 import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
-import { Stage, stillHeld, type Held, type StageApi } from '../ui/Stage'
+import { studioPlan } from '../engine/plan'
+import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
 import { play } from '../ui/audio'
 import './studio.css'
 
@@ -23,7 +24,7 @@ export default function Studio() {
   const level = free ? 0 : s.level, g = level ? puzzle(level) : null, cells = cellsOf(level, s.size)
   const board = useMemo<Board>(() => (free ? s.free.slice(0, cells) : (s.drafts[level] ?? Array<null>(cells).fill(null))), [free, s.free, s.drafts, level, cells])
   const done = !free && s.sealed.includes(level), count = board.filter((x) => x !== null).length
-  const chapter = free ? 0 : Math.floor((level - 1) / 10)
+  const plan = useMemo(() => studioPlan(level, cells), [level, cells])
   const now = stillHeld(held, level, board), model = now ? modelOf(level, now.id) : null
 
   useEffect(() => { hold(null); setPast([]); say(''); ask(false); point(null) }, [level, cells, round])
@@ -44,10 +45,6 @@ export default function Studio() {
     return true
   }
   function undo() { const a = past.at(-1); if (a) { hold(null); if (!act(inverse(a), true)) setPast((p) => p.slice(0, -1)) } }
-  function pet() {
-    save({ hearts: s.hearts + 1 }); play('tap')
-    say(['Meo! Mochi thích được gãi cằm ♥', 'Rừ rừ… Thêm chút nữa nhé!', 'Mochi dụi đầu vào tay bạn ♥'][s.hearts % 3])
-  }
   function check() {
     const r = grade(level, board)
     hold(null)
@@ -63,6 +60,7 @@ export default function Studio() {
     if (i === undefined) { say('Các vị trí hợp với món này đã đủ rồi.'); return }
     stage.current?.bay(Math.floor(i / CAP)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
   }
+  const table = useBoard(level, board, act)
   const title = done ? 'Tủ xinh quá! Bạn đã hoàn thành màn này.' : msg || (model ? COSMETIC.get(model)!.name + (g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : '') : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : 'Chọn một món để bắt đầu')
   const next = () => save({ level: s.level === MAX || s.level === LAST ? 1 : s.level + 1 })
   return (
@@ -79,11 +77,11 @@ export default function Studio() {
             ))}
           </select>
         )}
-        <button onClick={pet} aria-label="Vuốt ve Mochi">♥ {s.hearts}</button>
+        <span className="hearts" aria-label={`Mochi đã tặng ${s.hearts} tim`}>♥ {s.hearts}</span>
       </header>
       <Stage
-        api={stage} level={level} board={board} chapter={chapter} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} onAct={act} onPet={pet} locked={done}
-        hint={hint} pets={s.hearts} calm={settings.calm} flat={flat} onFlat={setFlat}
+        api={stage} plan={plan} {...table} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={done}
+        hint={hint} calm={settings.calm} flat={flat} onFlat={setFlat}
         line={
           <section className="sayline">
             <span aria-live="polite"><small>{free ? 'Phòng của Mây' : g!.rule} · <strong>{count}/{cells}</strong></small><b>{title}</b></span>

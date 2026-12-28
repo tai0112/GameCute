@@ -20,8 +20,14 @@ export async function svgToPng(svg: SVGSVGElement, width = 1200): Promise<Blob> 
     return await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('Không tạo được PNG'))), 'image/png'))
   } finally { URL.revokeObjectURL(url) }
 }
-export async function savePng(svg: SVGSVGElement, name: string) {
-  const blob = await svgToPng(svg)
+export const savePng = async (svg: SVGSVGElement, name: string) => share(await svgToPng(svg), name)
+/** Ảnh 3D đã chụp: đổi sang PNG, giữ nguyên kích thước. */
+export async function dataPng(url: string, name: string) {
+  const img = new Image(); img.src = url; await img.decode()
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d')!.drawImage(img, 0, 0)
+  await share(await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Không tạo được PNG'))), 'image/png')), name)
+}
+async function share(blob: Blob, name: string) {
   const file = new File([blob], `${name}.png`, { type: 'image/png' })
   // Trên điện thoại, bảng chia sẻ cho phép lưu thẳng vào thư viện ảnh.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {

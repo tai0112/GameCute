@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import qrcode from 'qrcode-generator'
 import { BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, puzzle, SEATS, type Badge, type Mode } from '../../shared/protocol'
+import { encodeLook, readLook } from '../../shared/look'
+import { createParty } from '../art/party'
+import { DollShot } from '../art/pictures'
+import { LOOKS } from '../data/fashion'
 import { baysOf, CAP, nameOf, SIZES } from '../engine/studio'
 import { tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
 import { Btn } from '../ui/common'
-import { go } from '../ui/store'
+import { getSave, go, useSave } from '../ui/store'
 import { Market } from './Market'
 import { Match } from './Match'
 import './studio.css'
@@ -86,7 +90,36 @@ function HostPage({ base }: { base: Base }) {
   )
 }
 
-const NAME_KEY = 'bbisummer-ten'
+const NAME_KEY = 'bbisummer-ten', LOOK_KEY = 'bbisummer-dang'
+/** Dáng đã chọn để chơi cùng bạn; chưa chọn thì mặc đúng bộ trong tủ đồ. */
+const chosen = () => { try { return localStorage.getItem(LOOK_KEY) ?? 'toi' } catch { return 'toi' } }
+const lookOf = (id: string) => encodeLook(LOOKS.find((l) => l.id === id)?.outfit ?? getSave().outfit)
+function LookPicker({ onPick }: { onPick?: (look: string) => void }) {
+  const { outfit } = useSave(), [now, set] = useState(chosen)
+  return (
+    <div className="looks" role="group" aria-label="Dáng nhân vật">{[{ id: 'toi', name: 'Đang mặc', outfit }, ...LOOKS].map((l) => (
+      <button type="button" key={l.id} data-look={l.id} aria-pressed={now === l.id} onClick={() => { set(l.id); try { localStorage.setItem(LOOK_KEY, l.id) } catch { /* Chỉ mất lựa chọn khi tải lại. */ } onPick?.(lookOf(l.id)) }}><DollShot outfit={l.outfit} backdrop="dau" /><span>{l.name}</span></button>))}</div>
+  )
+}
+/** Cả nhóm đứng cạnh nhau bằng dáng 3D; máy không có WebGL thì danh sách bên dưới vẫn đủ thông tin. */
+function Party({ s }: { s: NetState }) {
+  const box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createParty> | null>(null), [off, setOff] = useState(false), { settings } = useSave(), { seats } = s.room!
+  useLayoutEffect(() => {
+    if (off) return
+    let drop = () => {}
+    try {
+      const p = createParty(box.current!, (x, y) => { [...(tags.current?.children ?? [])].forEach((el) => { (el as HTMLElement).style.transform = `translate(-50%,0) translate(${x[Number((el as HTMLElement).dataset.seat)].toFixed(1)}px,${y.toFixed(1)}px)` }) }, () => setOff(true))
+      stage.current = p; p.canvas.setAttribute('role', 'img'); p.canvas.setAttribute('aria-label', 'Các bạn trong phòng. Kéo ngang để xoay cả nhóm.')
+      // Kéo ngang để xoay; kéo dọc vẫn cuộn trang như thường.
+      const move = (e: PointerEvent) => { if (e.buttons) { p.orbit.turn(e.movementX, 0); p.wake() } }, up = () => { p.orbit.let(true); p.wake() }
+      p.canvas.addEventListener('pointermove', move); addEventListener('pointerup', up)
+      drop = () => { p.canvas.removeEventListener('pointermove', move); removeEventListener('pointerup', up); p.dispose(); stage.current = null }
+    } catch { setOff(true) }
+    return () => drop()
+  }, [off])
+  useLayoutEffect(() => { stage.current?.set(seats.map((x) => ({ seat: x.seat, look: x.look ?? '', outfit: readLook(x.look), color: COLORS[x.seat].hex, ready: x.ready, online: x.online })), settings.calm) })
+  return off ? null : <div className="party" ref={box}><div ref={tags}>{seats.map((x) => <b key={x.seat} data-seat={x.seat} style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.name}</b>)}</div></div>
+}
 function Session({ code, base }: { code: string; base: Base }) {
   const [net] = useState(() => new Net())
   useEffect(() => {
@@ -128,12 +161,13 @@ function Entry({ net, s, code }: { net: Net; s: NetState; code: string }) {
         <section className="card">
           <label className="field"><span>Biệt danh</span><input value={me.name} maxLength={NAME_MAX} placeholder={BADGES[me.badge].name + ' nhỏ'} autoComplete="off" onChange={(e) => setMe({ ...me, name: e.target.value })} /></label>
           <div className="badges" role="group" aria-label="Huy hiệu">{(Object.keys(BADGES) as Badge[]).map((b) => <button key={b} type="button" aria-pressed={me.badge === b} onClick={() => setMe({ ...me, badge: b })}><i aria-hidden="true">{BADGES[b].icon}</i>{BADGES[b].name}</button>)}</div>
+          <p>Nhân vật của bạn</p><LookPicker />
         </section>
-        <form className="card" onSubmit={(e) => { e.preventDefault(); if (on && !busy && typed.length === 6) void run(() => net.join(typed, name, me.badge)) }}>
+        <form className="card" onSubmit={(e) => { e.preventDefault(); if (on && !busy && typed.length === 6) void run(() => net.join(typed, name, me.badge, lookOf(chosen()))) }}>
           <label className="field"><span>Mã phòng sáu số</span><input className="code" inputMode="numeric" autoComplete="off" value={typed} placeholder="000000" onChange={(e) => { net.clearError(); setTyped(e.target.value.replace(/\D/g, '').slice(0, 6)) }} /></label>
           <button type="submit" className={`btn ${code ? 'main' : ''}`} disabled={!on || busy || typed.length !== 6}>Vào phòng</button>
         </form>
-        <section className="card"><p>Chưa có phòng? Tạo một phòng rồi cho bạn quét mã.</p><Btn kind={code ? '' : 'main'} label="Tạo phòng" disabled={!on || busy} onClick={() => void run(() => net.create(name, me.badge))} /></section>
+        <section className="card"><p>Chưa có phòng? Tạo một phòng rồi cho bạn quét mã.</p><Btn kind={code ? '' : 'main'} label="Tạo phòng" disabled={!on || busy} onClick={() => void run(() => net.create(name, me.badge, lookOf(chosen())))} /></section>
         {!on && <p role="status">Đang nối với máy chủ…</p>}
       </div>
     </main>
@@ -154,6 +188,7 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
         </section>
         <section className="card">
           <h2>{room.seats.length}/{SEATS} bạn</h2>
+          <Party s={s} />
           <ul className="seats">
             {Array.from({ length: SEATS }, (_, i) => {
               const p = room.seats.find((x) => x.seat === i)
@@ -162,6 +197,7 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
               ) : <li key={i} className="free"><span>Ghế trống</span></li>
             })}
           </ul>
+          <LookPicker onPick={net.look} />
         </section>
         <section className="card">
           <h2>Cách chơi</h2>

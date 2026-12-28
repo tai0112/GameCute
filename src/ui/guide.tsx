@@ -40,7 +40,7 @@ export function HowTo({ onClose, race }: { onClose: () => void; race?: boolean }
         <li>Giữ món sát mép tủ một chút để sang khoang bên cạnh.</li>
         <li>{race ? 'Xếp xong thì bấm Kiểm tra. Bạn được sửa thoải mái.' : 'Bấm Kiểm tra khi muốn biết đã đúng bao nhiêu món.'}</li>
       </ul>
-      <div className="row end"><Btn kind="main" label="Mình hiểu rồi" onClick={onClose} /></div>
+      <div className="row end"><Btn kind="main" label="Bé hiểu rồi" onClick={onClose} /></div>
     </Dialog>
   )
 }

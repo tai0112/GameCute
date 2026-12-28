@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { CosmeticArt, CosmeticIcon } from '../art/Cosmetic'
-import { ShelfFrame, ShelfPicture, StickerArt, WallPattern } from '../art/Shelf'
-import { INK } from '../art/base'
+import { useEffect, useMemo, useState } from 'react'
+import { ShelfShot } from '../art/pictures'
+import { ShelfFrame, WallPattern } from '../art/Shelf'
+import type { Item, Spot } from '../art/world'
+import { shapeOf } from '../art/models'
 import { COSMETIC, COSMETICS, KIND_NAMES, THEME_NAMES, TONES } from '../data/cosmetics'
 import { SHELVES, STICKERS, WALLS, type ShelfStyle, type StickerKind, type Wall } from '../data/shelves'
+import { decorItems, decorPlan, itemSpot, numOf, stickerSpot, uidOf } from '../engine/decor'
+import { looseY, svgX, svgY, TIER } from '../engine/plan'
 import { uid, type Layout } from '../engine/save'
-import { CLEAR, INNER, placeFree, shelfHeight, spread, surface, tierAt, toX, W, X0 } from '../engine/shelf'
+import { INNER, placeFree, spread, surface, widthOf, X0 } from '../engine/shelf'
 import { play } from '../ui/audio'
-import { Btn, Confirm, Dialog, PhotoDialog } from '../ui/common'
+import { Btn, Confirm, Dialog, PhotoDialog, useSnap } from '../ui/common'
+import { Stage, Thumb, type Good, type Held, type Target } from '../ui/Stage'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
-import { inside, onKey, toSvg, useDrag, type Drag, type Point } from '../ui/useDrag'
-import { Ghost, Slide } from './Play'
+import './studio.css'
 
-type Load = { t: 'item'; model: string; uid?: string } | { t: 'sticker'; kind: StickerKind; uid?: string }
 const blank = (n: number): Layout => ({ id: uid(), name: `Kệ của Mây ${n}`, shelf: 'keo', rows: 3, wall: 'kem', even: false, items: [], stickers: [], borrowed: [] })
 
 /** Chọn bố cục theo đường dẫn, rồi tới kệ yêu thích; tạo kệ trống cho người mới. */
@@ -23,133 +25,109 @@ export function DecorRoute({ id }: { id?: string }) {
   return layout ? <Decor key={layout.id} layout={layout} /> : null
 }
 
+/** Mã món trong giỏ: mỗi lần lấy ra là một món mới, nên mã đổi sau mỗi lần đặt. */
+const bagId = (model: string, turn: string) => numOf(`moi:${model}:${turn}`)
+
 function Decor({ layout }: { layout: Layout }) {
   const save = useSave()
   const owned = useOwned()
   const [past, setPast] = useState<Layout[]>([])
   const [future, setFuture] = useState<Layout[]>([])
-  const [sel, setSel] = useState<Load | null>(null)
-  const [msg, setMsg] = useState('')
-  const [slides, slide] = useState<{ n: number; id: string; from: Point }>({ n: 0, id: '', from: { x: 0, y: 0 } })
+  const [held, hold] = useState<Held | null>(null), [turn, nextTurn] = useState(uid)
+  const [msg, setMsg] = useState(''), [flat, setFlat] = useState(false), [snap, take] = useSnap('tu')
   const [tab, setTab] = useState<'item' | 'sticker'>('item')
   const [filter, setFilter] = useState({ kind: '', tone: '', theme: '' })
   const [open, setOpen] = useState<'look' | 'list' | 'clear' | 'photo' | null>(null)
-  const svg = useRef<SVGSVGElement>(null)
-  const tray = useRef<HTMLDivElement>(null)
 
   const write = (l: Layout) => update((s) => ({ layouts: s.layouts.map((x) => (x.id === l.id ? l : x)) }))
   const commit = (patch: Partial<Layout>) => { setPast((p) => [...p.slice(-49), layout]); setFuture([]); write({ ...layout, ...patch }); setMsg('') }
-  const undo = () => { const l = past.at(-1); if (l) { setPast(past.slice(0, -1)); setFuture([layout, ...future]); write({ ...l, name: layout.name }); setSel(null) } }
-  const redo = () => { const l = future[0]; if (l) { setFuture(future.slice(1)); setPast([...past, layout]); write({ ...l, name: layout.name }); setSel(null) } }
+  const undo = () => { const l = past.at(-1); if (l) { setPast(past.slice(0, -1)); setFuture([layout, ...future]); write({ ...l, name: layout.name }); hold(null) } }
+  const redo = () => { const l = future[0]; if (l) { setFuture(future.slice(1)); setPast([...past, layout]); write({ ...l, name: layout.name }); hold(null) } }
 
   const isBorrowed = (m: string) => !owned.cosmetics.has(m) && layout.borrowed.includes(m)
-  const goods = COSMETICS.filter((c) => (owned.cosmetics.has(c.id) || layout.borrowed.includes(c.id)) && (!filter.kind || c.kind === filter.kind) && (!filter.tone || c.tone === filter.tone) && (!filter.theme || c.theme === filter.theme))
+  const list = COSMETICS.filter((c) => (owned.cosmetics.has(c.id) || layout.borrowed.includes(c.id)) && (!filter.kind || c.kind === filter.kind) && (!filter.tone || c.tone === filter.tone) && (!filter.theme || c.theme === filter.theme))
+  const goods: Good[] = tab === 'item' ? list.map((c) => ({ id: bagId(c.id, turn), model: c.id, name: c.name, tag: isBorrowed(c.id) ? <em title="Chỉ dùng trong kệ này">Mượn</em> : undefined })) : (Object.keys(STICKERS) as StickerKind[]).map((k) => ({ id: bagId('st:' + k, turn), model: 'st:' + k, name: STICKERS[k] }))
+  const plan = useMemo(() => decorPlan(layout, save.room), [layout.shelf, layout.rows, layout.wall, save.room]), items = useMemo(() => decorItems(layout), [layout])
+  const modelOf = (n: number) => { const u = uidOf(n); return layout.items.find((i) => i.uid === u)?.model ?? (layout.stickers.find((s) => s.uid === u) ? 'st:' + layout.stickers.find((s) => s.uid === u)!.kind : u.split(':').slice(1, -1).join(':')) }
+  const nameOf = (n: number) => { const m = modelOf(n); return m.startsWith('st:') ? STICKERS[m.slice(3) as StickerKind] : COSMETIC.get(m)!.name }
 
-  const put = (load: Load, x: number, y: number) => {
-    const id = load.uid ?? uid()
-    if (load.t === 'sticker') {
-      if (x < 0 || x > W || y < 0 || y > shelfHeight(layout.rows)) { play('back'); return }
-      commit({ stickers: [...layout.stickers.filter((s) => s.uid !== id), { uid: id, kind: load.kind, x, y }] })
-    } else {
-      const tier = tierAt(x, y, layout.rows)
-      if (tier === null) { play('back'); return }
-      const items = placeFree(layout.items, { uid: id, model: load.model, tier }, x, layout.even)
-      if (!items) { play('back'); setMsg('Chỗ này chật quá. Thử một khoảng trống khác nhé.'); return }
-      // Món vừa rời đi để lại khoảng trống, chia đều lại tầng cũ.
-      const from = layout.items.find((i) => i.uid === id)?.tier
-      commit({ items: layout.even && from !== undefined && from !== tier ? spread(items, from) : items })
+  /** Kết quả nếu thả món này ở đây; null nếu ngoài tủ hoặc quá chật. */
+  function landing(n: number, model: string, to: { x: number; y: number; back: boolean }): { patch: Partial<Layout>; spot: Spot } | null {
+    const u = uidOf(n)
+    if (model.startsWith('st:')) {
+      const q = shapeOf(model), top = layout.rows * TIER
+      if (Math.abs(to.x) > 3.4 || to.y < -1.2 || to.y > top + 1.2) return null
+      const s = { uid: u, kind: model.slice(3) as StickerKind, x: svgX(to.x), y: svgY(to.y + q.h / 2, layout.rows), ...(to.back && { back: true }) }
+      return { patch: { stickers: [...layout.stickers.filter((x) => x.uid !== u), s] }, spot: stickerSpot(s, layout.rows) }
     }
-    setSel(null); play('place')
-    // Trượt tiếp từ đúng điểm thả, lần nào cũng vậy.
-    slide({ n: slides.n + 1, id, from: { x, y } })
+    if (Math.abs(to.x) > 3.3 || to.y < -0.7 || to.y > layout.rows * TIER + 0.4) return null
+    const tier = Math.max(0, Math.min(layout.rows - 1, layout.rows - 1 - Math.floor((to.y + 0.5) / TIER))), old = layout.items.find((i) => i.uid === u)
+    const all = placeFree(layout.items, { uid: u, model, tier, ...(old?.r && { r: old.r }) }, svgX(to.x), layout.even), me = all?.find((i) => i.uid === u)
+    if (!all || !me) return null
+    // Món vừa rời đi để lại khoảng trống, chia đều lại tầng cũ.
+    return { patch: { items: layout.even && old && old.tier !== tier ? spread(all, old.tier) : all }, spot: itemSpot(me, layout.rows, widthOf(model)) }
   }
-  const remove = (load: Load) => {
-    const items = layout.items.filter((i) => i.uid !== load.uid)
-    const tier = layout.items.find((i) => i.uid === load.uid)?.tier
-    commit({ items: layout.even && tier !== undefined ? spread(items, tier) : items, stickers: layout.stickers.filter((s) => s.uid !== load.uid) }); setSel(null); play('back')
+  function send(h: Held, to: Target): boolean {
+    if (to === 'bag') {
+      const u = uidOf(h.id), items = layout.items.filter((i) => i.uid !== u), tier = layout.items.find((i) => i.uid === u)?.tier
+      commit({ items: layout.even && tier !== undefined ? spread(items, tier) : items, stickers: layout.stickers.filter((s) => s.uid !== u) }); hold(null); play('back'); return true
+    }
+    if (typeof to === 'number') return false
+    const l = landing(h.id, modelOf(h.id), to)
+    if (!l) { play('back'); setMsg('Chỗ này chật quá. Thử một khoảng trống khác nhé.'); return false }
+    commit(l.patch); hold(null); play('place')
+    if (h.from === null) nextTurn(uid())
+    return true
   }
-  const same = (a: Load | null, b: Load) => !!a && a.t === b.t && a.uid === b.uid && (a.t === 'item' ? a.model === (b as typeof a).model : a.kind === (b as typeof a).kind)
-  const pick = (l: Load) => { play('tap'); setSel((s) => (same(s, l) ? null : l)) }
-  const { drag, start } = useDrag<Load>({
-    onLift: () => { play('lift'); setSel(null) },
-    onDrop: (d: Drag<Load>) => {
-      if (inside(tray.current, d.pointer)) { if (d.payload.uid) remove(d.payload); return }
-      const q = toSvg(svg.current, d.at)
-      put(d.payload, q.x, q.y)
-    },
-    onTap: pick,
-  })
-  const q = drag && toSvg(svg.current, drag.at)
-  const tier = q && drag.payload.t === 'item' ? tierAt(q.x, q.y, layout.rows) : null
-  const preview = q && tier !== null && drag.payload.t === 'item' ? placeFree(layout.items, { uid: drag.payload.uid ?? '?', model: drag.payload.model, tier }, q.x, layout.even)?.find((i) => i.uid === ((drag.payload as Load).uid ?? '?')) : null
-  const tapShelf = (e: React.MouseEvent) => { if (sel) { const p = toSvg(svg.current, { x: e.clientX, y: e.clientY }); const t = tierAt(p.x, p.y + 30, layout.rows); put(sel, p.x, sel.t === 'item' && t !== null ? surface(t) : p.y) } }
-  const hide = (id: string) => (drag?.payload.uid === id ? 0.2 : 1)
+  /** Đặt vào chỗ trống đầu tiên của tầng, cho bàn phím và lưới. */
+  function fill(tier: number) {
+    if (!held) return
+    const y = looseY(surface(tier), layout.rows)
+    for (let x = X0; x <= X0 + INNER; x += 12) if (landing(held.id, modelOf(held.id), { x: (x - 180) / 52, y, back: false })) { send(held, { x: (x - 180) / 52, y, back: false }); return }
+    setMsg('Tầng này đã đầy.')
+  }
+  const mine = held?.from != null ? layout.items.find((i) => i.uid === uidOf(held.id)) : undefined
+  const twist = (by: number) => { if (mine) { commit({ items: layout.items.map((i) => (i.uid === mine.uid ? { ...i, r: Math.round((((i.r ?? 0) + by) % (Math.PI * 2)) * 1000) / 1000 } : i)) }); play('tap') } }
   const add = (l: Layout) => { update((s) => ({ layouts: [l, ...s.layouts] })); go(`trang-tri/${l.id}`) }
+  const face = (x: Item) => <button key={x.id} className="flatItem" aria-label={`${nameOf(x.id)}`} aria-pressed={held?.id === x.id} onClick={() => hold(held?.id === x.id ? null : { id: x.id, from: 0 })}><Thumb model={x.model} size={0.6} /></button>
 
   return (
-    <main className="page play">
-      <header className="bar">
+    <main className="studio solo oldplay">
+      <header>
         <Btn icon="back" label="Về phòng" bare onClick={() => go('')} />
         <input className="name" aria-label="Tên kệ" value={layout.name} maxLength={40} onChange={(e) => write({ ...layout, name: e.target.value })} />
         <Btn icon="undo" label="Hoàn tác" bare disabled={!past.length} onClick={undo} /><Btn icon="redo" label="Làm lại" bare disabled={!future.length} onClick={redo} />
       </header>
-      <div className="tools">
-        <Btn icon="heart" label={save.favorite === layout.id ? 'Đang ở phòng chính' : 'Bày ở phòng chính'} pressed={save.favorite === layout.id} onClick={() => update({ favorite: layout.id })} />
-        <Btn label="Kệ và tường" onClick={() => setOpen('look')} />
-        <Btn label="Căn đều" pressed={layout.even} onClick={() => commit({ even: !layout.even, items: layout.even ? layout.items : [0, 1, 2].reduce((a, t) => spread(a, t), layout.items) })} />
-        <Btn icon="camera" label="Chụp" onClick={() => setOpen('photo')} />
-        <Btn icon="copy" label={`Các kệ (${save.layouts.length})`} onClick={() => setOpen('list')} />
-        <Btn icon="trash" label="Dọn kệ" disabled={!layout.items.length && !layout.stickers.length} onClick={() => setOpen('clear')} />
-      </div>
-      <div className="stage" style={{ background: WALLS[layout.wall].bg }}>
-        <svg ref={svg} viewBox={`0 0 ${W} ${shelfHeight(layout.rows)}`} className="shelf" onClick={tapShelf}>
-          <ShelfFrame style={layout.shelf} rows={layout.rows} />
-          {sel?.t === 'item' && Array.from({ length: layout.rows }, (_, t) => {
-            // Bàn phím không có tọa độ nên thử từ trái sang phải tới khi có chỗ.
-            const enter = () => { for (let x = X0; x <= X0 + INNER; x += 12) if (placeFree(layout.items, { uid: sel.uid ?? '?', model: sel.model, tier: t }, x, layout.even)) { put(sel, x, surface(t)); return } setMsg('Tầng này đã đầy.') }
-            return <rect key={t} role="button" tabIndex={0} aria-label={`Đặt vào tầng ${t + 1}`} onKeyDown={onKey(enter)} x={X0 - 4} y={surface(t) - CLEAR + 4} width={INNER + 8} height={CLEAR - 6} rx={9} fill="#FFE08A" opacity={0.35} className="cell" />
-          })}
-          {preview && drag?.payload.t === 'item' && <g transform={`translate(${toX(preview.u)} ${surface(preview.tier)})`} opacity={0.42}><CosmeticArt model={drag.payload.model} /></g>}
-          {layout.items.map((i) => {
-            const load: Load = { t: 'item', model: i.model, uid: i.uid }, m = COSMETIC.get(i.model)!
-            return (
-              <g key={i.uid} transform={`translate(${toX(i.u)} ${surface(i.tier)})`} visibility={drag?.payload.uid === i.uid ? 'hidden' : undefined} className="thing" role="button" tabIndex={0} aria-label={`${m.name}, tầng ${i.tier + 1}`} aria-pressed={sel?.uid === i.uid} data-placed={i.model} onPointerDown={(e) => start(e, load)} onClick={(e) => e.stopPropagation()} onKeyDown={onKey(() => pick(load))}>
-                <rect x={-m.w / 2} y={-m.h} width={m.w} height={m.h} fill="transparent" />
-                {sel?.uid === i.uid && <ellipse cy={-2} rx={m.w / 2 + 6} ry={8} fill="#FFE08A" stroke={INK} strokeWidth={1.6} />}
-                <Slide n={slides.n} from={slides.id === i.uid ? { x: slides.from.x - toX(i.u), y: slides.from.y - surface(i.tier) } : undefined} up={sel?.uid === i.uid} calm={save.settings.calm}><CosmeticArt model={i.model} /></Slide>
-              </g>
-            )
-          })}
-          {layout.stickers.map((s) => {
-            const load: Load = { t: 'sticker', kind: s.kind, uid: s.uid }
-            return <g key={s.uid} transform={`translate(${s.x} ${s.y})`} opacity={hide(s.uid)} className="thing" role="button" tabIndex={0} aria-label={STICKERS[s.kind]} aria-pressed={sel?.uid === s.uid} onPointerDown={(e) => start(e, load, { x: 0, y: 0 })} onClick={(e) => e.stopPropagation()} onKeyDown={onKey(() => pick(load))}>{sel?.uid === s.uid && <circle r={30} fill="#FFE08A" opacity={0.6} />}<StickerArt kind={s.kind} /></g>
-          })}
-        </svg>
-      </div>
-      <div className="tray" ref={tray}>
-        <div className="filters">
-          <div className="seg"><button type="button" aria-pressed={tab === 'item'} onClick={() => setTab('item')}>Mỹ phẩm</button><button type="button" aria-pressed={tab === 'sticker'} onClick={() => setTab('sticker')}>Trang trí</button></div>
-          {tab === 'item' && ([['kind', 'Mọi loại', KIND_NAMES], ['tone', 'Mọi màu', Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, v.name]))], ['theme', 'Mọi bộ', THEME_NAMES]] as const).map(([k, all, names]) => (
-            <select key={k} aria-label={all} value={filter[k]} onChange={(e) => setFilter({ ...filter, [k]: e.target.value })}><option value="">{all}</option>{Object.entries(names).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
-          ))}
+      <Stage plan={plan} items={items} goods={goods} epoch={`ke:${layout.id}`} held={held} onHeld={hold} modelOf={modelOf} nameOf={nameOf} send={send} snap={(n, model, to) => landing(n, model, to)?.spot ?? null} calm={save.settings.calm} flat={flat} onFlat={setFlat}
+        empty={<p className="empty">Chưa có món nào hợp bộ lọc này.</p>}
+        grid={<div className="flat">{Array.from({ length: layout.rows }, (_, t) => <section key={t} className="flatTier"><h3>Tầng {t + 1}</h3>{layout.items.filter((i) => i.tier === t).sort((a, b) => a.u - b.u).map((i) => face(items.find((x) => x.id === numOf(i.uid))!))}<button disabled={!held} onClick={() => fill(t)} aria-label={`Đặt vào tầng ${t + 1}`}>+</button></section>)}<section className="flatTier"><h3>Hình dán</h3>{layout.stickers.map((s) => face(items.find((x) => x.id === numOf(s.uid))!))}</section></div>}
+        shelfTop={
+          <div className="filters">
+            <div className="seg"><button type="button" aria-pressed={tab === 'item'} onClick={() => setTab('item')}>Mỹ phẩm</button><button type="button" aria-pressed={tab === 'sticker'} onClick={() => setTab('sticker')}>Trang trí</button></div>
+            {tab === 'item' && ([['kind', 'Mọi loại', KIND_NAMES], ['tone', 'Mọi màu', Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, v.name]))], ['theme', 'Mọi bộ', THEME_NAMES]] as const).map(([k, all, names]) => (
+              <select key={k} aria-label={all} value={filter[k]} onChange={(e) => setFilter({ ...filter, [k]: e.target.value })}><option value="">{all}</option>{Object.entries(names).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+            ))}
+          </div>
+        }
+        line={
+          <section className="sayline wrapline">
+            <span aria-live="polite"><small>{layout.items.length} món · {layout.stickers.length} hình dán</small><b>{msg || (held ? `${nameOf(held.id)}: chạm kệ để đặt.` : 'Kéo lên kệ, hoặc chạm món rồi chạm kệ.')}</b></span>
+            {mine && <><button aria-label="Xoay món sang trái" onClick={() => twist(-Math.PI / 4)}>⟲</button><button aria-label="Xoay món sang phải" onClick={() => twist(Math.PI / 4)}>⟳</button></>}
+            {held?.from != null && <button onClick={() => send(held, 'bag')}>Cất đi</button>}
+          </section>
+        }>
+        <div className="corner decorTools">
+          <Btn icon="heart" label={save.favorite === layout.id ? 'Đang ở phòng chính' : 'Bày ở phòng chính'} bare pressed={save.favorite === layout.id} onClick={() => update({ favorite: layout.id })} />
+          <Btn icon="camera" label="Chụp" bare onClick={() => { if (!flat) take(); setOpen('photo') }} />
+          <Btn icon="copy" label={`Các kệ (${save.layouts.length})`} bare onClick={() => setOpen('list')} />
+          <Btn icon="trash" label="Dọn kệ" bare disabled={!layout.items.length && !layout.stickers.length} onClick={() => setOpen('clear')} />
+          <Btn label="Kệ và tường" onClick={() => setOpen('look')} />
+          <Btn label="Căn đều" pressed={layout.even} onClick={() => commit({ even: !layout.even, items: layout.even ? layout.items : [0, 1, 2].reduce((a, t) => spread(a, t), layout.items) })} />
         </div>
-        {sel?.uid && <Btn label="Cất món đang chọn" onClick={() => remove(sel)} />}
-        <p className="hintline" aria-live="polite">{msg || (sel ? 'Chạm vào kệ để đặt món đang chọn.' : 'Kéo lên kệ, hoặc chạm món rồi chạm kệ.')}</p>
-        <div className="goods">
-          {tab === 'item' ? goods.map((c) => {
-            const load: Load = { t: 'item', model: c.id }
-            return <button type="button" key={c.id} className="good" data-model={c.id} aria-pressed={same(sel, load)} onPointerDown={(e) => start(e, load)} onKeyDown={onKey(() => pick(load))}><CosmeticIcon model={c.id} /><span>{c.name}</span>{isBorrowed(c.id) && <em title="Chỉ dùng trong kệ này">Mượn</em>}</button>
-          }) : (Object.keys(STICKERS) as StickerKind[]).map((k) => {
-            const load: Load = { t: 'sticker', kind: k }
-            return <button type="button" key={k} className="good" aria-pressed={same(sel, load)} onPointerDown={(e) => start(e, load, { x: 0, y: 0 })} onKeyDown={onKey(() => { play('tap'); put(load, 180, 30) })}><svg viewBox="-60 -34 120 68" width="76" height="62" aria-hidden="true"><StickerArt kind={k} /></svg><span>{STICKERS[k]}</span></button>
-          })}
-          {tab === 'item' && !goods.length && <p className="empty">Chưa có món nào hợp bộ lọc này.</p>}
-        </div>
-      </div>
-      {drag && q && (drag.payload.t === 'item' ? <Ghost model={drag.payload.model} at={drag.at} scale={q.scale} /> : <div className="ghost" style={{ transform: `translate(${drag.at.x}px, ${drag.at.y}px)` }}><svg width={1} height={1} overflow="visible"><g transform={`scale(${q.scale})`}><StickerArt kind={drag.payload.kind} /></g></svg></div>)}
+      </Stage>
 
-      {open === 'photo' && <PhotoDialog shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
-      {open === 'clear' && <Confirm title="Dọn cả kệ?" text="Mọi món đồ và hình trang trí sẽ được cất đi. Bạn vẫn có thể bấm Hoàn tác." yes="Dọn kệ" onYes={() => { commit({ items: [], stickers: [] }); setSel(null) }} onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoDialog snap={flat ? undefined : snap} shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
+      {open === 'clear' && <Confirm title="Dọn cả kệ?" text="Mọi món đồ và hình trang trí sẽ được cất đi. Bạn vẫn có thể bấm Hoàn tác." yes="Dọn kệ" onYes={() => { commit({ items: [], stickers: [] }); hold(null) }} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Dialog title="Kệ và tường" onClose={() => setOpen(null)}>
           <h3>Kiểu kệ</h3>
@@ -171,7 +149,7 @@ function LayoutList({ current, onClose, onAdd }: { current: Layout; onClose: () 
       <div className="row"><Btn icon="plus" kind="main" label="Kệ mới" onClick={() => onAdd(blank(layouts.length + 1))} /><Btn icon="copy" label="Nhân bản kệ này" onClick={() => onAdd({ ...current, id: uid(), name: `${current.name.slice(0, 30)} (bản sao)` })} /></div>
       <ul className="cards">
         {layouts.map((l) => (
-          <li key={l.id}><button type="button" aria-pressed={l.id === current.id} onClick={() => { go(`trang-tri/${l.id}`); onClose() }}><ShelfPicture layout={l} /><span>{l.name}</span></button>
+          <li key={l.id}><button type="button" aria-pressed={l.id === current.id} onClick={() => { go(`trang-tri/${l.id}`); onClose() }}><ShelfShot layout={l} /><span>{l.name}</span></button>
             {favorite === l.id ? <small>Đang ở phòng chính</small> : <Btn icon="trash" label={`Xóa ${l.name}`} bare onClick={() => setDel(l)} />}</li>
         ))}
       </ul>

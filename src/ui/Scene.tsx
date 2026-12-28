@@ -1,0 +1,230 @@
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
+import { mount } from '../art/gl'
+import { dropWorld, world, type Hit, type Mode, type Show, type ViewInfo } from '../art/world'
+import type { Tool, Zone } from '../engine/cat'
+import type { Aim, V3 } from '../engine/orbit'
+import { play, purr } from './audio'
+import { useOwnedOutfit } from './outfit'
+import { update } from './store'
+import './scene.css'
+
+export interface Pin { id: string; at: V3; node: ReactNode; /** Chỉ hiện khi nhìn từ phía trước tủ. */ front?: boolean; /** Bề rộng thật trong cảnh, để chữ co theo. */ wide?: number }
+export interface SceneApi {
+  inspect: (id: number, model: string, name: string, from: { x: number; y: number }, bagAt?: () => { x: number; y: number }) => void
+  /** Mở góc nhìn gần Mochi. */
+  cat: (v: boolean) => void
+}
+interface Props {
+  api?: Ref<SceneApi>
+  base: Exclude<Mode, 'meo'>
+  show: Pick<Show, 'plan' | 'epoch' | 'items'> & Partial<Pick<Show, 'held' | 'hint' | 'wait' | 'pose' | 'set' | 'light' | 'still' | 'bagAt' | 'snap' | 'outfit' | 'whole'>>
+  calm: boolean
+  pins?: Pin[]
+  /** Chạm mà không kéo. Trả về true nếu đã xử lý. */
+  onTap?: (h: Hit) => void
+  /** Bắt đầu chạm vào một món; người gọi tự theo dõi ngón tay. */
+  onItem?: (e: RPE, id: number) => boolean
+  /** Ngón thứ hai chạm xuống: bỏ thao tác đang làm với món đồ. */
+  onCancel?: () => void
+  onReady?: () => void
+  onFail?: () => void
+  /** Thêm nút vào bảng khung nhìn. */
+  tools?: ReactNode
+  /** Nút mở bảng khung nhìn chỉ cần ở cảnh tủ. */
+  plain?: boolean
+  /** Góc máy lúc mở, dùng khi xem lại ảnh. */
+  start?: { aim: Aim; turn: number }
+  children?: ReactNode
+  label: string
+}
+const TOOLS: [Tool, string, string][] = [['tay', 'Tay', '✋'], ['luoc', 'Lược', '🪮'], ['can-cau', 'Cần câu', '🎣'], ['banh', 'Bánh', '⭐']]
+const HELP: Record<Tool, string> = { tay: 'Vuốt trán, gãi má hoặc cằm. Kéo quả bóng để lăn.', luoc: 'Chải dọc lưng để lông gọn lại.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Kéo bánh tới gần miệng Mochi.' }
+const FEEL: Record<Zone, string> = { tran: 'Mochi lim dim mắt.', 'ma-trai': 'Mochi nghiêng má trái vào tay bạn.', 'ma-phai': 'Mochi nghiêng má phải vào tay bạn.', cam: 'Mochi ngẩng cằm lên.', lung: 'Mochi cong lưng theo tay bạn.', duoi: 'Mochi ve vẩy đuôi.' }
+const HOLD = 8
+
+/** Khung cảnh 3D dùng chung: gắn khung vẽ, phân xử cử chỉ, nhìn gần Mochi và soi món đồ. */
+export function Scene(p: Props) {
+  const host = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), live = useRef(p), stop = useRef(() => {}), fingers = useRef(new Map<number, { x: number; y: number }>()), last = useRef({ t: 0, x: 0, y: 0 })
+  const [info, setInfo] = useState<ViewInfo>({ bay: 0, all: false, zoom: 1, back: false, turned: false }), [near, setNear] = useState(false), [tool, setTool] = useState<Tool>('tay'), [open, setOpen] = useState(false), [bare, setBare] = useState(false)
+  const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false)
+  const lookBag = useRef<(() => { x: number; y: number }) | undefined>(undefined), nearRef = useRef(near), toolRef = useRef(tool), canvas = useRef<HTMLCanvasElement | null>(null)
+  const saved = useOwnedOutfit()
+  live.current = p; nearRef.current = near; toolRef.current = tool
+  const mode: Mode = near ? 'meo' : p.base
+
+  const full = (): Show => ({ held: null, hint: null, wait: [], pose: 0, set: null, light: false, still: false, outfit: saved, bagAt: () => ({ x: innerWidth / 2, y: innerHeight }), ...p.show, mode, calm: p.calm, bare: bare && !near })
+  useLayoutEffect(() => {
+    let timer = 0, m: ReturnType<typeof mount>
+    let w: ReturnType<typeof world>
+    try {
+      w = world(); w.show(full())
+      if (p.start) { w.aim(p.start.aim, true); w.turned = p.start.turn }
+      m = mount(host.current!, w, {
+        draw: () => live.current.onReady?.(),
+        // Chờ trình duyệt khôi phục WebGL; quá ba giây thì chuyển sang lưới, vẫn ở nguyên trong ván.
+        lost: () => { setLost(true); clearTimeout(timer); timer = window.setTimeout(() => live.current.onFail?.(), 3000) }, back: () => { clearTimeout(timer); setLost(false) },
+      })
+    } catch { live.current.onFail?.(); return }
+    const el = m.canvas; canvas.current = el
+    el.tabIndex = 0; el.setAttribute('role', 'application'); el.setAttribute('aria-label', live.current.label)
+    w.on.wake = m.request; w.on.view = (v) => { setInfo(v); setPrior(w.hasPrevious()) }; setInfo(w.info())
+    w.on.draw = () => { place(); purr(w.cat.purr) }
+    w.on.cat = (e) => {
+      if (e === 'tim') { if (!live.current.show.still) update((s) => ({ studio: { ...s.studio, hearts: s.studio.hearts + 1 } })); setSay('Mochi thích lắm! ♥'); play('tap') }
+      if (e === 'an') { setSay('Nhồm nhoàm… Ngon quá!'); play('tap') }
+      if (e === 'day') play('tap')
+    }
+    const wheel = (e: WheelEvent) => { e.preventDefault(); if (w.looking) return; const r = el.getBoundingClientRect(); w.zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top) }
+    const menu = (e: Event) => e.preventDefault(), key = (e: KeyboardEvent) => {
+      const q = Math.PI / 12, k = e.key
+      el.dataset.keys = ''
+      if (w.looking) { if (k === 'ArrowLeft') w.spin(-24, 0); else if (k === 'ArrowRight') w.spin(24, 0); else if (k === 'ArrowUp') w.spin(0, -20); else if (k === 'ArrowDown') w.spin(0, 20); else return; e.preventDefault(); return }
+      if (k === 'ArrowLeft') w.rotate(-q); else if (k === 'ArrowRight') w.rotate(q); else if (k === 'ArrowUp') w.rotate(0, q / 2); else if (k === 'ArrowDown') w.rotate(0, -q / 2); else if (k === '+' || k === '=') w.zoomAt(1.25); else if (k === '-') w.zoomAt(0.8); else if (k === '0') w.fit(); else if (k === 'Home') w.front(); else return
+      e.preventDefault()
+    }
+    const tabbed = (e: KeyboardEvent) => { if (e.key === 'Tab') el.dataset.keys = '' }
+    const down = (e: PointerEvent) => begin(e as unknown as RPE)
+    el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('contextmenu', menu); el.addEventListener('keydown', key); el.addEventListener('keyup', tabbed); el.addEventListener('pointerdown', down)
+    // Kiểm thử tự động và công cụ đo cần biết vị trí vật trên khung vẽ.
+    Object.assign(el, { world: w, locate: (i: number) => w.locate(i), stats: () => w.stats(), peek: (id: number) => w.peek(id) })
+    m.request()
+    return () => {
+      clearTimeout(timer); stop.current(); purr(0); w.tool('tay'); w.unfeel()
+      w.on.wake = () => {}; w.on.view = w.on.draw = w.on.cat = undefined
+      el.removeEventListener('wheel', wheel); el.removeEventListener('contextmenu', menu); el.removeEventListener('keydown', key); el.removeEventListener('keyup', tabbed); el.removeEventListener('pointerdown', down)
+      m.stop()
+      if (!el.getContext('webgl2') || (el.getContext('webgl2') as WebGL2RenderingContext).isContextLost()) dropWorld()
+    }
+  }, [])
+  useLayoutEffect(() => { if (canvas.current) { const w = world(); w.show(full()); place() } })
+  useEffect(() => { if (canvas.current) world().tool(near ? tool : 'tay') }, [near, tool])
+  useEffect(() => { if (!near) return; setSay(HELP[tool]); const t = setInterval(() => { const c = world().cat; if (c.stroke > 0.55 && c.touching) setSay(c.touching.brush && c.touching.zone === 'lung' ? `Lông gọn ${Math.round((c.tidy.reduce((a, b) => a + b) / c.tidy.length) * 100)}%.` : FEEL[c.touching.zone]) }, 700); return () => clearInterval(t) }, [near, tool])
+  useEffect(() => { if (!look && !near) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (look) closeLook(); else setNear(false) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [look, near])
+  useImperativeHandle(p.api, () => ({ inspect(id, model, name, from, bagAt) { if (!canvas.current) return; lookBag.current = bagAt; world().inspect(id, model, from); setLook({ name }); play('lift') }, cat: setNear }), [])
+  function closeLook() { world().done(lookBag.current?.()); setLook(null); play('back') }
+
+  /** Dời nhãn DOM theo máy quay, không qua React. */
+  function place() {
+    const box = pins.current
+    if (!box || !canvas.current) return
+    const w = world(), out = w.orbit.out()
+    live.current.pins?.forEach((q, i) => {
+      const el = box.children[i] as HTMLElement | undefined
+      if (!el) return
+      const s = w.project(q.at), hide = nearRef.current || w.looking || (q.front && out[2] < 0.3) || s.x < -80 || s.y < -30 || s.x > w.orbit.W + 80 || s.y > w.orbit.H + 30
+      el.style.visibility = hide ? 'hidden' : 'visible'
+      if (hide) return
+      if (q.wide) { const px = (q.wide * w.orbit.H) / w.orbit.now.span; el.style.setProperty('--w', `${px * Math.abs(Math.cos(w.orbit.now.yaw))}px`); el.style.setProperty('--f', `${Math.min(17, px * 0.09, w.orbit.H / w.orbit.now.span * 0.2)}px`) }
+      el.style.transform = `translate(-50%,-50%) translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`
+    })
+  }
+
+  // ───── Cử chỉ: ngay lúc chạm đã biết ngón tay này thuộc về ai.
+  const local = (e: { clientX: number; clientY: number }) => { const r = canvas.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
+  /** Theo một ngón tới khi nhấc, hủy, mất tiêu điểm hoặc xoay máy. */
+  function track(e: RPE, move: (m: PointerEvent, dx: number, dy: number, on: boolean, dt: number) => void, end: (m: PointerEvent | null, on: boolean, still: number) => void) {
+    stop.current()
+    const id = e.pointerId, x0 = e.clientX, y0 = e.clientY
+    let x = x0, y = y0, on = false, t = performance.now(), ended = false
+    const mv = (m: PointerEvent) => {
+      if (m.pointerId !== id) return
+      if (!on && Math.hypot(m.clientX - x0, m.clientY - y0) >= HOLD) on = true
+      const now = performance.now(); move(m, m.clientX - x, m.clientY - y, on, now - t); x = m.clientX; y = m.clientY; t = now
+    }
+    const fin = (m: PointerEvent | null) => {
+      if (ended || (m && m.pointerId !== id)) return
+      ended = true
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', no); removeEventListener('blur', off); removeEventListener('resize', off)
+      stop.current = () => {}
+      end(m, on, performance.now() - t)
+    }
+    const up = (m: PointerEvent) => fin(m), no = (m: PointerEvent) => { if (m.pointerId === id) fin(null) }, off = () => fin(null)
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', no); addEventListener('blur', off); addEventListener('resize', off)
+    stop.current = off
+  }
+  function begin(e: RPE) {
+    const el = canvas.current!, w = world(), at = local(e), f = fingers.current
+    if (e.button > 2 || e.button === 1) return
+    delete el.dataset.keys; el.focus({ preventScroll: true }); try { el.setPointerCapture(e.pointerId) } catch { /* Con trỏ vừa nhấc. */ }
+    f.set(e.pointerId, at)
+    const forget = (m: PointerEvent) => { f.delete(m.pointerId); if (!f.size) { removeEventListener('pointerup', forget); removeEventListener('pointercancel', forget); removeEventListener('blur', clear) } }, clear = () => { f.clear(); removeEventListener('pointerup', forget); removeEventListener('pointercancel', forget); removeEventListener('blur', clear) }
+    addEventListener('pointerup', forget); addEventListener('pointercancel', forget); addEventListener('blur', clear)
+    if (f.size === 2) { stop.current(); live.current.onCancel?.(); w.let(false); pinch(); return }
+    if (f.size > 2) return
+    if (w.looking) { track(e, (_, dx, dy) => w.spin(dx, dy), (m, on) => { if (m && !on) closeLook() }); return }
+    if (e.button === 2) { track(e, (_, dx, dy) => w.pan(dx, dy), () => {}); return }
+    w.let(false)
+    const h = w.pick(at.x, at.y), t = toolRef.current
+    if (nearRef.current && (t === 'can-cau' || t === 'banh')) { w.lure(at.x, at.y); track(e, (m) => { const q = local(m); w.lure(q.x, q.y) }, () => w.unlure()); return }
+    if (h?.t === 'meo') {
+      w.feel(at.x, at.y)
+      track(e, (m) => { const q = local(m); w.feel(q.x, q.y) }, (m, on) => { w.unfeel(); if (m && !on && m.timeStamp - e.timeStamp < 600 && !nearRef.current) { if (live.current.show.still) w.cat.cheer(); else setNear(true) } })
+      return
+    }
+    if (h?.t === 'bong') {
+      let vx = 0, vz = 0, moved = false
+      w.ball(at.x, at.y)
+      track(e, (m, _dx, _dy, on, dt) => { if (!on) return; moved = true; const b = w.cat.ball, x = b.x, z = b.z, q = local(m); w.ball(q.x, q.y); const k = 1000 / Math.max(6, dt); vx = vx * 0.5 + (b.x - x) * k * 0.5; vz = vz * 0.5 + (b.z - z) * k * 0.5 }, (m, _on, still) => { if (!moved && m && !nearRef.current) setNear(true); if (!moved) { const a = Math.random() * 6.28; vx = Math.sin(a) * 1.6; vz = Math.cos(a) * 1.6 } w.roll(still > 120 ? 0 : vx, still > 120 ? 0 : vz) })
+      return
+    }
+    if (h?.t === 'item' && !nearRef.current && live.current.onItem?.(e, h.id)) return
+    if (h?.t === 'may') { track(e, (_, dx, _dy, on) => { if (on) w.twirl(dx) }, (m, on) => { if (m && !on) live.current.onTap?.(h) }); return }
+    track(e, (_, dx, dy, on, dt) => { if (on) w.turn(dx, dy, dt) }, (m, on, still) => {
+      if (on) { w.let(!!m && still < 70); return }
+      if (!m) return
+      const l = last.current, now = performance.now(), twice = now - l.t < 320 && Math.hypot(m.clientX - l.x, m.clientY - l.y) < 30
+      last.current = { t: twice ? 0 : now, x: m.clientX, y: m.clientY }
+      if (twice && h?.t !== 'do' && !live.current.show.held) { if (w.info().zoom > 1.05) w.fit(); else w.zoomAt(1.8, at.x, at.y); return }
+      if (!nearRef.current) live.current.onTap?.(h)
+    })
+  }
+  /** Hai ngón: dời và phóng quanh điểm giữa hai ngón. */
+  function pinch() {
+    const f = fingers.current, w = world(), read = () => { const [a, b] = [...f.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) } }
+    let old = read()
+    const move = (m: PointerEvent) => { if (!f.has(m.pointerId)) return; f.set(m.pointerId, local(m)); if (f.size < 2) return; const now = read(); w.pan(now.x - old.x, now.y - old.y); w.zoomAt(now.d / old.d, now.x, now.y); old = now }
+    const end = () => { if (f.size > 1) return; off() }, off = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); removeEventListener('blur', off); stop.current = () => {} }
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('blur', off)
+    stop.current = off
+  }
+
+  const w = () => world()
+  return (
+    <div className="scene3" ref={host} data-near={near || undefined} data-look={look ? true : undefined} data-bare={(bare && !near) || undefined}>
+      <div className="pins" ref={pins}>{p.pins?.map((q) => <div key={q.id} className={q.wide ? 'pin lip' : 'pin'} style={{ visibility: 'hidden' }}>{q.node}</div>)}</div>
+      {!near && !look && p.children}
+      {lost && <p className="lostgl" role="alert">Cảnh 3D vừa tạm dừng. Đang mở lại, mọi thứ vẫn còn nguyên.</p>}
+      {!look && <div className="viewTools">
+        {mode === 'tu' && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
+        {(near || !p.plain) && <button aria-label="Khung nhìn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '×' : '⤢'}</button>}
+        {(open || (p.plain && !near)) && <>
+          {open && <><button aria-label="Phóng to" onClick={() => w().zoomAt(1.35)}>+</button>
+          <button aria-label="Thu nhỏ" onClick={() => w().zoomAt(1 / 1.35)}>−</button>
+          <button onClick={() => w().fit()}>Vừa khung</button></>}
+          {open && mode === 'tu' && p.show.plan.lines.length > 1 && <button aria-pressed={info.all} onClick={() => w().overview()}>Toàn cảnh</button>}
+          <button aria-label="Xoay trái" onClick={() => w().rotate(-Math.PI / 4)}>⟲</button>
+          <button aria-label="Xoay phải" onClick={() => w().rotate(Math.PI / 4)}>⟳</button>
+          {open && (prior ? <button onClick={() => w().previous()}>Góc trước</button> : <button onClick={() => w().front()}>Chính diện</button>)}
+          {open && mode === 'tu' && <button aria-pressed={bare} onClick={() => setBare(!bare)}>{bare ? 'Thu lại' : 'Toàn màn hình tủ'}</button>}
+          {open && !near && p.tools}
+        </>}
+      </div>}
+      {mode === 'tu' && info.back && !look && <button className="toFront" onClick={() => w().front()}>Về mặt xếp</button>}
+      {near && !look && (
+        <section className="catBar" aria-label="Chơi với Mochi">
+          <p aria-live="polite">{say}</p>
+          <div>
+            {TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => setTool(k)}><i aria-hidden="true">{mark}</i>{name}</button>)}
+            <button className="leave" onClick={() => { setNear(false); setTool('tay') }}>Xong</button>
+          </div>
+        </section>
+      )}
+      {look && (
+        <section className="lookBar" aria-label={`Đang soi ${look.name}`}>
+          <p><b>{look.name}</b><small>Kéo để xoay đủ mọi phía</small></p>
+          <div><button aria-label="Xoay món sang trái" onClick={() => w().spin(-72, 0)}>⟲</button><button aria-label="Xem mặt sau" onClick={() => w().spin(Math.PI / 0.011, 0)}>Mặt sau</button><button aria-label="Xoay món sang phải" onClick={() => w().spin(72, 0)}>⟳</button><button className="leave" onClick={closeLook}>Đặt lại</button></div>
+        </section>
+      )}
+    </div>
+  )
+}

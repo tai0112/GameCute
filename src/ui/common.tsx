@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CosmeticIcon } from '../art/Cosmetic'
-import { FashionIcon, PrincessPicture } from '../art/Princess'
-import { ShelfFrame, ShelfPicture } from '../art/Shelf'
+import { ShelfShot, WearShot } from '../art/pictures'
+import { PrincessPicture } from '../art/Princess'
+import { ShelfPicture } from '../art/Shelf'
+import { useThumbs } from '../art/thumbs'
+import { world } from '../art/world'
 import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS } from '../data/fashion'
 import type { Reward } from '../data/rewards'
 import { ROOMS, SHELVES } from '../data/shelves'
-import { uid, type Photo } from '../engine/save'
+import { decorItems, decorPlan } from '../engine/decor'
+import { ASSETS, uid, type Photo, type View3 } from '../engine/save'
 import { RoomPicture } from '../screens/RoomScene'
 import { play } from './audio'
-import { savePng } from './files'
-import { update } from './store'
+import { dataPng, savePng } from './files'
+import { Scene } from './Scene'
+import { getImage, getSave, putImage, update } from './store'
 
 const ICONS = {
   back: 'M15 5l-7 7 7 7', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2', redo: 'M15 7l5 5-5 5M20 12H10a5 5 0 000 10h2',
@@ -40,41 +45,66 @@ export function Confirm({ title, text, yes, onYes, onClose }: { title: string; t
   return <Dialog title={title} onClose={onClose}><p>{text}</p><div className="row end"><Btn label="Giữ lại" onClick={onClose} /><Btn label={yes} kind="danger" onClick={() => { onYes(); onClose() }} /></div></Dialog>
 }
 
+const Goodie = ({ id }: { id: string }) => { const src = useThumbs()?.get(id); return src ? <img className="thumb" src={src} alt="" width={76} height={76} /> : <CosmeticIcon model={id} /> }
 export function RewardList({ reward }: { reward: Reward }) {
   return (
     <ul className="rewards">
-      {reward.cosmetics?.map((id) => <li key={id}><span className="pic"><CosmeticIcon model={id} /></span>{COSMETIC.get(id)?.name}</li>)}
-      {reward.fashion?.map((id) => <li key={id}><span className="pic"><FashionIcon id={id} /></span>{FASHIONS.get(id)?.name}</li>)}
-      {reward.shelf && <li><span className="pic"><svg viewBox="0 0 360 306"><ShelfFrame style={reward.shelf} rows={2} /></svg></span>{SHELVES[reward.shelf].name}</li>}
+      {reward.cosmetics?.map((id) => <li key={id}><span className="pic"><Goodie id={id} /></span>{COSMETIC.get(id)?.name}</li>)}
+      {reward.fashion?.map((id) => <li key={id}><span className="pic"><WearShot id={id} /></span>{FASHIONS.get(id)?.name}</li>)}
+      {reward.shelf && <li><span className="pic"><ShelfShot layout={{ id: 'qua', name: SHELVES[reward.shelf].name, shelf: reward.shelf, rows: 2, wall: 'dau', even: false, items: [], stickers: [], borrowed: [] }} /></span>{SHELVES[reward.shelf].name}</li>}
       {reward.room && <li><span className="pic"><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="12" fill={ROOMS[reward.room].wall} /><rect y="40" width="60" height="20" fill={ROOMS[reward.room].floor} /></svg></span>{ROOMS[reward.room].name}</li>}
     </ul>
   )
 }
 
-export function PhotoArt({ photo }: { photo: Photo }) {
-  if (photo.type === 'shelf') return <ShelfPicture layout={photo.layout} title={photo.title} />
+/** Ảnh cũ giữ nguyên hình đã lưu; ảnh 3D dùng tệp gốc, mất tệp thì dựng lại từ trạng thái. */
+export function PhotoArt({ photo, image }: { photo: Photo; image?: string }) {
+  const [src, set] = useState<string | null | undefined>(image ?? (photo.view ? undefined : null))
+  useEffect(() => { if (image || !photo.view) return; let live = true; void getImage(photo.id).then((v) => { if (live) set(v) }); return () => { live = false } }, [photo.id, photo.view, image])
+  if (src) return <img className="photo3" src={src} alt={photo.title} />
+  if (src === undefined) return <img className="photo3" alt={photo.title} />
+  if (photo.type === 'shelf') return photo.view ? <ShelfShot big layout={photo.layout} /> : <ShelfPicture layout={photo.layout} title={photo.title} />
   if (photo.type === 'outfit') return <PrincessPicture outfit={photo.outfit} backdrop={photo.backdrop} />
   return <RoomPicture room={photo.room} shelf={photo.layout} outfit={photo.outfit} />
 }
-export type Shot = Photo extends infer P ? (P extends Photo ? Omit<P, 'id' | 'at'> : never) : never
-export const keepPhoto = (shot: Shot) => update((s) => ({ album: [{ ...shot, id: uid(), at: Date.now() } as Photo, ...s.album] }))
+export type Shot = Photo extends infer P ? (P extends Photo ? Omit<P, 'id' | 'at' | 'view'> : never) : never
+export interface Snap { image: string; view: View3 }
+/** Chụp đúng góc đang thấy và nhớ đủ để mở lại cảnh. Máy không có 3D thì trả về undefined. */
+export function snapNow(scene: View3['scene'], pose = 0): Snap | undefined {
+  try {
+    const w = world(), tall = w.orbit.W < w.orbit.H, r = (n: number) => Math.round(n * 1e4) / 1e4, a = w.where()
+    return { image: w.photo(tall && scene !== 'phong' ? 900 : 1200, tall && scene !== 'phong' ? 1125 : 960).toDataURL('image/jpeg', 0.92), view: { scene, aim: { yaw: r(a.yaw), pitch: r(a.pitch), x: r(a.x), y: r(a.y), z: r(a.z), span: r(a.span) }, turn: r(w.turned), pose, assets: ASSETS, room: getSave().room } }
+  } catch { return undefined }
+}
+export function useSnap(scene: View3['scene'], pose = 0) { const [snap, set] = useState<Snap>(); return [snap, () => set(snapNow(scene, pose))] as const }
+export function keepPhoto(shot: Shot, snap?: Snap) {
+  const id = uid()
+  if (snap) putImage(id, snap.image)
+  update((s) => ({ album: [{ ...shot, ...(snap ? { view: snap.view } : {}), id, at: Date.now() } as Photo, ...s.album] }))
+}
+/** Mở lại cảnh của một ảnh, đúng góc máy và tư thế đã chụp, rồi xoay tiếp được. */
+function Reopen({ photo, onFail }: { photo: Photo; onFail: () => void }) {
+  const v = photo.view!, layout = photo.type === 'outfit' ? null : photo.layout, plan = useMemo(() => decorPlan(layout, v.room), [layout, v.room]), items = useMemo(() => (layout ? decorItems(layout) : []), [layout])
+  return <div className="reopen"><Scene base={v.scene} plain start={{ aim: v.aim, turn: v.turn }} label={`${photo.title}, xem lại trong 3D`} calm={getSave().settings.calm} onFail={onFail} show={{ plan, items, epoch: `anh:${photo.id}`, pose: v.pose, still: true, set: photo.type === 'outfit' ? photo.backdrop : null, ...(photo.type === 'shelf' ? {} : { outfit: photo.outfit }) }} /></div>
+}
 
 /** Xem ảnh vừa chụp, lưu PNG hoặc cất vào album. */
-export function PhotoDialog({ shot, onClose, saved, onDelete }: { shot: Shot; onClose: () => void; saved?: boolean; onDelete?: () => void }) {
+export function PhotoDialog({ shot, onClose, saved, onDelete, snap }: { shot: Shot | Photo; onClose: () => void; saved?: boolean; onDelete?: () => void; snap?: Snap }) {
   const box = useRef<HTMLDivElement>(null)
-  const [kept, setKept] = useState(!!saved)
-  const [note, setNote] = useState('')
+  const [kept, setKept] = useState(!!saved), [note, setNote] = useState(''), [live, setLive] = useState(false)
+  const photo = (saved ? shot : { ...shot, id: '', at: 0 }) as Photo
   const png = async () => {
-    try { await savePng(box.current!.querySelector('svg')!, 'bbisummer-princes') } catch { setNote('Chưa tạo được ảnh. Bạn thử lại nhé.') }
+    try { const img = box.current!.querySelector<HTMLImageElement>('img:not(.thumb)'), svg = box.current!.querySelector('svg'); if (img?.src) await dataPng(img.src, 'bbisummer-princes'); else await savePng(svg!, 'bbisummer-princes') } catch { setNote('Chưa tạo được ảnh. Bạn thử lại nhé.') }
   }
   return (
     <Dialog title={shot.title} onClose={onClose}>
-      <div className="photo" ref={box}><PhotoArt photo={{ ...shot, id: '', at: 0 } as Photo} /></div>
+      <div className="photo" ref={box}>{live ? <Reopen photo={photo} onFail={() => { setLive(false); setNote('Máy này chưa mở được cảnh 3D.') }} /> : <PhotoArt photo={photo} image={snap?.image} />}</div>
       {note && <p role="alert">{note}</p>}
       <div className="row end">
         {onDelete && <Btn icon="trash" label="Xóa ảnh" onClick={onDelete} />}
-        {!saved && <Btn icon={kept ? 'check' : 'photo'} label={kept ? 'Đã vào album' : 'Cất vào album'} disabled={kept} onClick={() => { keepPhoto(shot); setKept(true) }} />}
-        <Btn icon="camera" label="Lưu ảnh PNG" kind="main" onClick={png} />
+        {saved && photo.view && <Btn label={live ? 'Xem ảnh gốc' : 'Xem lại trong 3D'} pressed={live} onClick={() => setLive(!live)} />}
+        {!saved && <Btn icon={kept ? 'check' : 'photo'} label={kept ? 'Đã vào album' : 'Cất vào album'} disabled={kept} onClick={() => { keepPhoto(shot as Shot, snap); setKept(true) }} />}
+        {!live && <Btn icon="camera" label="Lưu ảnh PNG" kind="main" onClick={png} />}
       </div>
     </Dialog>
   )

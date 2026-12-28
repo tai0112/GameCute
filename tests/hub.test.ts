@@ -6,6 +6,8 @@ import { io, type Socket } from 'socket.io-client'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { startHub } from '../server/hub'
 import { dataVersion, puzzle, type Act, type Config, type Joined, type MatchView, type OpAck, type RoomView, type ToClient, type ToServer } from '../shared/protocol'
+import { encodeLook, readLook } from '../shared/look'
+import { LOOKS } from '../src/data/fashion'
 import { apply, newTable, type Table } from '../shared/table'
 
 let hub: Awaited<ReturnType<typeof startHub>>
@@ -126,6 +128,21 @@ it('dồn lệnh bị giới hạn, dữ liệu rác không làm sập dịch v�
   raw.emit('op', { id: 'x'.repeat(20_000) })
   await until(() => !b.s.connected)
   expect((await a.place(0, spot(a.table, 0))).ok).toBe(true)
+})
+it('dáng nhân vật: gửi khi vào phòng, đổi ở sảnh, máy cũ không gửi vẫn chơi được, mã rác bị lọc', async () => {
+  const a = new Bot(), b = new Bot(), code = [LOOKS[1], LOOKS[2]].map((l) => encodeLook(l.outfit)), of = (x: Bot, seat: number) => x.room.seats.find((q) => q.seat === seat)!.look
+  a.in(await a.s.emitWithAck('create', { name: 'Chủ', badge: 'meo', data: dataVersion(), look: code[0] }))
+  // Máy cũ không có trường look.
+  await b.join(a.room.code)
+  await until(() => a.room.seats.length === 2)
+  expect(of(b, a.seat)).toBe(code[0]); expect(readLook(of(a, b.seat))).toEqual(LOOKS[0].outfit)
+  b.s.emit('look', code[1]); await until(() => of(a, b.seat) === code[1])
+  ;(b.s as unknown as Socket).emit('look', { a: 1 }); ;(b.s as unknown as Socket).emit('look', '<script>.' + code[0])
+  await until(() => of(a, b.seat) !== code[1])
+  await b.s.emitWithAck('sync'); expect(readLook(of(a, b.seat))).toEqual(LOOKS[1].outfit)
+  // Rời rồi vào lại ghế cũ thì dáng còn nguyên.
+  const { key } = b; b.s.disconnect(); const c = new Bot(); await c.resume(a.room.code, key)
+  expect(readLook(of(c, c.seat))).toEqual(LOOKS[1].outfit)
 })
 it('chỉ phục vụ tệp trong dist và chặn trang lạ', async () => {
   const fetchRaw = (path: string, headers = {}) => new Promise<{ status: number; body: string }>((ok) => get({ host: '127.0.0.1', port: hub.port, path, headers }, (r) => { let body = ''; r.on('data', (d) => { body += d }).on('end', () => ok({ status: r.statusCode!, body })) }))

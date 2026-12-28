@@ -1,13 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { puzzle } from '../src/engine/studio'
+import { at, canvas, settle, where } from './tools'
 
 test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất rồi nhập bản lưu', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Phòng 3D', exact: true }).click()
   // Lần đầu: hướng dẫn cử chỉ trên ví dụ riêng.
-  await page.getByRole('button', { name: 'Mình hiểu rồi' }).click()
-  await page.getByLabel('Vuốt ve Mochi').click()
+  await page.getByRole('button', { name: 'Bé hiểu rồi' }).click()
+  // Chạm Mochi, vuốt trán tới khi có tim, rồi về đúng góc tủ cũ.
+  await canvas(page).waitFor(); await page.waitForTimeout(700); await settle(page)
+  const view = await where(page)
+  await page.getByLabel('Tới chỗ Mochi').click()
+  await expect(page.getByLabel('Chơi với Mochi')).toBeVisible(); await settle(page)
+  const brow = await at(page, 'w.catPoint("tran")')
+  await page.mouse.move(brow.x, brow.y); await page.mouse.down()
+  for (let i = 0; i < 400 && !/1 tim/.test((await page.locator('.hearts').getAttribute('aria-label')) ?? ''); i++) { await page.mouse.move(brow.x + Math.sin(i / 5) * 22, brow.y + Math.sin(i / 5) * 5); await page.waitForTimeout(12) }
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Xong' }).click(); await settle(page)
+  expect(await where(page)).toEqual(view)
   await page.getByText('Tự do', { exact: true }).click()
   await page.getByLabel('Cỡ phòng').selectOption('3')
   if (!(await page.locator('.flat').isVisible())) { await page.getByLabel('Khung nhìn').click(); await page.getByText('Lưới', { exact: true }).click() }
@@ -29,7 +40,7 @@ test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất r�
   await page.getByRole('button', { name: 'Kiểm tra' }).click()
   await expect(page.getByText(/đã hoàn thành màn/)).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel('Vuốt ve Mochi')).toContainText('1')
+  await expect(page.locator('.hearts')).toContainText('♥ 1')
   await expect(count).toContainText('12/12')
   await expect(page.getByText(/đã hoàn thành màn/)).toBeVisible()
   await page.goto('/#/')

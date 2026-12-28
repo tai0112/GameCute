@@ -5,11 +5,12 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
 interface Seat {
   seat: number; name: string; badge: Badge; key: string
-  since: number; offAt: number | null; left: boolean; ready: boolean; loaded: boolean
+  since: number; offAt: number | null; left: boolean; ready: boolean; loaded: boolean; look: string
 }
 interface Shop { cart: Cart; trip: Trip; rev: number; paid: boolean }
 interface Player { table: Table; round: number; /** Điểm các kệ đã chốt. */ bank: number; tick: number | null; seen: Map<string, OpAck>; shop: Shop | null }
@@ -51,7 +52,7 @@ export class Room {
   view(): RoomView {
     return {
       code: this.code, phase: this.phase, config: this.config, host: this.host, notice: this.notice,
-      seats: this.seats.map((s) => ({ seat: s.seat, name: s.name, badge: s.badge, online: s.offAt === null, ready: s.ready, loaded: s.loaded, left: s.left })),
+      seats: this.seats.map((s) => ({ seat: s.seat, name: s.name, badge: s.badge, online: s.offAt === null, ready: s.ready, loaded: s.loaded, left: s.left, look: s.look })),
     }
   }
   matchView(seat: number): MatchView | null {
@@ -70,12 +71,12 @@ export class Room {
   private get here() { return this.seats.filter((s) => !s.left) }
   private get online() { return this.seats.filter((s) => !s.left && s.offAt === null) }
 
-  join(name: unknown, badge: unknown, now: number): Seat | string {
+  join(name: unknown, badge: unknown, now: number, look?: unknown): Seat | string {
     if (this.phase !== 'lobby' && this.phase !== 'result') return 'Phòng đang chơi dở. Bạn đợi hết ván rồi vào nhé.'
     if (this.phase === 'result') this.purge()
     const free = Array.from({ length: SEATS }, (_, i) => i).find((i) => !this.seats.some((s) => s.seat === i))
     if (free === undefined) return 'Phòng đã đủ 4 bạn rồi.'
-    const s: Seat = { seat: free, name: cleanName(name), badge: cleanBadge(badge), key: randomBytes(24).toString('base64url'), since: now, offAt: null, left: false, ready: false, loaded: false }
+    const s: Seat = { seat: free, name: cleanName(name), badge: cleanBadge(badge), key: randomBytes(24).toString('base64url'), since: now, offAt: null, left: false, ready: false, loaded: false, look: cleanLook(look) }
     this.seats.push(s)
     this.seats.sort((a, b) => a.seat - b.seat)
     this.emptyAt = null; this.active = now
@@ -83,6 +84,8 @@ export class Room {
     this.changed()
     return s
   }
+  /** Đổi dáng nhân vật; chỉ là hình thức nên lúc nào cũng được. */
+  dress(seat: number, look: unknown) { const s = this.here.find((x) => x.seat === seat), next = cleanLook(look); if (s && s.look !== next) { s.look = next; this.changed() } }
   resume(key: unknown, now: number): Seat | null {
     if (typeof key !== 'string') return null
     const given = Buffer.from(key)
