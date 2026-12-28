@@ -107,7 +107,7 @@ export function hint(level: Level, placement: Placement, prefer?: string | null)
   return {
     piece: piece.id, cell: cell.id, blocker,
     // Lần đầu chỉ nhắc quy tắc, không nói món nào hay tầng nào.
-    text: level.rule === 'exact' ? 'Mỗi chỗ cần đúng món như trong ảnh mẫu. Bấm Xem mẫu để so lại nhé.' : 'Mỗi ngăn cần đúng nhóm ghi trên nhãn. Trong một ngăn thì thứ tự nào cũng được.',
+    text: level.rule === 'exact' ? 'Mỗi chỗ cần đúng món như trong ảnh mẫu. Nhìn bảng Mẫu để so lại nhé.' : 'Mỗi ngăn cần đúng nhóm ghi trên nhãn. Trong một ngăn thì thứ tự nào cũng được.',
     exactText: blockerModel ? `Nhấc ${name(blockerModel)} ra hoặc đổi chỗ, ô đang sáng hợp với ${name(piece.model)}.` : `Ô đang sáng hợp với ${name(piece.model)}.`,
   }
 }

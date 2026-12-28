@@ -8,6 +8,7 @@ import { COSMETIC } from '../data/cosmetics'
 import type { Plan } from '../engine/plan'
 import { BAY_NAMES, copyOf, modelOf, remaining, type Board } from '../engine/studio'
 import { play } from './audio'
+import { Basket } from './Basket'
 import { Scene, type Pin, type SceneApi } from './Scene'
 
 /** Món đang cầm: from là ô trên kệ (tủ tự do luôn là 0), null nếu còn trong giỏ. */
@@ -26,6 +27,8 @@ export interface StageApi {
   stats: () => ReturnType<World['stats']> | null
 }
 export type Target = Goal | 'bag'
+/** Những gì bảng mẫu cần biết để bám theo tủ. */
+export interface SampleView { bays: { from: number; n: number; lines: number[]; full: number }[]; bay: number; all: boolean; tier: number; go: (bay: number) => void }
 export interface Good { id: number; model: string; name: string; n?: number; tag?: ReactNode }
 interface Props {
   api?: Ref<StageApi>
@@ -48,21 +51,34 @@ interface Props {
   onReady?: () => void
   pins?: Pin[]
   children?: ReactNode; line: ReactNode; empty?: ReactNode; foot?: ReactNode; shelfTop?: ReactNode
-  thumb?: (g: Good) => ReactNode
+  /** Bảng mẫu ghim cạnh tủ. */
+  sample?: (v: SampleView) => ReactNode
 }
 export const Thumb = ({ model, size = 0.77 }: { model: string; size?: number }) => {
   const pics = useThumbs(), src = pics?.get(model)
   return src ? <img className="thumb" src={src} alt="" draggable={false} style={{ width: 84 * size, height: 84 * size }} /> : COSMETIC.has(model) ? <CosmeticIcon model={model} size={size} /> : null
 }
-const LIFT = 46, EDGE = 400, LONG = 450
+/** Món nổi trên ngón tay bao nhiêu, giữ mép bao lâu thì sang khoang, và đi bao xa thì coi là kéo. */
+const LIFT = 46, EDGE = 400, START = 7
 
 /** Tủ 3D, lưới dự phòng và giỏ, dùng chung một bộ điều khiển kéo thả. Không biết gì về luật, bản lưu hay mạng. */
 export function Stage(p: Props) {
   const { flat, plan } = p
   const box = useRef<HTMLDivElement>(null), basket = useRef<HTMLElement>(null), ghost = useRef<HTMLDivElement>(null), scene = useRef<SceneApi>(null)
   const live = useRef(p), stop = useRef(() => {}), dragged = useRef(false)
-  const [bay, setBay] = useState(0), [all, setAll] = useState(false), [size, setSize] = useState<'thu' | 'vua' | 'mo'>('vua'), [carried, carry] = useState<string | null>(null), [fromBag, setFromBag] = useState(false)
+  const [bay, setBay] = useState(0), [all, setAll] = useState(false), [focus, setFocus] = useState({ bay: 0, tier: 0 }), [note, setNote] = useState(''), [carried, carry] = useState<string | null>(null), [fromBag, setFromBag] = useState(false)
   live.current = p
+  // Mẫu theo khoang vừa xem hoặc vừa chạm; đang cầm món trên tay thì đứng yên để không nhảy dòng.
+  const lastBay = useRef(0)
+  useEffect(() => { if (carried || all || lastBay.current === bay) return; lastBay.current = bay; setFocus((f) => (f.bay === bay ? f : { bay, tier: 0 })) }, [bay, all, carried])
+  useEffect(() => { lastBay.current = 0; setFocus({ bay: 0, tier: 0 }) }, [p.epoch])
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 1800); return () => clearTimeout(t) }, [note])
+  /** Gửi lệnh rồi cho bảng mẫu theo tầng vừa thao tác. */
+  const send = (h: Held, to: Target) => {
+    const ok = live.current.send(h, to)
+    if (ok && typeof to === 'number') { let i = to; plan.lines.some((l, b) => l.some((n, t) => { if (i < n) { setFocus({ bay: b, tier: t }); return true } i -= n; return false })) }
+    return ok
+  }
   const canvas = () => box.current?.querySelector<HTMLCanvasElement>('.scene3 canvas') ?? null, room = () => (canvas() ? world() : null)
 
   const inside = (el: Element | null, x: number, y: number) => { const r = el?.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom }
@@ -89,14 +105,14 @@ export function Stage(p: Props) {
 
   const at = useMemo(() => new Map(p.items.map((x) => [x.cell, x])), [p.items])
   function tapItem(id: number) {
-    const { held, items, locked, onHeld, send } = live.current, x = items.find((q) => q.id === id)
+    const { held, items, locked, onHeld } = live.current, x = items.find((q) => q.id === id)
     if (locked || !x) return
     if (held && held.id === id) { onHeld(null); play('tap'); return }
     if (held && !plan.loose) { if (send(held, x.cell)) onHeld(null); return }
     onHeld({ id, from: x.cell }); play('lift')
   }
   function tapPlace(to: Goal) {
-    const { held, locked, onHeld, send } = live.current
+    const { held, locked, onHeld } = live.current
     if (!locked && held && to !== held.from && send(held, to)) onHeld(null)
   }
   function tapGood(g: Good) {
@@ -108,25 +124,22 @@ export function Stage(p: Props) {
   const flatCell = (x: number, y: number) => { const e = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-i]'); return e && box.current?.contains(e) ? Number(e.dataset.i) : null }
 
   /** Nghe trên window vì nút trong giỏ có thể biến mất giữa chừng khi bạn khác lấy mất món. */
-  function follow(e: RPE, h: Held, scroll: 'x' | 'y' | null, tap: () => void) {
+  function follow(e: RPE, h: Held, tap: () => void) {
     stop.current(); dragged.current = false
     const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, mouse = e.pointerType === 'mouse', lift = mouse ? 0 : LIFT, model = live.current.modelOf(h.id)
-    let on = false, look = false, edge = 0, side = 0, over: Element | null = null, lx = x0, ly = y0
-    // Giữ yên một lúc là để soi món đó, không phải để kéo.
-    const long = window.setTimeout(() => { if (on || !room()) return; look = dragged.current = true; room()!.press(null); live.current.onHeld(null); scene.current?.inspect(h.id, model, live.current.nameOf(h.id), { x: x0, y: y0 }, () => bagAt(model)) }, LONG)
+    let on = false, edge = 0, side = 0, over: Element | null = null
     const mark = (el: Element | null) => { if (el === over) return; over?.removeAttribute('data-over'); el?.setAttribute('data-over', ''); over = el }
     const move = (m: PointerEvent) => {
       if (m.pointerId !== id) return
       const x = m.clientX, y = m.clientY
-      if (look) { room()?.spin(x - lx, y - ly); lx = x; ly = y; return }
       if (!on) {
-        const dx = Math.abs(x - x0), dy = Math.abs(y - y0)
-        // Trong giỏ, vuốt dọc theo chiều cuộn là để cuộn giỏ.
-        if (Math.max(dx, dy) >= 8) clearTimeout(long)
-        if ((mouse || !scroll ? Math.max(dx, dy) : scroll === 'x' ? dy : dx) < 8) return
+        // Kéo hướng nào cũng được, giữ yên rồi mới kéo cũng vậy.
+        if (Math.hypot(x - x0, y - y0) < START) return
         if (live.current.locked) return
         on = dragged.current = true
-        live.current.onHeld(null); carry(model); setFromBag(h.from === null); play('lift')
+        // Nút trong giỏ có thể đổi giữa chừng; giao con trỏ cho cả giỏ để không mất dấu ngón tay.
+        if (h.from === null) try { basket.current?.setPointerCapture(id) } catch { /* Con trỏ vừa nhấc. */ }
+        setNote(''); live.current.onHeld(null); carry(model); setFromBag(h.from === null); play('lift')
         const r = room()
         r?.grab(h.id, model, x, y, lift)
         ghost.current?.style.setProperty('--s', `${Math.min(132, Math.max(64, 1.35 * (r?.scale() ?? 60)))}px`)
@@ -149,9 +162,10 @@ export function Stage(p: Props) {
       if (ended) return
       ended = true
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel)
-      removeEventListener('resize', lost); removeEventListener('blur', lost); removeEventListener('keydown', key); removeEventListener('pointerdown', second, true)
-      clearTimeout(edge); clearTimeout(long); stop.current = () => {}
-      if (look) return
+      removeEventListener('resize', lost); removeEventListener('blur', lost); removeEventListener('keydown', key); removeEventListener('pointerdown', second, true); document.removeEventListener('visibilitychange', lost)
+      clearTimeout(edge); stop.current = () => {}
+      // Tính đích theo đúng điểm nhấc tay, không theo lần di chuyển trước đó.
+      if (on && drop) move(drop); clearTimeout(edge)
       const r = room(), to: Goal | null = !on || !drop ? null : r ? r.aimed() : flatCell(drop.clientX, drop.clientY - lift)
       mark(null)
       if (ghost.current) ghost.current.hidden = true
@@ -160,15 +174,19 @@ export function Stage(p: Props) {
       let ok = false
       const v = live.current, h2 = v.again ? v.again(h) : h
       // Áp dụng ngay để món trượt tiếp từ đúng điểm thả.
-      if (h2 && drop && !v.locked) flushSync(() => { ok = to !== null ? to !== h2.from && v.send(h2, to) : inside(basket.current, drop.clientX, drop.clientY) && h2.from !== null && v.send(h2, 'bag') })
+      if (h2 && drop && !v.locked) flushSync(() => { ok = to !== null ? to !== h2.from && send(h2, to) : inside(basket.current, drop.clientX, drop.clientY) && h2.from !== null && v.send(h2, 'bag') })
       room()?.release(bagAt(model))
-      if (!ok) play('back')
+      if (ok) return
+      play('back')
+      const c = canvas()
+      // Thả trong khung tủ mà không trúng ô thì nói ngắn vì sao món quay về.
+      if (h2 && drop && to === null && r && c && inside(c, drop.clientX, drop.clientY - lift)) setNote(r.info().back ? 'Xoay về mặt trước rồi thả nhé.' : 'Thả món lên một chỗ trên kệ nhé.')
     }
     const up = (m: PointerEvent) => { if (m.pointerId === id) end(m) }, cancel = (m: PointerEvent) => { if (m.pointerId === id) end(null) }
     // Ngón thứ hai, xoay máy, chuyển ứng dụng hoặc bấm Esc giữa lúc kéo thì trả món về chỗ cũ.
     const lost = () => end(null), second = (m: PointerEvent) => { if (m.pointerId !== id) end(null) }, key = (k: KeyboardEvent) => { if (k.key === 'Escape') end(null) }
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel)
-    addEventListener('resize', lost); addEventListener('blur', lost); addEventListener('keydown', key); addEventListener('pointerdown', second, true)
+    addEventListener('resize', lost); addEventListener('blur', lost); addEventListener('keydown', key); addEventListener('pointerdown', second, true); document.addEventListener('visibilitychange', lost)
     stop.current = lost
   }
 
@@ -178,7 +196,8 @@ export function Stage(p: Props) {
   const flatButton = <button onClick={() => p.onFlat(!flat)}>{flat ? 'Xem 3D' : 'Lưới'}</button>
   return (
     <>
-      <div className="studioStage" ref={box}>
+      {p.sample?.({ bays, bay: Math.min(focus.bay, bays.length - 1), all: all && !flat, tier: focus.tier, go: (b) => { setFocus({ bay: b, tier: 0 }); goBay(b) } })}
+      <div className="studioStage" ref={box} data-carry={carried ? true : undefined}>
         {flat ? <>
           {p.children}
           {p.grid ?? <div className="flat">
@@ -194,7 +213,7 @@ export function Stage(p: Props) {
                         const x = at.get(c)
                         return (
                           <button key={c} data-i={c} data-item={x?.id} data-wait={p.wait?.includes(c) || undefined} data-hint={p.hint === c || undefined} aria-label={'Ô ' + (c + 1)} title={x ? p.nameOf(x.id) : undefined} aria-pressed={!!x && p.held?.id === x.id}
-                            onPointerDown={(e) => { if (e.button || !x || p.locked) return; follow(e, { id: x.id, from: c }, null, () => {}) }} onClick={() => { if (dragged.current) dragged.current = false; else if (x) tapItem(x.id); else tapPlace(c) }}>
+                            onPointerDown={(e) => { if (e.button || !x || p.locked) return; follow(e, { id: x.id, from: c }, () => tapItem(x.id)) }} onClick={(e) => { if (x) { if (!e.detail) tapItem(x.id) } else if (dragged.current) dragged.current = false; else tapPlace(c) }}>
                             {x && <Thumb model={x.model} size={0.55} />}
                           </button>
                         )
@@ -210,11 +229,12 @@ export function Stage(p: Props) {
           <Scene api={scene} base="tu" label="Tủ mỹ phẩm 3D và mèo Mochi. Phím mũi tên để xoay, cộng và trừ để phóng, số 0 để vừa khung." calm={p.calm} pins={p.pins} tools={flatButton}
             show={{ plan, items: p.items, epoch: p.epoch, held: p.held?.from != null ? p.held.id : null, hint: p.hint ?? null, wait: p.wait ?? [], light: !!p.light, still: !!p.still, bagAt, snap: p.snap }}
             onReady={p.onReady} onFail={() => p.onFlat(true)} onCancel={() => stop.current()}
-            onItem={(e, id) => { const x = live.current.items.find((q) => q.id === id); if (!x) return false; if (!p.locked) world().press(id); follow(e, { id, from: x.cell }, null, () => tapItem(id)); return true }}
+            onItem={(e, id) => { const x = live.current.items.find((q) => q.id === id); if (!x) return false; if (!p.locked) world().press(id); follow(e, { id, from: x.cell }, () => tapItem(id)); return true }}
             onTap={(h) => { if (h?.t === 'cell') tapPlace(h.i); else if (h?.t === 'tu') tapPlace({ x: h.x, y: h.y, back: false }) }}>
             {p.children}
           </Scene>
         )}
+        {note && <p className="dropNote" role="status">{note}</p>}
       </div>
       {bays.length > 1 && (
         <nav className="bays" aria-label="Các khoang">
@@ -223,26 +243,12 @@ export function Stage(p: Props) {
       )}
       {p.line}
       {p.foot ?? (
-        <footer ref={basket} data-size={size} data-drop={carried ? true : undefined} aria-label="Giỏ đồ">
-          <div className="grip">
-            <button aria-label={size === 'mo' ? 'Thu giỏ về cỡ thường' : 'Mở rộng giỏ'} className="up" onClick={() => setSize(size === 'mo' ? 'vua' : 'mo')}>{size === 'mo' ? 'Thu' : 'Mở'}</button>
-            <button aria-label={size === 'thu' ? 'Hiện giỏ' : 'Thu giỏ'} className="fold" onClick={() => setSize(size === 'thu' ? 'vua' : 'thu')}>{size === 'thu' ? 'Giỏ' : '»'}</button>
-          </div>
-          <div className="bagbody">
-            {p.shelfTop}
-            <div className="goods3" onClick={(e) => { if (e.target === e.currentTarget && p.held?.from != null && p.send(p.held, 'bag')) p.onHeld(null) }}>
-              {p.goods.map((g) => (
-                <button key={g.model} data-model={g.model} aria-label={g.name} aria-pressed={p.held?.from === null && g.model === heldModel} data-gone={(fromBag && carried === g.model && g.n === 1) || undefined}
-                  onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; follow(e, { id: g.id, from: null }, getComputedStyle(e.currentTarget).touchAction === 'pan-y' ? 'y' : 'x', () => {}) }}
-                  onContextMenu={(e) => e.preventDefault()} onClick={() => { if (dragged.current) dragged.current = false; else tapGood(g) }}>
-                  <Thumb model={g.model} />
-                  {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}
-                </button>
-              ))}
-              {!p.goods.length && (p.empty ?? <p>Giỏ đã trống. Bấm Kiểm tra khi bạn thấy ổn nhé.</p>)}
-            </div>
-          </div>
-        </footer>
+        <Basket box={basket} goods={p.goods} heldModel={p.held?.from === null ? heldModel : null} gone={fromBag ? carried : null} drop={!!carried} locked={p.locked} fresh={p.epoch} top={p.shelfTop} empty={p.empty} thumb={(m) => <Thumb model={m} />}
+          onDown={(e, g) => follow(e, { id: g.id, from: null }, () => { const now = live.current.goods.find((x) => x.model === g.model); if (now) tapGood(now) })}
+          // Chạm đã xử lý lúc nhấc tay: giữ lâu rồi nhả thì điện thoại không phát click. Ở đây chỉ còn bàn phím và trình đọc màn hình.
+          onTap={(e, g) => { if (!e.detail) tapGood(g) }}
+          onBlank={() => { if (p.held?.from != null && p.send(p.held, 'bag')) p.onHeld(null) }}
+          onLook={p.held && !flat ? () => { const h = p.held!, m = p.modelOf(h.id), r = canvas()?.getBoundingClientRect(), q = room()?.spotOf(h.id), from = h.from !== null && q && r ? { x: q.x + r.x, y: q.y + r.y } : bagAt(m); p.onHeld(null); scene.current?.inspect(h.id, m, p.nameOf(h.id), from, () => bagAt(m)) } : undefined} />
       )}
       <div hidden className="floatingItem" ref={ghost}>{carried && <Thumb model={carried} size={1} />}</div>
     </>

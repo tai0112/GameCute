@@ -9,6 +9,7 @@ import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
 import { Confirm, Dialog } from '../ui/common'
 import { hands } from '../ui/hands'
+import { useTaste } from '../ui/Pinned'
 import { useSave } from '../ui/store'
 import { Countdown, Results, Rivals, Stats, Timer, useBeat, useLight } from './MatchParts'
 
@@ -94,9 +95,12 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
   const zone = here && here !== 'quay' && here !== 'cua' && here !== shut ? here : null
   const minus = (sku: string) => <button className="minus" aria-label={`Trả một ${PRODUCT.get(sku)!.name} ${PRODUCT.get(sku)!.size}`} disabled={!cart[sku] || !!m.result} onClick={() => buy({ kind: 'drop', sku })}>−</button>
 
+  // Khu đang đứng lên đầu, các dòng còn lại giữ nguyên thứ tự.
+  const at = here && here !== 'quay' && here !== 'cua' ? here : null, wants = at ? [...fair.list].sort((a, b) => +(PRODUCT.get(b.sku)!.zone === at) - +(PRODUCT.get(a.sku)!.zone === at)) : fair.list
+  const [taste, setTaste] = useTaste()
   const list = (
-    <ul className="lines">{fair.list.map((l) => { const p = PRODUCT.get(l.sku)!, n = cart[l.sku] ?? 0; return (
-      <li key={l.sku} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><Pic sku={l.sku} size={44} /><span><b>{p.name}</b><small>{p.size} · {ZONES[p.zone].icon} {ZONES[p.zone].name}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n === l.qty ? '✓ ' : ''}${n}/${l.qty}`}</em></li>) })}</ul>
+    <ul className="lines">{wants.map((l) => { const p = PRODUCT.get(l.sku)!, n = cart[l.sku] ?? 0; return (
+      <li key={l.sku} data-here={p.zone === at || undefined} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><Pic sku={l.sku} size={44} /><span><b>{p.name}</b><small>{p.size} · {ZONES[p.zone].icon} {ZONES[p.zone].name}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n === l.qty ? '✓ ' : ''}${n}/${l.qty}`}</em></li>) })}</ul>
   )
   const basket = (
     <ul className="lines cart">{Object.entries(cart).map(([sku, n]) => { const p = PRODUCT.get(sku)!; return (
@@ -110,6 +114,10 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
         <Timer net={net} start={m.start} end={m.end} done={m.result ? m.result.time : null} />
       </header>
       <div className="wallet" aria-label="Ví tiền"><span>Ví <b>{money(fair.budget)}</b></span><span>Tạm tính <b>{money(total)}</b></span><span data-short={left < 0 || undefined}>{left < 0 ? '⚠ Thiếu' : 'Còn'} <b>{money(Math.abs(left))}</b></span></div>
+      <section className="wants" aria-label="Danh sách ghim" data-shut={taste.shut || undefined}>
+        {!taste.shut && <ul>{wants.map((l) => { const p = PRODUCT.get(l.sku)!, n = cart[l.sku] ?? 0; return <li key={l.sku} data-here={p.zone === at || undefined} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><Pic sku={l.sku} size={34} /><span><b>{p.name}</b><small>{p.size} · {ZONES[p.zone].icon}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n}/${l.qty}`}</em></li> })}</ul>}
+        <button aria-label={taste.shut ? 'Ghim danh sách' : 'Thu danh sách ghim'} onClick={() => setTaste({ shut: !taste.shut })}>{taste.shut ? 'Ghim danh sách' : '×'}</button>
+      </section>
       <div className="bazaar" data-zone={zone ? true : undefined}>
         {flat ? (
           <div className="zonegrid">{fair.zones.map((z) => <button key={z} aria-pressed={trip.to === z} onClick={() => go(z)}><i aria-hidden="true">{ZONES[z].icon}</i>{ZONES[z].name}</button>)}<button className="wide" aria-pressed={trip.to === 'quay'} onClick={() => go('quay')}>🐱 Quầy thu ngân</button></div>

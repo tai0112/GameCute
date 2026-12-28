@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { LEVELS } from '../src/data/levels'
 import { pieces } from '../src/engine/rules'
-import { at, canvas, carry, face, grid, inWorld, middle, saved, settle, spot, watch } from './tools'
+import { at, canvas, carry, face, grid, inWorld, middle, saved, settle, spot, watch, page as turnTo } from './tools'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => {
@@ -13,7 +13,7 @@ test.afterEach(() => expect(errors).toEqual([]))
 
 type Draft = { drafts: Record<string, Record<string, string>>; layouts: { items: { model: string; tier: number; u: number; r?: number }[]; stickers: { back?: boolean }[] }[] }
 const good = (page: Page, model: string) => page.locator(`.goods3 [data-model="${model}"]`)
-const count = (page: Page, t: string) => expect(page.locator('.sayline strong')).toHaveText(t)
+const count = (page: Page, t: string) => expect(page.locator('.tally')).toHaveText(t)
 const say = (page: Page) => page.locator('.sayline b')
 const check = (page: Page) => page.getByRole('button', { name: 'Kiểm tra' }).click()
 const shelf = (page: Page) => page.locator('.flat [data-i]').evaluateAll((l) => l.map((x) => x.getAttribute('title')))
@@ -23,7 +23,7 @@ async function tapSolve(page: Page, id: number) {
   await page.goto('/#/man'); await page.goto(`/#/man/${id}`); await canvas(page).waitFor()
   await grid(page)
   let i = 0
-  for (const row of LEVELS[id - 1].solution) for (const model of row) { await good(page, model).click(); await page.locator(`.flat [data-i="${i++}"]`).click() }
+  for (const row of LEVELS[id - 1].solution) for (const model of row) { await (await turnTo(page, model)).click(); await page.locator(`.flat [data-i="${i++}"]`).click() }
   await check(page)
   await expect(page.getByRole('heading', { name: 'Xếp xong rồi!' })).toBeVisible()
 }
@@ -71,7 +71,7 @@ test('kéo thả màn 01 trên tủ 3D, thả ngoài thì về giỏ, tải lạ
 test('màn 03 xếp sai chỉ báo số, gợi ý hai bước tự tắt, hoán vị nào cũng được, mang đồ mượn sang trang trí', async ({ page }) => {
   await open(page, 3); await grid(page)
   const wrong: [string, number][] = [['son-tho', 3], ['son-la', 0], ['son-tim', 1], ['nuochoa-no', 2], ['nuochoa-tim', 4], ['nuochoa-la', 5]], tile = (i: number) => page.locator(`.flat [data-i="${i}"]`)
-  for (const [m, i] of wrong) { await good(page, m).click(); await tile(i).click() }
+  for (const [m, i] of wrong) { await (await turnTo(page, m)).click(); await tile(i).click() }
   await expect(say(page)).not.toContainText(/chưa hợp|cần đứng/)
   await check(page)
   await expect(say(page)).toContainText('Đúng 4 món, còn 2 món sai hoặc thiếu.')
@@ -104,7 +104,7 @@ test('trang trí: đặt tự do, xoay món, dán mặt sau, hoàn tác, làm l�
   await page.goto('/#/trang-tri'); await canvas(page).waitFor(); await page.waitForTimeout(700); await settle(page)
   await carry(page, await middle(page, 'son-tho'), await at(page, 'w.project([-1.2, 0.5, 0])'), mobile)
   await expect(small).toContainText('1 món')
-  await good(page, 'son-la').click()
+  await (await turnTo(page, 'son-la')).click()
   const p = await at(page, 'w.project([1.2, 0.5, 0])'); await page.mouse.click(p.x, p.y)
   await expect(small).toContainText('2 món')
   await page.waitForTimeout(500)
