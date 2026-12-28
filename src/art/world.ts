@@ -505,7 +505,7 @@ function createWorld() {
     },
     /** Soi một món: phóng to trước mắt và xoay đủ mọi phía. */
     inspect(id: number, model: string, from: { x: number; y: number }) { look = things.get(id) ?? spawn(id, model, -1, fromPage(from.x, from.y)); press = null; look.move = 'soi'; look.t0 = performance.now(); spin = 0; tip = orbit.now.pitch * 0.4; dirty = true; wake() },
-    spin(dx: number, dy: number) { spin += dx * 0.011; tip = clamp(tip + dy * 0.008, -0.9, 1.1); wake() },
+    spin(dx: number, dy: number) { spin += dx * 0.00715; tip = clamp(tip + dy * 0.0052, -0.9, 1.1); wake() },
     done(bagAt?: { x: number; y: number }) { const t = look; look = null; if (!t) return; if (t.spot) send(t, 'home', rest(t.spot), 220, 0) ; else if (bagAt) send(t, 'bag', { ...fromPage(bagAt.x, bagAt.y), s: 0.35 }, 220); else things.delete(t.id); wake() },
     get looking() { return !!look }, get holding() { return !!hand },
 
@@ -539,7 +539,7 @@ function createWorld() {
     spotOf(id: number) { const t = things.get(id); return t ? orbit.project([t.now.x, t.now.y + (shapeOf(t.model).h * t.now.s) / 2, t.now.z]) : null },
 
     // ── Mây
-    twirl(dx: number) { turned += dx * 0.012; wake() },
+    twirl(dx: number) { turned += dx * 0.0078; wake() },
     get turned() { return turned }, set turned(v: number) { turned = v },
 
     // ── Mochi

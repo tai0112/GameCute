@@ -151,9 +151,9 @@ export function Scene(p: Props) {
     addEventListener('pointerup', forget); addEventListener('pointercancel', forget); addEventListener('blur', clear)
     if (f.size === 2) { stop.current(); live.current.onCancel?.(); w.let(false); pinch(); return }
     if (f.size > 2) return
+    w.let(false)
     if (w.looking) { track(e, (_, dx, dy) => w.spin(dx, dy), (m, on) => { if (m && !on) closeLook() }); return }
     if (e.button === 2) { track(e, (_, dx, dy) => w.pan(dx, dy), () => {}); return }
-    w.let(false)
     const h = w.pick(at.x, at.y), t = toolRef.current
     if (nearRef.current && (t === 'can-cau' || t === 'banh')) { w.lure(at.x, at.y); track(e, (m) => { const q = local(m); w.lure(q.x, q.y) }, () => w.unlure()); return }
     if (h?.t === 'meo') {

@@ -13,8 +13,36 @@ describe('máy quay', () => {
   })
   test('xoay liên tục hai vòng không nhảy, góc dọc bị chặn', () => {
     const o = new Orbit(); let old = o.now.yaw
-    for (let i = 0; i < 1800; i++) { o.turn(-1, 0.6); o.step(16, false); expect(Math.abs(o.now.yaw - old)).toBeLessThan(0.02); old = o.now.yaw }
+    for (let i = 0; i < 2700; i++) { o.turn(-1, 0.6); o.step(16, false); expect(Math.abs(o.now.yaw - old)).toBeLessThan(0.02); old = o.now.yaw }
     expect(o.now.yaw).toBeGreaterThan(deg(720)); expect(o.now.pitch).toBeLessThanOrEqual(o.high + 1e-9)
+  })
+  test.each([30, 60, 120])('bám tay, dừng trong 7° sau khi vuốt ở %i Hz', (hz) => {
+    const o = new Orbit(), dt = 1000 / hz, steps = hz / 5
+    for (let i = 0; i < steps; i++) { o.turn(-100 / steps, 0, dt); o.step(dt, false) }
+    const release = o.now.yaw
+    expect(release).toBeCloseTo(0.4875, 6)
+    o.let(true)
+    for (let i = 0; i < hz; i++) o.step(dt, false)
+    expect(o.now.yaw - release).toBeGreaterThan(deg(6))
+    expect(o.now.yaw - release).toBeLessThanOrEqual(deg(7))
+    expect(o.step(dt, false)).toBe(false)
+  })
+  test('dừng khi chạm lại, kéo chậm, hủy hoặc giảm chuyển động', () => {
+    const o = new Orbit()
+    o.turn(-50, 0); o.let(true); o.step(16, false); o.let(false)
+    const stop = o.now.yaw
+    o.step(300, false); expect(o.now.yaw).toBe(stop)
+    o.turn(1, 0, 50); o.let(true); expect(o.step(16, false)).toBe(false)
+    o.turn(30, 0); o.let(true); const held = o.now.yaw
+    expect(o.step(16, true)).toBe(false); expect(o.now.yaw).toBe(held)
+  })
+  test('trớn dọc vẫn vẽ và trớn chéo không vượt giới hạn', () => {
+    const o = new Orbit()
+    o.turn(0, 12); o.let(true); expect(o.step(16, false)).toBe(true)
+    o.let(false); o.turn(30, 30)
+    const { yaw, pitch } = o.now
+    o.let(true); o.step(1000, false)
+    expect(Math.hypot(o.now.yaw - yaw, o.now.pitch - pitch)).toBeLessThanOrEqual(deg(7))
   })
   test('bước nhảy thời gian không đổi kết quả; phóng giữ điểm dưới ngón tay', () => {
     const run = (hz: number) => { const o = new Orbit(); o.fly({ yaw: 2, x: 3, span: 5 }); for (let i = 0; i < hz * 0.3; i++) o.step(1000 / hz, false); return o.now }

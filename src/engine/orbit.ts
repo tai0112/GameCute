@@ -2,6 +2,8 @@
 export interface Aim { yaw: number; pitch: number; x: number; y: number; z: number; span: number }
 export type V3 = [number, number, number]
 const TAU = Math.PI * 2
+const DRAG_GAIN = 0.004875 // rad / CSS px
+const COAST_MS = 55
 export const deg = (d: number) => (d * Math.PI) / 180
 /** Góc tương đương với `to` nằm gần `from` nhất: đi từ 359° sang 0° chỉ xoay một độ. */
 export const nearest = (from: number, to: number) => from + ((((to - from) % TAU) + TAU * 1.5) % TAU) - Math.PI
@@ -12,7 +14,8 @@ export class Orbit {
   goal: Aim = { ...this.now }
   W = 1; H = 1; reach = 60
   low = deg(5); high = deg(65); near = 3; far = 60
-  /** Vận tốc xoay còn lại sau khi buông tay, rad/ms. */
+  // Trong lúc kéo chỉ đo vận tốc. Sau khi nhả mới tích phân phần quán tính.
+  private coasting = false
   private vx = 0; private vy = 0
   /** Hướng từ tâm ra máy quay. */
   out(a = this.now): V3 { const c = Math.cos(a.pitch); return [Math.sin(a.yaw) * c, Math.sin(a.pitch), Math.cos(a.yaw) * c] }
@@ -29,20 +32,30 @@ export class Orbit {
   }
   /** Xoay theo ngón tay: ngang không giới hạn, dọc bị chặn. */
   turn(dx: number, dy: number, dt = 16) {
-    const k = 0.0075, g = this.goal, n = this.now
+    this.coasting = false
+    const k = DRAG_GAIN, g = this.goal, n = this.now
     g.yaw -= dx * k; g.pitch = clamp(g.pitch + dy * k, this.low, this.high)
     n.yaw = g.yaw; n.pitch = g.pitch
-    const m = 0.5; this.vx = this.vx * m - ((dx * k) / Math.max(4, dt)) * (1 - m); this.vy = this.vy * m + ((dy * k) / Math.max(4, dt)) * (1 - m)
+    const ms = Math.max(4, dt), weight = 1 - Math.exp(-ms / 30)
+    this.vx += (-dx * k / ms - this.vx) * weight
+    this.vy += (dy * k / ms - this.vy) * weight
   }
   /** Buông tay: còn trớn thì xoay thêm một chút. */
-  let(go: boolean) { if (!go) this.vx = this.vy = 0; const c = 0.006; this.vx = clamp(this.vx, -c, c); this.vy = clamp(this.vy, -c, c) }
+  let(go: boolean) {
+    const speed = Math.hypot(this.vx, this.vy)
+    this.coasting = go && speed > 0.0006
+    if (!this.coasting) { this.vx = this.vy = 0; return }
+    // Giới hạn tổng góc trôi cả khi vuốt chéo (tích phân vận tốc giảm mũ).
+    const scale = Math.min(1, deg(7) / (speed * COAST_MS))
+    this.vx *= scale; this.vy *= scale
+  }
   /** Bay tới một góc nhìn theo đường ngắn nhất. */
   fly(a: Partial<Aim>) {
-    this.vx = this.vy = 0
+    this.let(false)
     const g = Object.assign(this.goal, a)
     g.yaw = nearest(this.now.yaw, g.yaw); g.pitch = clamp(g.pitch, this.low, this.high)
   }
-  snap() { this.vx = this.vy = 0; this.now = { ...this.goal } }
+  snap() { this.let(false); this.now = { ...this.goal } }
   /** Phóng quanh điểm (px, py): điểm dưới ngón tay đứng yên. */
   zoomAt(f: number, px = this.W / 2, py = this.H / 2) {
     const g = this.goal, old = g.span
@@ -60,18 +73,18 @@ export class Orbit {
   /** Tiến một bước; trả về true nếu máy quay còn đang chạy. Kết quả không phụ thuộc nhịp khung hình. */
   step(dt: number, calm: boolean): boolean {
     const g = this.goal, n = this.now
-    if (this.vx || this.vy) {
-      if (calm) this.vx = this.vy = 0
-      const e = Math.exp(-dt / 170), run = 170 * (1 - e)
+    if (calm) this.let(false)
+    if (this.coasting) {
+      const e = Math.exp(-dt / COAST_MS), run = COAST_MS * (1 - e)
       g.yaw += this.vx * run; n.yaw += this.vx * run
       const p = clamp(g.pitch + this.vy * run, this.low, this.high); n.pitch += p - g.pitch; g.pitch = p
       this.vx *= e; this.vy *= e
-      if (Math.hypot(this.vx, this.vy) < 2e-5) this.vx = this.vy = 0
+      if (Math.hypot(this.vx, this.vy) < 2e-5) this.let(false)
     }
     const k = calm ? 1 : 1 - Math.exp(-dt / 105)
     let left = 0
     for (const i of ['yaw', 'pitch', 'x', 'y', 'z', 'span'] as const) { const d = g[i] - n[i]; if (Math.abs(d) < 1e-4) n[i] = g[i]; else { n[i] += d * k; left += Math.abs(d) } }
-    return left > 0.002 || this.vx !== 0
+    return left > 0.002 || this.coasting
   }
 }
 
