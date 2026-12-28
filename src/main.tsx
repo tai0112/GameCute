@@ -20,12 +20,14 @@ import { initAudio } from './ui/audio'
 import { loadSave, useRoute, useSave } from './ui/store'
 
 const Studio = lazy(() => import('./screens/Studio'))
+const Online = lazy(() => import('./screens/Online'))
 function App() {
   const [page, id] = useRoute().split('/')
   const { settings } = useSave()
   useEffect(() => { document.documentElement.classList.toggle('calm', settings.calm) }, [settings.calm])
   switch (page) {
     case 'studio': return <Suspense fallback={<p>Đang mở phòng 3D…</p>}><Studio /></Suspense>
+    case 'choi-chung': case 'phong': case 'may-chu': return <Suspense fallback={<p>Đang mở sảnh…</p>}><Online page={page} code={id} /></Suspense>
     case 'man': return LEVEL.has(Number(id)) ? <Play key={id} id={Number(id)} /> : <Levels />
     case 'trang-tri': return <DecorRoute id={id} />
     case 'tu-do': return <Dress />

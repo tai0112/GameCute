@@ -1,0 +1,200 @@
+/** Đi chợ: danh mục hàng, sơ đồ, đường đi và luật tính tiền. Tách hẳn khỏi bộ xếp mỹ phẩm. */
+export const MARKET_LEVELS = 30
+export const MARKET_LIMIT = 5 * 60_000
+export const CART_MAX = 40
+/** Tốc độ đi, đơn vị bản đồ mỗi giây. Giống nhau cho mọi người và không đổi theo cài đặt. */
+export const SPEED = 4
+
+export type ZoneId = 'trai-cay' | 'sua' | 'banh' | 'nuoc' | 'rau-cu' | 'do-dung'
+export type Place = ZoneId | 'cua' | 'quay'
+export type Look = 'carton' | 'cup' | 'cheese' | 'bun' | 'cookie' | 'cake' | 'fruit' | 'berry' | 'banana' | 'bottle' | 'can' | 'carrot' | 'potato' | 'tissue' | 'soap' | 'candle' | 'tote'
+export interface Product { id: string; zone: ZoneId; family: string; name: string; size: string; price: number; look: Look; color: string; /** 0 nhỏ, 1 vừa, 2 lớn. */ step: number }
+export const ZONES: Record<ZoneId, { name: string; icon: string; color: string }> = {
+  'trai-cay': { name: 'Trái cây', icon: '🍎', color: '#ff9d9d' }, sua: { name: 'Sữa', icon: '🥛', color: '#9fc8f5' }, banh: { name: 'Bánh', icon: '🍰', color: '#ffc77a' },
+  nuoc: { name: 'Nước', icon: '🧃', color: '#8fdccb' }, 'rau-cu': { name: 'Rau củ', icon: '🥕', color: '#a9d98a' }, 'do-dung': { name: 'Đồ dùng', icon: '🧻', color: '#c9b3f5' },
+}
+type Row = [family: string, name: string, look: Look, color: string, ...sizes: [string, number][]]
+const TABLE: Record<ZoneId, Row[]> = {
+  'trai-cay': [
+    ['tao', 'Táo đỏ', 'fruit', '#e8475c', ['túi 500 g', 15000], ['túi 1 kg', 28000], ['túi 2 kg', 54000]],
+    ['cam', 'Cam ngọt', 'fruit', '#ff9a3c', ['túi 500 g', 14000], ['túi 1 kg', 26000], ['túi 2 kg', 50000]],
+    ['dautay', 'Dâu tây', 'berry', '#f2436a', ['hộp 200 g', 32000], ['hộp 300 g', 45000], ['hộp 500 g', 72000]],
+    ['chuoi', 'Chuối', 'banana', '#ffd84d', ['3 quả', 9000], ['6 quả', 17000], ['12 quả', 32000]],
+  ],
+  sua: [
+    ['suadau', 'Sữa dâu', 'carton', '#ff9dbb', ['180 ml', 9000], ['250 ml', 12000], ['500 ml', 20000]],
+    ['suachuoi', 'Sữa chuối', 'carton', '#ffd666', ['180 ml', 8500], ['250 ml', 11500], ['500 ml', 19500]],
+    ['suachua', 'Sữa chua', 'cup', '#8fb8f2', ['1 hộp', 7000], ['4 hộp', 26000], ['6 hộp', 38000]],
+    ['phomai', 'Phô mai', 'cheese', '#ffc23d', ['4 miếng', 22000], ['8 miếng', 40000], ['16 miếng', 76000]],
+  ],
+  banh: [
+    ['banhtho', 'Bánh thỏ', 'bun', '#fff0dc', ['1 cái', 18000], ['hộp 2 cái', 34000], ['hộp 4 cái', 66000]],
+    ['banhgau', 'Bánh gấu', 'bun', '#b9805a', ['1 cái', 18000], ['hộp 2 cái', 34000], ['hộp 4 cái', 66000]],
+    ['banhquy', 'Bánh quy', 'cookie', '#d99a5b', ['100 g', 15000], ['200 g', 28000], ['300 g', 40000]],
+    ['bonglan', 'Bông lan dâu', 'cake', '#ffb3c7', ['1 lát', 16000], ['3 lát', 45000], ['6 lát', 86000]],
+  ],
+  nuoc: [
+    ['nuoccam', 'Nước cam', 'bottle', '#ffa53d', ['330 ml', 13000], ['500 ml', 18000], ['1 lít', 32000]],
+    ['tradao', 'Trà đào', 'bottle', '#f58b6b', ['330 ml', 12000], ['500 ml', 17000], ['1 lít', 30000]],
+    ['nuocsuoi', 'Nước suối', 'bottle', '#7cc4f2', ['330 ml', 5000], ['500 ml', 7000], ['1,5 lít', 13000]],
+    ['soda', 'Soda dâu', 'can', '#f2628a', ['250 ml', 10000], ['330 ml', 12500], ['500 ml', 17500]],
+  ],
+  'rau-cu': [
+    ['carot', 'Cà rốt', 'carrot', '#ff8a3d', ['300 g', 8000], ['500 g', 12500], ['1 kg', 23000]],
+    ['cachua', 'Cà chua', 'fruit', '#ee4b3f', ['300 g', 9000], ['500 g', 14000], ['1 kg', 26000]],
+    ['khoai', 'Khoai tây', 'potato', '#d9b071', ['500 g', 13000], ['1 kg', 24000], ['2 kg', 46000]],
+    ['cu', 'Củ dền', 'fruit', '#a83a6a', ['300 g', 10000], ['500 g', 16000], ['1 kg', 30000]],
+  ],
+  'do-dung': [
+    ['khangiay', 'Khăn giấy', 'tissue', '#a9c9f7', ['50 tờ', 8000], ['100 tờ', 14500], ['200 tờ', 27000]],
+    ['xaphong', 'Xà phòng', 'soap', '#f7a6c4', ['60 g', 9500], ['90 g', 13500], ['120 g', 17000]],
+    ['nen', 'Nến thơm', 'candle', '#cbb4f7', ['80 g', 25000], ['150 g', 42000], ['250 g', 65000]],
+    ['tuivai', 'Túi vải', 'tote', '#f3dcb8', ['cỡ S', 19000], ['cỡ M', 25000], ['cỡ L', 31000]],
+  ],
+}
+export const PRODUCTS: Product[] = (Object.keys(TABLE) as ZoneId[]).flatMap((zone) => TABLE[zone].flatMap(([family, name, look, color, ...sizes]) => (sizes as [string, number][]).map(([size, price], step) => ({ id: `${family}-${step}`, zone, family, name, size, price, look, color, step }))))
+export const PRODUCT = new Map(PRODUCTS.map((p) => [p.id, p]))
+export const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`
+
+// Sơ đồ cố định: lối giữa, khu hàng hai bên, quầy ở dưới giữa.
+export type Spot = readonly [x: number, y: number]
+export const NODES: Record<string, Spot> = {
+  cua: [-3.2, 5.4], quay: [0, 5], a0: [0, 3.5], a1: [0, 1.4], a2: [0, -1.4], a3: [0, -4.2],
+  'trai-cay': [-1.5, 1.4], sua: [1.5, 1.4], banh: [-1.5, -1.4], nuoc: [1.5, -1.4], 'rau-cu': [-1.5, -4.2], 'do-dung': [1.5, -4.2],
+}
+const EDGES: [string, string][] = [['cua', 'a0'], ['quay', 'a0'], ['a0', 'a1'], ['a1', 'a2'], ['a2', 'a3'], ['a1', 'trai-cay'], ['a1', 'sua'], ['a2', 'banh'], ['a2', 'nuoc'], ['a3', 'rau-cu'], ['a3', 'do-dung']]
+export const ZONE_ORDER: ZoneId[] = ['trai-cay', 'sua', 'banh', 'nuoc', 'rau-cu', 'do-dung']
+const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+/** Đường ngắn nhất giữa hai nút (đồ thị là cây nên chỉ có một đường). */
+export function route(from: string, to: string): string[] {
+  const walk = (at: string, prev: string): string[] | null => {
+    if (at === to) return [at]
+    for (const [a, b] of EDGES) {
+      const next = a === at ? b : b === at ? a : ''
+      if (!next || next === prev) continue
+      const rest = walk(next, at)
+      if (rest) return [at, ...rest]
+    }
+    return null
+  }
+  return walk(from, '') ?? [from]
+}
+/** Hành trình: các điểm, nút tương ứng ('' là giữa đường) và thời gian theo giờ máy chủ. */
+export interface Trip { to: Place; nodes: string[]; points: Spot[]; start: number; end: number }
+export const standAt = (to: Place, at: number): Trip => ({ to, nodes: [to], points: [NODES[to]], start: at, end: at })
+export function walkAt(t: Trip, now: number): { at: Spot; leg: number } {
+  let left = (Math.max(0, now - t.start) / 1000) * SPEED
+  for (let i = 0; i + 1 < t.points.length; i++) {
+    const a = t.points[i], b = t.points[i + 1], d = far(a, b)
+    if (left < d) return { at: [a[0] + ((b[0] - a[0]) * left) / d, a[1] + ((b[1] - a[1]) * left) / d], leg: i }
+    left -= d
+  }
+  return { at: t.points.at(-1)!, leg: t.points.length - 1 }
+}
+/** Đổi đích giữa đường thì đi tiếp từ đúng chỗ đang đứng, không nhảy vị trí. */
+export function travel(t: Trip, to: Place, now: number): Trip {
+  const { at, leg } = walkAt(t, now)
+  let nodes: string[]
+  if (leg >= t.points.length - 1) nodes = route(t.to, to)
+  else {
+    const ends = [t.nodes[leg], t.nodes[leg + 1]].filter(Boolean)
+    // Đang ở giữa cạnh a–b: đi về đầu nào cho đường ngắn hơn.
+    const real = ends.length === 2 ? ends : [...ends, ...neighbours(at, ends[0])]
+    const best = real.map((n) => ['', ...route(n, to)]).sort((p, q) => len(at, p) - len(at, q))[0]
+    nodes = best
+  }
+  const points = nodes.map((n) => (n ? NODES[n] : at))
+  let d = 0
+  for (let i = 0; i + 1 < points.length; i++) d += far(points[i], points[i + 1])
+  return { to, nodes, points, start: now, end: now + (d / SPEED) * 1000 }
+}
+const len = (at: Spot, nodes: string[]) => { let d = 0, p = at; for (const n of nodes) { const q = n ? NODES[n] : at; d += far(p, q); p = q } return d }
+/** Đầu kia của cạnh chứa điểm `at`, khi chỉ còn biết một đầu. */
+const neighbours = (at: Spot, n: string) => EDGES.flatMap(([a, b]) => { const o = a === n ? b : b === n ? a : ''; return o && Math.abs(far(NODES[n], at) + far(at, NODES[o]) - far(NODES[n], NODES[o])) < 1e-6 ? [o] : [] })
+export const isPlace = (v: unknown, zones: ZoneId[]): v is Place => v === 'quay' || zones.includes(v as ZoneId)
+
+export interface Line { sku: string; qty: number }
+export type Cart = Record<string, number>
+export interface Fair { level: number; seed: number; zones: ZoneId[]; shelves: Partial<Record<ZoneId, string[]>>; list: Line[]; budget: number }
+export const tierOf = (level: number) => (level <= 10 ? { zones: 3, slots: 4, lines: 4, max: 1 } : level <= 20 ? { zones: 4, slots: 6, lines: 6, max: 2 } : { zones: 6, slots: 6, lines: 8, max: 3 })
+export const tierName = (level: number) => (level <= 10 ? 'Chợ nhỏ' : level <= 20 ? 'Chợ phố' : 'Siêu thị')
+export const priceOf = (cart: Cart) => Object.entries(cart).reduce((n, [sku, q]) => n + (PRODUCT.get(sku)?.price ?? 0) * q, 0)
+export const unitsOf = (cart: Cart) => Object.values(cart).reduce((n, q) => n + q, 0)
+export const matched = (list: Line[], cart: Cart) => list.reduce((n, l) => n + Math.min(l.qty, cart[l.sku] ?? 0), 0)
+
+function build(level: number, seed: number): Fair {
+  let s = (Math.imul(seed ^ (level * 7919), 2654435761) ^ 0x9e3779b9) >>> 0
+  const rand = (n: number) => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n }
+  const mix = <T,>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = rand(i + 1); [l[i], l[j]] = [l[j], l[i]] } return l }
+  const t = tierOf(level), zones = ZONE_ORDER.slice(0, t.zones)
+  const quota = new Map(zones.map((z) => [z, 0]))
+  for (let left = t.lines; left > 0;) for (const z of mix([...zones])) if (left > 0) { quota.set(z, quota.get(z)! + 1); left-- }
+  const list: Line[] = [], shelves: Fair['shelves'] = {}
+  const chosen = zones[rand(zones.length)]
+  for (const z of zones) {
+    const families = mix([...new Set(PRODUCTS.filter((p) => p.zone === z).map((p) => p.family))])
+    const shelf = new Set<string>(), picks = families.slice(0, quota.get(z))
+    picks.forEach((f, i) => {
+      // Ít nhất một mục tiêu có cả loại nhỏ hơn rẻ hơn và loại lớn hơn đắt hơn.
+      const step = z === chosen && i === 0 ? 1 : rand(3)
+      list.push({ sku: `${f}-${step}`, qty: 1 + rand(t.max) }); shelf.add(`${f}-${step}`)
+      if (z === chosen && i === 0) { shelf.add(`${f}-0`); shelf.add(`${f}-2`) }
+    })
+    const near = mix(picks.flatMap((f) => [0, 1, 2].map((k) => `${f}-${k}`)))
+    const rest = mix(families.slice(picks.length).flatMap((f) => [0, 1, 2].map((k) => `${f}-${k}`)))
+    for (const sku of [...near.slice(0, picks.length * 2), ...rest, ...near]) if (shelf.size < t.slots) shelf.add(sku)
+    shelves[z] = mix([...shelf])
+  }
+  if (t.max > 1 && !list.some((l) => l.qty === t.max)) list[rand(list.length)].qty = t.max
+  mix(list)
+  return { level, seed, zones, shelves, list, budget: list.reduce((n, l) => n + PRODUCT.get(l.sku)!.price * l.qty, 0) }
+}
+const where = (f: Fair) => new Map(f.zones.flatMap((z) => f.shelves[z]!.map((sku, i) => [sku, `${z}:${i}`] as const)))
+/** Lý do sơ đồ không dùng được, hoặc chuỗi rỗng. */
+export function faultOf(f: Fair, prev?: Fair | null): string {
+  const t = tierOf(f.level), at = where(f)
+  if (at.size !== t.zones * t.slots || f.zones.some((z) => f.shelves[z]!.length !== t.slots || f.shelves[z]!.some((sku) => PRODUCT.get(sku)?.zone !== z))) return 'thiếu hàng hoặc sai khu'
+  if (f.list.length !== t.lines || new Set(f.list.map((l) => l.sku)).size !== t.lines || f.list.some((l) => l.qty < 1 || l.qty > t.max || !at.has(l.sku))) return 'danh sách sai'
+  if (f.zones.some((z) => route('cua', z).at(-1) !== z || route(z, 'quay').at(-1) !== 'quay')) return 'có khu không tới được'
+  if (f.budget !== f.list.reduce((n, l) => n + PRODUCT.get(l.sku)!.price * l.qty, 0)) return 'ngân sách sai'
+  const pair = f.list.some(({ sku }) => { const p = PRODUCT.get(sku)!, same = [...at.keys()].map((x) => PRODUCT.get(x)!).filter((x) => x.family === p.family); return same.some((x) => x.price < p.price) && same.some((x) => x.price > p.price) })
+  if (!pair) return 'thiếu cặp thay thế rẻ hơn và đắt hơn'
+  if (prev) {
+    const old = where(prev), again = f.list.filter((l) => old.has(l.sku)), moved = again.filter((l) => old.get(l.sku) !== at.get(l.sku)).length
+    if (moved < Math.ceil(again.length / 2)) return 'hàng mục tiêu chưa đổi chỗ đủ'
+    if (JSON.stringify(prev.shelves) === JSON.stringify(f.shelves)) return 'bố cục trùng ván trước'
+  }
+  return ''
+}
+export function makeFair(level: number, seed: number, prev?: Fair | null): Fair {
+  for (let i = 0; i < 24; i++) { const f = build(level, (seed + i * 101) >>> 0); if (!faultOf(f, prev)) return f }
+  // Dự phòng: bộ đã kiểm thử, xoay hàng trong từng khu cho tới khi hợp lệ.
+  const base = build(level, 1)
+  for (let k = 0; k < 6; k++) {
+    const f = { ...base, seed, shelves: Object.fromEntries(base.zones.map((z) => { const s = base.shelves[z]!; return [z, [...s.slice(k % s.length), ...s.slice(0, k % s.length)]] })) }
+    if (!faultOf(f, prev)) return f
+  }
+  return base
+}
+
+export interface Bill { ok: boolean; total: number; diff: number; issues: string[] }
+/** Đúng mọi mã hàng, đúng số lượng, không dư món nào và chênh lệch bằng 0. */
+export function audit(f: Pick<Fair, 'list' | 'budget'>, cart: Cart): Bill {
+  const total = priceOf(cart), diff = f.budget - total
+  const need = new Map(f.list.map((l) => [l.sku, l.qty])), issues: string[] = []
+  const extra: Line[] = [], short: Line[] = []
+  for (const l of f.list) if ((cart[l.sku] ?? 0) < l.qty) short.push({ sku: l.sku, qty: l.qty - (cart[l.sku] ?? 0) })
+  for (const [sku, q] of Object.entries(cart)) if (q > (need.get(sku) ?? 0)) extra.push({ sku, qty: q - (need.get(sku) ?? 0) })
+  // Ghép món thiếu với món nhầm quy cách cùng loại để nói đúng lý do.
+  for (const s of short) for (const e of extra) {
+    const a = PRODUCT.get(s.sku)!, b = PRODUCT.get(e.sku)!
+    if (a.family !== b.family || !s.qty || !e.qty) continue
+    const n = Math.min(s.qty, e.qty)
+    s.qty -= n; e.qty -= n
+    issues.push(`${a.name}: sai ${/(ml|lít)$/.test(a.size) ? 'dung tích' : 'quy cách'}, cần ${a.size} mà giỏ có ${b.size}`)
+  }
+  for (const s of short) if (s.qty) { const p = PRODUCT.get(s.sku)!; issues.push(`Thiếu ${s.qty} × ${p.name} ${p.size}`) }
+  for (const e of extra) if (e.qty) { const p = PRODUCT.get(e.sku)!; issues.push(need.has(e.sku) ? `Dư ${e.qty} × ${p.name} ${p.size}` : `${p.name} ${p.size} không có trong danh sách`) }
+  return { ok: !issues.length && diff === 0, total, diff, issues }
+}

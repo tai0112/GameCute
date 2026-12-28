@@ -37,7 +37,7 @@ describe.each(LEVELS)('màn $id', (l) => {
   it('lời giải mẫu hợp lệ và món vừa ô', () => {
     for (const row of l.solution) for (const m of row) { expect(COSMETIC.has(m), m).toBe(true); expect(COSMETIC.get(m)!.w).toBeLessThanOrEqual(INNER / row.length) }
     expect(new Set(l.solution.flat()).size).toBe(l.solution.flat().length)
-    expect(check(l, sample(l))).toEqual({ filled: true, ok: true })
+    expect(check(l, sample(l))).toMatchObject({ filled: true, ok: true })
   })
   it('giỏ đồ không bày sẵn lời giải', () => expect(pieces(l).map((p) => p.model)).not.toEqual(l.solution.flat()))
   it('làm theo gợi ý từ kệ xếp ngược luôn tới đích', () => {
@@ -62,7 +62,7 @@ describe('màn 03', () => {
   })
   it('từ chối sai tầng, thiếu món, trùng ô', () => {
     expect(check(l, place(low, top)).ok).toBe(false)
-    expect(check(l, place(low, top)).issue).toContain('chưa hợp')
+    expect(check(l, place(low, top))).toMatchObject({ filled: true, ok: false, right: 0 })
     const missing = place(top, low); delete missing['m0-0']
     expect(check(l, missing).ok).toBe(false)
     expect(check(l, place(['0-0', '0-0', '0-2'], low)).ok).toBe(false)

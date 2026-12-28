@@ -1,0 +1,373 @@
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import {
+  BADGES, BLITZ_LIMIT, COUNTDOWN, EMPTY_LIMIT, HOLD, IDLE_LIMIT, isRace, levelsOf, LOAD_LIMIT, MODES, SIZES, NAME_MAX, RACE_LIMIT, RACE_TAIL, SEATS, TICK,
+  type Action, type Badge, type Config, type MatchView, type Op, type OpAck, type Grade, type Phase, type Progress, type ShopAction, type Rank, type Result, type RoomView, type ToClient,
+} from '../shared/protocol'
+import { apply, judge, newTable, placed, type Table } from '../shared/table'
+import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { grade } from '../src/engine/studio'
+
+interface Seat {
+  seat: number; name: string; badge: Badge; key: string
+  since: number; offAt: number | null; left: boolean; ready: boolean; loaded: boolean
+}
+interface Shop { cart: Cart; trip: Trip; rev: number; paid: boolean }
+interface Player { table: Table; round: number; /** Điểm các kệ đã chốt. */ bank: number; tick: number | null; seen: Map<string, OpAck>; shop: Shop | null }
+interface Match {
+  id: string; config: Config; level: number; levels: number[]
+  start: number | null; end: number | null
+  shared: Table | null; fair: Fair | null; players: Map<number, Player>; result: Result | null; loadBy: number
+}
+export interface Wire {
+  to<E extends keyof ToClient>(seat: number, event: E, ...args: Parameters<ToClient[E]>): void
+  all<E extends keyof ToClient>(event: E, ...args: Parameters<ToClient[E]>): void
+}
+
+export function cleanName(v: unknown) {
+  // Bỏ ký tự điều khiển, ký tự ẩn và đảo chiều chữ; React lo phần thoát HTML.
+  const s = typeof v === 'string' ? v.slice(0, 200).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim() : ''
+  return [...new Intl.Segmenter('vi').segment(s)].slice(0, NAME_MAX).map((x) => x.segment).join('').slice(0, 60) || 'Bạn nhỏ'
+}
+export const cleanBadge = (v: unknown): Badge => (typeof v === 'string' && Object.hasOwn(BADGES, v) ? (v as Badge) : 'tho')
+export const clockText = (ms: number) => `${Math.floor(ms / 60_000)}:${((ms % 60_000) / 1000).toFixed(2).padStart(5, '0').replace('.', ',')}`
+
+/** Một phòng chơi. Mọi quyết định dựa trên `now` được truyền vào nên kiểm thử được bằng đồng hồ giả. */
+export class Room {
+  phase: Phase = 'lobby'
+  config: Config = { mode: 'coop', size: 1, level: 1 }
+  seats: Seat[] = []
+  host = 0
+  match: Match | null = null
+  notice = ''
+  emptyAt: number | null
+  active: number
+  private records = new Map<string, { value: number; text: string }>()
+  private dirty = false
+  private progressAt = 0
+  private lastFair: Fair | null = null
+
+  constructor(readonly code: string, private wire: Wire, now: number) { this.emptyAt = now; this.active = now }
+
+  view(): RoomView {
+    return {
+      code: this.code, phase: this.phase, config: this.config, host: this.host, notice: this.notice,
+      seats: this.seats.map((s) => ({ seat: s.seat, name: s.name, badge: s.badge, online: s.offAt === null, ready: s.ready, loaded: s.loaded, left: s.left })),
+    }
+  }
+  matchView(seat: number): MatchView | null {
+    const m = this.match
+    if (!m) return null
+    const p = m.players.get(seat)
+    const t = m.shared ?? p?.table
+    if (!t) return null
+    return {
+      id: m.id, mode: m.config.mode, size: m.config.size, level: t.level, round: p?.round ?? 0, start: m.start, end: m.end,
+      rev: t.rev, board: t.board, owners: t.owners, progress: this.progress(), result: m.result,
+      shop: m.fair && p?.shop ? { fair: m.fair, ...p.shop } : null,
+    }
+  }
+  private changed() { this.wire.all('room', this.view()) }
+  private get here() { return this.seats.filter((s) => !s.left) }
+  private get online() { return this.seats.filter((s) => !s.left && s.offAt === null) }
+
+  join(name: unknown, badge: unknown, now: number): Seat | string {
+    if (this.phase !== 'lobby' && this.phase !== 'result') return 'Phòng đang chơi dở. Bạn đợi hết ván rồi vào nhé.'
+    if (this.phase === 'result') this.purge()
+    const free = Array.from({ length: SEATS }, (_, i) => i).find((i) => !this.seats.some((s) => s.seat === i))
+    if (free === undefined) return 'Phòng đã đủ 4 bạn rồi.'
+    const s: Seat = { seat: free, name: cleanName(name), badge: cleanBadge(badge), key: randomBytes(24).toString('base64url'), since: now, offAt: null, left: false, ready: false, loaded: false }
+    this.seats.push(s)
+    this.seats.sort((a, b) => a.seat - b.seat)
+    this.emptyAt = null; this.active = now
+    this.pickHost()
+    this.changed()
+    return s
+  }
+  resume(key: unknown, now: number): Seat | null {
+    if (typeof key !== 'string') return null
+    const given = Buffer.from(key)
+    const s = this.here.find((x) => { const k = Buffer.from(x.key); return k.length === given.length && timingSafeEqual(k, given) })
+    if (!s) return null
+    if (s.offAt !== null) s.since = now
+    s.offAt = null; this.emptyAt = null; this.active = now
+    this.changed()
+    this.advance(now)
+    return s
+  }
+  offline(seat: number, now: number) {
+    const s = this.here.find((x) => x.seat === seat)
+    if (!s || s.offAt !== null) return
+    s.offAt = now
+    if (this.phase === 'lobby' || this.phase === 'result') s.ready = false
+    if (!this.online.length) this.emptyAt = now
+    this.changed()
+  }
+  leave(seat: number, now: number) {
+    const s = this.here.find((x) => x.seat === seat)
+    if (!s) return
+    s.left = true; s.key = ''; s.offAt ??= now; s.ready = false
+    if (this.phase === 'lobby') this.purge()
+    else if (this.phase === 'loading' && this.here.length < 2) this.toLobby('Chưa đủ hai bạn để bắt đầu.')
+    if (!this.online.length) this.emptyAt ??= now
+    this.pickHost()
+    if (this.phase === 'countdown' || this.phase === 'playing') { if (!this.here.length) this.toLobby(''); else this.maybeEnd(now) }
+    this.changed()
+    this.advance(now)
+  }
+  private purge() { this.seats = this.seats.filter((s) => !s.left) }
+  /** Chủ phòng giữ nguyên trong 30 giây mất mạng; sau đó trao cho người kết nối lâu nhất. */
+  private pickHost() {
+    if (this.here.some((s) => s.seat === this.host)) return
+    const pool = this.online.length ? this.online : this.here
+    const next = [...pool].sort((a, b) => a.since - b.since || a.seat - b.seat)[0]
+    if (next) this.host = next.seat
+  }
+
+  setConfig(seat: number, raw: unknown) {
+    if (seat !== this.host || this.phase !== 'lobby') return
+    const c = (raw ?? {}) as Partial<Config>
+    if (typeof c.mode !== 'string' || !Object.hasOwn(MODES, c.mode) || !Number.isInteger(c.size) || !SIZES[c.size! - 1]) return
+    const level = c.level!
+    if (level !== 0 && !levelsOf(c.mode, c.size!).includes(level)) return
+    this.config = { mode: c.mode, size: c.size!, level }
+    for (const s of this.seats) s.ready = false
+    this.notice = ''
+    this.changed()
+  }
+  ready(seat: number, on: unknown, now: number) {
+    const s = this.here.find((x) => x.seat === seat)
+    if (!s || (this.phase !== 'lobby' && this.phase !== 'result')) return
+    s.ready = on === true; this.active = now; this.notice = ''
+    this.changed()
+    this.advance(now)
+  }
+  /** Bắt đầu tải khi mọi người đã sẵn sàng, rồi đếm ngược khi mọi máy đã tải xong. */
+  private advance(now: number) {
+    if ((this.phase === 'lobby' || this.phase === 'result') && this.online.length >= 2 && this.here.every((s) => s.ready && s.offAt === null)) this.begin(now)
+    else if (this.phase === 'loading' && this.match && this.online.length >= 2 && this.here.every((s) => s.loaded && s.offAt === null)) {
+      const m = this.match
+      m.start = now + COUNTDOWN
+      m.end = { race: RACE_LIMIT, market: MARKET_LIMIT, blitz: BLITZ_LIMIT, coop: null, free: null }[m.config.mode]
+      if (m.end !== null) m.end += m.start
+      this.phase = 'countdown'
+      this.sendMatch(); this.changed()
+    }
+  }
+  private begin(now: number) {
+    this.purge()
+    const { mode, size, level } = this.config
+    const pool = levelsOf(mode, size)
+    const first = mode === 'free' ? 0 : level || pool[randomInt(pool.length)]
+    const levels = [first]
+    if (mode === 'blitz') {
+      const rest = pool.filter((n) => n !== first)
+      while (rest.length) levels.push(rest.splice(randomInt(rest.length), 1)[0])
+    }
+    const race = isRace(mode), market = mode === 'market'
+    // Một sơ đồ duy nhất cho mọi máy, khác ván trước.
+    const fair = market ? (this.lastFair = makeFair(first, randomInt(2 ** 31), this.lastFair)) : null
+    const shared = race ? null : newTable(first, size)
+    const table = () => (market ? { level: 0, board: [], owners: [], rev: 0 } : newTable(first, size))
+    this.match = {
+      id: randomBytes(6).toString('hex'), config: { ...this.config }, level: first, levels, start: null, end: null, shared, fair, result: null, loadBy: now + LOAD_LIMIT,
+      players: new Map(this.seats.map((s) => [s.seat, { table: shared ?? table(), round: 0, bank: 0, tick: null, seen: new Map(), shop: market ? { cart: {}, trip: standAt('cua', now), rev: 0, paid: false } : null }])),
+    }
+    for (const s of this.seats) { s.ready = false; s.loaded = false }
+    this.phase = 'loading'; this.notice = ''; this.active = now
+    this.sendMatch(); this.changed()
+  }
+  private sendMatch() { for (const s of this.online) { const v = this.matchView(s.seat); if (v) this.wire.to(s.seat, 'match', v) } }
+  loaded(seat: number, id: unknown, now: number) {
+    const s = this.here.find((x) => x.seat === seat)
+    if (!s || this.phase !== 'loading' || id !== this.match?.id || s.loaded) return
+    s.loaded = true
+    this.changed()
+    this.advance(now)
+  }
+  private toLobby(notice: string) {
+    this.phase = 'lobby'; this.match = null; this.notice = notice
+    this.purge()
+    for (const s of this.seats) { s.ready = false; s.loaded = false }
+    this.pickHost()
+    this.changed()
+  }
+  backToLobby(seat: number) { if (seat === this.host && this.phase === 'result') this.toLobby('') }
+
+  private progress(): Progress[] {
+    const m = this.match
+    if (!m) return []
+    return [...m.players].map(([seat, p]) => ({
+      seat, round: p.round, bank: p.bank, finished: p.tick === null ? null : p.tick * TICK,
+      count: m.fair ? matched(m.fair.list, p.shop!.cart) : m.shared ? m.shared.owners.filter((o) => o === seat).length : placed(p.table),
+      total: m.fair ? m.fair.list.reduce((n, l) => n + l.qty, 0) : p.table.board.length, ...(p.shop ? { trip: p.shop.trip } : {}),
+    }))
+  }
+  /** Điểm thật, chỉ tính khi chốt ván hoặc bấm Kiểm tra. */
+  private score(p: Player) { return p.bank + grade(p.table.level, p.table.board).right }
+  op(seat: number, raw: unknown, now: number): OpAck {
+    const o = (raw ?? {}) as Partial<Op>
+    const m = this.match, p = m?.players.get(seat)
+    const t = m && p ? (m.shared ?? p.table) : null
+    const fail = (reason: OpAck['reason'], by?: number): OpAck => ({ ok: false, reason, by, rev: t?.rev ?? 0 })
+    if (!m || !p || !t || !this.here.some((s) => s.seat === seat)) return fail('old')
+    if (typeof o.id !== 'string' || !o.id || o.id.length > 40 || !o.act) return fail('bad')
+    if (o.match !== m.id) return fail('old')
+    // Gửi lặp nhận lại đúng kết quả cũ, kể cả khi ván đã sang kệ khác hoặc vừa kết thúc.
+    const before = p.seen.get(o.id)
+    if (before) return before
+    if (m.start === null || now < m.start) return fail('early')
+    if (m.result || this.phase === 'result' || (m.end !== null && now >= m.end)) return fail('late')
+    if (o.round !== p.round) return fail('old')
+    if (p.tick !== null) return fail('late')
+    if (this.phase === 'countdown') { this.phase = 'playing'; this.changed() }
+    let ack: OpAck
+    if (m.fair) ack = this.shopping(m, m.fair, p, seat, o as Op, now)
+    else if (o.act.kind === 'check') ack = this.check(m, p, t, seat, now)
+    else {
+      const v = judge(t, o.act as Action, seat)
+      if (!v.ok) ack = fail(v.reason, v.by)
+      else {
+        const next = apply(t, v.changes, t.rev + 1)
+        if (m.shared) { m.shared = next; for (const q of m.players.values()) q.table = next }
+        p.table = next
+        ack = { ok: true, rev: next.rev }
+        const patch = { match: m.id, round: p.round, rev: next.rev, changes: v.changes, by: seat, op: o.id }
+        if (m.shared) this.wire.all('patch', patch); else this.wire.to(seat, 'patch', patch)
+        this.dirty = true; this.active = now
+      }
+    }
+    p.seen.set(o.id, ack)
+    if (p.seen.size > 400) p.seen.delete(p.seen.keys().next().value!)
+    this.maybeEnd(now)
+    return ack
+  }
+  private check(m: Match, p: Player, t: Table, seat: number, now: number): OpAck {
+    if (!t.level) return { ok: false, reason: 'bad', rev: t.rev }
+    const g: Grade = grade(t.level, t.board)
+    if (m.shared) this.wire.all('graded', { match: m.id, by: seat, grade: g })
+    if (g.ok) {
+      if (m.config.mode === 'blitz') {
+        p.bank += g.total; p.round++
+        p.table = newTable(m.levels[p.round % m.levels.length], m.config.size)
+        this.wire.to(seat, 'round', { match: m.id, round: p.round, level: p.table.level })
+        this.dirty = true
+      } else {
+        const tick = Math.floor((now - m.start!) / TICK)
+        if (m.shared) for (const q of m.players.values()) q.tick = tick
+        else {
+          if (![...m.players.values()].some((q) => q.tick !== null)) m.end = Math.min(m.end!, now + RACE_TAIL)
+          p.tick = tick
+          this.sendProgress(now)
+        }
+      }
+    }
+    return { ok: true, rev: t.rev, grade: g }
+  }
+  /** Đi chợ. Kiểm tra giỏ và ghi người thắng trong cùng một lượt xử lý nên không thể có hai người thắng. */
+  private shopping(m: Match, fair: Fair, p: Player, seat: number, o: Op, now: number): OpAck {
+    const s = p.shop!, a = o.act as ShopAction
+    const fail = (reason: OpAck['reason'], issues?: string[]): OpAck => ({ ok: false, reason, rev: s.rev, ...(issues ? { issues } : {}) })
+    const here = s.trip.end <= now ? s.trip.to : null
+    this.active = now
+    if (a.kind === 'go') {
+      if (!isPlace(a.to, fair.zones)) return fail('bad')
+      if (s.trip.to !== a.to) { s.trip = travel(s.trip, a.to, now); this.wire.all('walk', { match: m.id, seat, trip: s.trip }) }
+      return { ok: true, rev: s.rev, trip: s.trip }
+    }
+    if (a.kind === 'take') {
+      const x = typeof a.sku === 'string' ? PRODUCT.get(a.sku) : undefined
+      if (!x || !fair.shelves[x.zone]?.includes(x.id)) return fail('bad')
+      if (here !== x.zone) return fail('away')
+      if (unitsOf(s.cart) >= CART_MAX) return fail('full')
+      s.cart = { ...s.cart, [x.id]: (s.cart[x.id] ?? 0) + 1 }; s.rev++; this.dirty = true
+      return { ok: true, rev: s.rev }
+    }
+    if (a.kind === 'drop') {
+      if (typeof a.sku !== 'string' || !Object.hasOwn(s.cart, a.sku)) return fail('moved')
+      const { [a.sku]: q, ...rest } = s.cart
+      s.cart = q > 1 ? { ...rest, [a.sku]: q - 1 } : rest; s.rev++; this.dirty = true
+      return { ok: true, rev: s.rev }
+    }
+    if (a.kind !== 'pay') return fail('bad')
+    if (here !== 'quay') return fail('away')
+    if (o.rev !== s.rev) return fail('stale')
+    const bill = audit(fair, s.cart)
+    if (!bill.ok) return fail('bill', bill.issues)
+    s.paid = true
+    p.tick = Math.floor((now - m.start!) / TICK)
+    this.end(now)
+    return { ok: true, rev: s.rev }
+  }
+  private maybeEnd(now: number) {
+    const m = this.match
+    if (!m || m.result || m.start === null) return
+    const playing = this.here.map((s) => m.players.get(s.seat)).filter((p) => p !== undefined)
+    const timeUp = m.end !== null && now >= m.end
+    if (timeUp || (m.config.mode !== 'free' && m.config.mode !== 'market' && playing.every((p) => p.tick !== null))) this.end(now)
+  }
+  finish(seat: number, now: number) {
+    const m = this.match
+    if (seat !== this.host || !m?.shared || m.start === null || now < m.start || m.result) return
+    this.end(now)
+  }
+  private end(now: number) {
+    const m = this.match!
+    const { mode, size } = m.config
+    const race = isRace(mode)
+    const time = Math.min(now, m.end ?? now) - m.start!
+    const won = mode === 'market' ? [...m.players.values()].some((p) => p.shop!.paid) : race || mode === 'free' || grade(m.level, m.shared!.board).ok
+    const list: Rank[] = this.progress().map((p) => {
+      const s = this.seats.find((x) => x.seat === p.seat)
+      return { seat: p.seat, name: s?.name ?? 'Bạn cũ', badge: s?.badge ?? 'tho', rank: null, count: mode === 'race' || mode === 'blitz' ? this.score(m.players.get(p.seat)!) : p.count, time: mode === 'race' || mode === 'market' ? p.finished : null, left: !s || s.left }
+    })
+    // Bạn đã về đích rồi mới rời phòng vẫn giữ thứ hạng.
+    const out = (r: Rank) => Number(r.left && r.time === null)
+    const time0 = (r: Rank) => r.time ?? Number.MAX_SAFE_INTEGER
+    list.sort((a, b) => out(a) - out(b) || time0(a) - time0(b) || b.count - a.count)
+    // Đi chợ chỉ có một người thắng; những bạn khác không xếp hạng.
+    if (mode === 'market') { if (won) list[0].rank = 1 } else if (race) list.forEach((r, i) => {
+      if (out(r)) return
+      const prev = list[i - 1]
+      r.rank = prev && prev.time === r.time && prev.count === r.count ? prev.rank : i + 1
+    })
+    m.result = { mode, level: m.level, won, time, ranks: list, record: null }
+    if (won && mode !== 'free') {
+      // Kỷ lục chỉ sống trong phòng này, không ghi vào bản lưu cá nhân.
+      const top = list[0]
+      const value = mode === 'blitz' ? -top.count : mode === 'race' || mode === 'market' ? top.time : time
+      const names = race ? list.filter((r) => r.rank === 1).map((r) => r.name).join(', ') : 'Cả nhóm'
+      const key = mode === 'blitz' ? `blitz:${size}` : `${mode}:${m.level}`
+      const old = this.records.get(key)
+      if (value !== null && value !== 0 && !out(top)) {
+        const fresh = !old || value < old.value
+        if (fresh) this.records.set(key, { value, text: `${mode === 'blitz' ? `${top.count} điểm` : clockText(value)} · ${names}` })
+        m.result.record = { text: this.records.get(key)!.text, fresh }
+      } else if (old) m.result.record = { text: old.text, fresh: false }
+    }
+    this.phase = 'result'; this.active = now
+    for (const s of this.seats) { s.ready = false; s.loaded = false }
+    this.dirty = false
+    this.sendMatch(); this.changed()
+  }
+  private sendProgress(now: number) {
+    if (!this.match) return
+    this.dirty = false; this.progressAt = now
+    this.wire.all('progress', { match: this.match.id, end: this.match.end, list: this.progress() })
+  }
+
+  /** Gọi mỗi 50 ms. Trả về false khi phòng nên bị dọn. */
+  tick(now: number): boolean {
+    if (this.phase === 'countdown' && now >= this.match!.start!) { this.phase = 'playing'; this.changed() }
+    this.maybeEnd(now)
+    if (this.dirty && now - this.progressAt >= 100) this.sendProgress(now)
+    for (const s of this.here) if (s.offAt !== null && now - s.offAt >= HOLD) {
+      this.leave(s.seat, now)
+    }
+    if (this.phase === 'loading' && now >= this.match!.loadBy) {
+      const slow = this.here.filter((s) => !s.loaded || s.offAt !== null).map((s) => s.name).join(', ')
+      this.toLobby(`Máy của ${slow} chưa tải xong. Mọi người bấm Sẵn sàng lại nhé.`)
+    }
+    if (now - this.active >= IDLE_LIMIT) { this.wire.all('gone', 'Phòng đã nghỉ quá lâu nên được dọn rồi.'); return false }
+    return this.emptyAt === null || now - this.emptyAt < EMPTY_LIMIT
+  }
+}

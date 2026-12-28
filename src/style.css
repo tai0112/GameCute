@@ -98,3 +98,5 @@ dialog { border: 2px solid var(--plum); border-radius: 24px; background: var(--p
 .paw-l { animation: clap-l 0.36s ease-in-out infinite; } .paw-r { animation: clap-r 0.36s ease-in-out infinite; }
 .calm *, .calm *::after { animation: none !important; transition: none !important; }
 .continue { display:flex; gap:6px; flex-wrap:wrap; justify-content:end; max-width:calc(100% - 24px) } @media(max-width:420px){.continue .btn{padding-inline:10px;font-size:14px}}
+
+.slide { transition: transform 0.11s ease-out; transform-box: fill-box; transform-origin: 50% 100%; } .say .btn { flex: none; }

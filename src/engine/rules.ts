@@ -46,22 +46,15 @@ export function cleanPlacement(level: Level, p: Placement): Placement {
 const name = (model: string) => `“${COSMETIC.get(model)?.name}”`
 export const compartmentLabel = (level: Level, cell: Cell) => zonesAt(level, cell).map((z) => z.label).join(' · ')
 
-export interface Result { filled: boolean; ok: boolean; issue?: string }
+/** Chỉ có tổng số, không nói ô nào sai. */
+export interface Result { filled: boolean; ok: boolean; right: number; total: number }
 export function check(level: Level, placement: Placement): Result {
   const list = pieces(level)
   const all = cells(level)
   const at = new Map(list.filter((p) => placement[p.id]).map((p) => [placement[p.id], p]))
   const filled = all.every((c) => at.has(c.id)) && at.size === list.length
-  const wrong = all.find((c) => at.has(c.id) && !allowed(level, at.get(c.id)!.model, c))
-  if (!wrong) return { filled, ok: filled }
-  if (level.rule === 'exact') {
-    const want = level.solution[wrong.row][wrong.col]
-    const issue = wrong.col === 0
-      ? `${name(want)} cần đứng đầu tiên ở tầng ${wrong.row + 1}.`
-      : `${name(want)} cần đứng ngay bên phải ${name(level.solution[wrong.row][wrong.col - 1])}.`
-    return { filled, ok: false, issue }
-  }
-  return { filled, ok: false, issue: `${name(at.get(wrong.id)!.model)} chưa hợp với ngăn “${compartmentLabel(level, wrong)}”.` }
+  const right = all.filter((c) => at.has(c.id) && allowed(level, at.get(c.id)!.model, c)).length
+  return { filled, ok: filled && right === all.length, right, total: all.length }
 }
 
 /** Ghép đủ món–ô đúng luật với các cặp cố định cho trước; null nếu không thể. */
@@ -98,24 +91,23 @@ export function solve(level: Level, placement: Placement): Placement | null {
   return best
 }
 
-export interface Hint { piece: string; cell: string; /** Món đang chiếm ô cần đặt. */ blocker?: string; group: string[]; text: string; exactText: string }
-export function hint(level: Level, placement: Placement): Hint | null {
+export interface Hint { piece: string; cell: string; /** Món đang chiếm ô cần đặt. */ blocker?: string; text: string; exactText: string }
+/** prefer: món người chơi đang chọn, nếu có thì gợi ý cho chính món đó. */
+export function hint(level: Level, placement: Placement, prefer?: string | null): Hint | null {
   const target = solve(level, placement)
   if (!target) return null
   const list = pieces(level)
   const at = new Map(Object.entries(placement).map(([p, c]) => [c, p]))
   const todo = list.filter((p) => placement[p.id] !== target[p.id])
   if (!todo.length) return null
-  const piece = todo.find((p) => !at.has(target[p.id])) ?? todo[0]
+  const piece = todo.find((p) => p.id === prefer) ?? todo.find((p) => !at.has(target[p.id])) ?? todo[0]
   const cell = cells(level).find((c) => c.id === target[piece.id])!
   const blocker = at.get(cell.id)
   const blockerModel = list.find((p) => p.id === blocker)?.model
-  // Lần đầu chỉ tô nhóm liên quan: cả tầng với màn theo mẫu, cả ngăn với màn phân nhóm.
-  const label = compartmentLabel(level, cell)
-  const group = cells(level).filter((c) => (level.rule === 'exact' ? c.row === cell.row : compartmentLabel(level, c) === label)).map((c) => c.id)
   return {
-    piece: piece.id, cell: cell.id, blocker, group,
-    text: level.rule === 'exact' ? `${name(piece.model)} ở đâu đó trên tầng ${cell.row + 1}.` : `${name(piece.model)} hợp với ngăn “${label}”.`,
-    exactText: blockerModel ? `Nhấc ${name(blockerModel)} ra trước, rồi đặt ${name(piece.model)} vào ô đang sáng.` : `Đặt ${name(piece.model)} vào ô đang sáng nhé.`,
+    piece: piece.id, cell: cell.id, blocker,
+    // Lần đầu chỉ nhắc quy tắc, không nói món nào hay tầng nào.
+    text: level.rule === 'exact' ? 'Mỗi chỗ cần đúng món như trong ảnh mẫu. Bấm Xem mẫu để so lại nhé.' : 'Mỗi ngăn cần đúng nhóm ghi trên nhãn. Trong một ngăn thì thứ tự nào cũng được.',
+    exactText: blockerModel ? `Nhấc ${name(blockerModel)} ra hoặc đổi chỗ, ô đang sáng hợp với ${name(piece.model)}.` : `Ô đang sáng hợp với ${name(piece.model)}.`,
   }
 }

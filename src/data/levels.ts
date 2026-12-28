@@ -14,7 +14,7 @@ interface LevelBase {
   solution: string[][]
 }
 export type Level = LevelBase & (
-  | { rule: 'exact'; guide: 'shadow' | 'photo' | 'outline' }
+  | { rule: 'exact'; guide: 'photo' | 'outline' }
   | { rule: 'zones'; zones: Zone[] }
 )
 
@@ -23,19 +23,19 @@ const EYE: Kind[] = ['mat', 'mascara', 'ke']
 const CARE: Kind[] = ['duong', 'nen']
 
 export const CHAPTERS = [
-  { name: 'Sữa dâu', desc: 'Nhìn bóng, xem ảnh mẫu, nhận ra hình dáng', from: 1, to: 10 },
+  { name: 'Sữa dâu', desc: 'Xem ảnh mẫu, nhìn bóng, nhận ra hình dáng', from: 1, to: 10 },
   { name: 'Tiệm bánh thỏ', desc: 'Chia đồ theo ngăn, có nhiều cách xếp đúng', from: 11, to: 20 },
 ]
 
 export const LEVELS: Level[] = [
-  { id: 1, title: 'Bé son về nhà', note: 'Mỗi món có một chiếc bóng đang chờ. Bạn đưa các bé về nhà nhé!', shelf: 'keo', rule: 'exact', guide: 'shadow',
+  { id: 1, title: 'Bé son về nhà', note: 'Xem ảnh mẫu rồi đưa các bé về đúng chỗ nhé!', shelf: 'keo', rule: 'exact', guide: 'photo',
     solution: [['son-tho', 'phan-tim', 'nuochoa-no']] },
   { id: 2, title: 'Hai tầng kẹo', note: 'Mình chụp sẵn ảnh kệ rồi. Bạn xếp giống trong ảnh nhé!', shelf: 'keo', rule: 'exact', guide: 'photo',
     solution: [['son-la', 'son-tim'], ['duong-tim', 'duong-no']] },
   { id: 3, title: 'Giỏ đồ của Mây', note: 'Son ở tầng trên, nước hoa ở tầng dưới. Thứ tự nào cũng được!', shelf: 'may', rule: 'zones',
     zones: [{ label: 'Son', match: { kinds: ['son'] }, cells: [row(0, 3)] }, { label: 'Nước hoa', match: { kinds: ['nuochoa'] }, cells: [row(1, 3)] }],
     solution: [['son-tho', 'son-la', 'son-tim'], ['nuochoa-no', 'nuochoa-tim', 'nuochoa-la']] },
-  { id: 4, title: 'Bóng dâu tinh nghịch', note: 'Lần này có hai tầng bóng. Nhìn kỹ chiếc nắp nhé!', shelf: 'keo', rule: 'exact', guide: 'shadow',
+  { id: 4, title: 'Dâu nhỏ tinh nghịch', note: 'Ảnh mẫu có hai tầng. Nhìn kỹ chiếc nắp nhé!', shelf: 'keo', rule: 'exact', guide: 'photo',
     solution: [['mong-la', 'duong-tim', 'mascara-no'], ['phan-la', 'nuochoa-tim']] },
   { id: 5, title: 'Buổi sáng sữa dâu', note: 'Mây muốn kệ gọn như tấm ảnh này.', shelf: 'keo', rule: 'exact', guide: 'photo',
     solution: [['nen-tim', 'son-no', 'duong-la'], ['mat-tim', 'phan-no', 'mong-tim']] },
