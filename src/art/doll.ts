@@ -49,6 +49,8 @@ let born = 0
 export function makeDoll() {
   const seed = born++ * 1.37, rig = new Rig(), root = rig.root, hip = rig.joint(root, 0, HIP, 0), cloth = rig.joint(hip, 0, 10, 0), chest = rig.joint(hip, 0, CHEST - HIP, 0), head = rig.joint(chest, 0, NECK - CHEST, 0)
   const knot = rig.joint(head, 0, 286 - NECK, -4), tails = [-1, 1].map((s) => rig.joint(head, s * 55, 218 - NECK, -8)), mane = rig.joint(head, 0, 226 - NECK, -34), feet = [-1, 1].map((s) => rig.joint(root, s * 13, 14, 0)), purse = rig.joint(root, 60, 110, 6)
+  /** Chỗ mỗi bàn chân đang bám trên mặt đất, và độ lệch còn lại khi vừa nhấc lên. */
+  const hold = [0, 1].map(() => ({ on: false, x: 0, z: 0, yaw: 0, dx: 0, dz: 0, turn: 0 }))
   root.scale.setScalar(UNIT); head.scale.setScalar(HEAD)
   let worn: Outfit = {}, only: Slot | null = null, blink = 0, last = 0, fine = 0, mug: { m: T.Matrix4 } | null = null
   const base = new Map<T.Object3D, [number, number, number]>([[root, [0, 0, 0]], [hip, [0, HIP, 0]], [cloth, [0, HIP + 10, 0]], [chest, [0, CHEST, 0]], [head, [0, NECK, 0]], [knot, [0, 286, -4]], [tails[0], [-55, 218, -8]], [tails[1], [55, 218, -8]], [mane, [0, 226, -34]], [feet[0], [-13, 14, 0]], [feet[1], [13, 14, 0]], [purse, [0, 0, 0]]])
@@ -263,7 +265,14 @@ export function makeDoll() {
         const long = FASHIONS.get(worn.dress ?? '')?.cut === 'dai', R = root.matrixWorld
         for (const i of [0, 1]) {
           const q = (((phase + i * 0.5) % 1) + 1) % 1, u = (q - st) / (1 - st), plant = q < st, z = plant ? half - (q / st) * 2 * half : -half + 2 * half * (u * u * (3 - 2 * u)), lift = plant ? 0 : Math.sin(u * Math.PI) * 20, d = i ? 1 : -1
-          feet[i].position.set(d * (13 - go * 2.5), 14 + lift * go, z * go); feet[i].rotation.set(plant ? 0 : (Math.sin(u * Math.PI * 0.9) * 0.75 - 0.35 * u) * go, d * 0.1, 0); feet[i].updateMatrixWorld(true)
+          const x = d * (13 - go * 2.5), o = hold[i]
+          // Bàn chân chạm đất được ghim vào mặt đất, nên lúc thân xoay ở góc cua chân vẫn không trượt.
+          if (plant && go > 0.4 && slow && !jump) {
+            if (!o.on) { o.on = true; n.set(x, 0, z * go).applyMatrix4(root.matrixWorld); o.x = n.x; o.z = n.z; o.yaw = ry }
+            n.set(o.x, here.y, o.z).applyMatrix4(rel.copy(root.matrixWorld).invert()); o.dx = n.x - x; o.dz = n.z - z * go; o.turn = T.MathUtils.clamp(Math.atan2(Math.sin(o.yaw - ry), Math.cos(o.yaw - ry)), -0.7, 0.7)
+            const far = Math.hypot(o.dx, o.dz); if (far > 34) { o.dx *= 34 / far; o.dz *= 34 / far; n.set(x + o.dx, 0, z * go + o.dz).applyMatrix4(root.matrixWorld); o.x = n.x; o.z = n.z }
+          } else { o.on = false; const e = jump || !slow ? 0 : Math.exp(-dt * 14); o.dx *= e; o.dz *= e; o.turn *= e }
+          feet[i].position.set(x + o.dx, 14 + lift * go, z * go + o.dz); feet[i].rotation.set(plant ? 0 : (Math.sin(u * Math.PI * 0.9) * 0.75 - 0.35 * u) * go, d * 0.1 + o.turn, 0); feet[i].updateMatrixWorld(true)
           if (long && go < 0.05) continue
           a.set(d * 12.5, 102, 0).applyMatrix4(rel.makeTranslation(0, 0, 0)); a.x += hip.position.x; c.copy(feet[i].position); c.y += 10; c.z -= 1; E.set(0, 0, 1); limbTo(a, c, 40, E, b)
           limb(pile, a, b, 11, SKIN, 'skin', R); limb(pile, b, c, 9.6, SKIN, 'skin', R)

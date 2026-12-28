@@ -35,6 +35,18 @@ describe('nhân vật Mây', () => {
     }
     expect(planted).toBeGreaterThan(200); expect(worst).toBeLessThan(0.002)
   })
+  it('rẽ góc vuông khi thân còn đang xoay dần: chân đang bám đất vẫn đứng yên', () => {
+    const doll = makeDoll(), pile = new Pile(kit, new T.Scene(), DOLL_CAPS), k = doll.root.scale.x * 0.37, move = { ...REST, go: 1 }, slip: number[] = []; let x = 0, z = 0, yaw = 0
+    doll.dress(DEFAULT_OUTFIT, null); doll.root.scale.setScalar(k); let before = doll.feet()
+    for (let i = 0; i < 600; i++) {
+      const way = [0, Math.PI / 2, 0, -Math.PI / 2][Math.floor(i / 60) % 4]; x += Math.sin(way) * 0.045; z += Math.cos(way) * 0.045; move.dist += 0.045
+      yaw += (way - yaw) * (1 - Math.exp(-13 / 60)); doll.root.position.set(x, 0, z); doll.root.rotation.y = yaw
+      pile.begin(); doll.draw(pile, null, 1000 + (i * 1000) / 60, 0, false, move)
+      const now = doll.feet(); now.forEach((f, n) => { if (i > 2 && f.y < 14 * k + 1e-6 && before[n].y < 14 * k + 1e-6) slip.push(Math.hypot(f.x - before[n].x, f.z - before[n].z)) }); before = now
+    }
+    slip.sort((a, b) => a - b); expect(slip.length).toBeGreaterThan(300); // Thân đi 0,045 mỗi khung; chỉ lúc với hết tầm chân mới được lết nhẹ.
+    expect(slip[Math.floor(slip.length * 0.9)]).toBeLessThan(0.001); expect(slip[Math.floor(slip.length * 0.95)]).toBeLessThan(0.01)
+  })
 })
 describe('mã dáng gửi qua mạng', () => {
   it('đi một vòng không đổi', () => { for (const l of LOOKS) expect(readLook(encodeLook(l.outfit))).toEqual(l.outfit) })
