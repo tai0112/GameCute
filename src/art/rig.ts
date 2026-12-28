@@ -26,6 +26,6 @@ export class Rig {
   root = new T.Group(); pieces: Piece[] = []
   joint(parent: T.Object3D, x: number, y: number, z: number) { const j = new T.Group(); j.position.set(x, y, z); parent.add(j); return j }
   add(on: T.Object3D, geo: Geo, color: string, x: number, y: number, z: number, w: number, h: number, d: number, finish: Finish = 'gloss', rx = 0, ry = 0, rz = 0) { this.pieces.push({ on, geo, color, m: mat(x, y, z, w, h, d, rx, ry, rz).clone(), finish }) }
-  draw(pile: Pile) { this.root.updateMatrixWorld(true); for (const p of this.pieces) pile.add(p.geo, M.multiplyMatrices(p.on.matrixWorld, p.m), p.color, p.finish) }
+  draw(pile: Pile) { this.root.updateMatrixWorld(true); for (const p of this.pieces) if (p.on.visible) pile.add(p.geo, M.multiplyMatrices(p.on.matrixWorld, p.m), p.color, p.finish) }
 }
 export const roomFor = (n: number): Caps => Object.fromEntries(GEOS.map((g) => [g, n]))

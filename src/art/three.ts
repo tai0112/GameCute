@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FINISH, GEOS, type Finish, type Geo } from './models'
 
 /** Khối chuẩn, mỗi khối nằm gọn trong hộp 1 × 1 × 1. */
 function solids(): Record<Geo, T.BufferGeometry> {
-  const tube = new T.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.44], [0.5, 0.44], [0.46, 0.5], [0, 0.5]].map(([x, y]) => new T.Vector2(x, y)), 18)
+  const tube = new T.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.44], [0.5, 0.44], [0.46, 0.5], [0, 0.5]].map(([x, y]) => new T.Vector2(x, y)), 22)
   const cone = new T.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.45], [0.34, 0.42], [0.28, 0.5], [0, 0.5]].map(([x, y]) => new T.Vector2(x, y)), 14)
   const slant = new T.CylinderGeometry(0.5, 0.5, 1, 16, 4)
   const p = slant.attributes.position
@@ -13,16 +14,18 @@ function solids(): Record<Geo, T.BufferGeometry> {
   slant.computeVertexNormals()
   // Váy và mái tròn: loe từ trên xuống, có đáy nên nhìn từ dưới không thấy rỗng.
   const bell = new T.LatheGeometry([[0, -0.44], [0.44, -0.46], [0.5, -0.5], [0.49, -0.42], [0.42, -0.2], [0.33, 0.12], [0.24, 0.4], [0.22, 0.5], [0, 0.5]].map(([x, y]) => new T.Vector2(x, y)), 26)
+  // Chóp nhọn đầu tròn cho tai mèo.
+  const tip = new T.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.4], [0.38, -0.08], [0.22, 0.28], [0.1, 0.45], [0, 0.5]].map(([x, y]) => new T.Vector2(x, y)), 14)
   const dome = new T.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, -0.25, 0).scale(1, 2, 1)
   const flat = (s: T.Shape, bevel: number) => {
-    const g = new T.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.2, bevelSize: bevel, bevelSegments: 2, curveSegments: 9 })
+    const g = new T.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.2, bevelSize: bevel, bevelSegments: 3, curveSegments: 12 })
     g.computeBoundingBox()
     const b = g.boundingBox!, size = b.getSize(new T.Vector3()), mid = b.getCenter(new T.Vector3())
-    return g.translate(-mid.x, -mid.y, -mid.z).scale(1 / size.x, 1 / size.y, 1 / size.z)
+    return toCreasedNormals(g.translate(-mid.x, -mid.y, -mid.z).scale(1 / size.x, 1 / size.y, 1 / size.z), 1)
   }
   const h = new T.Shape(); h.moveTo(0, -0.45); h.bezierCurveTo(-0.75, 0.05, -0.42, 0.6, 0, 0.22); h.bezierCurveTo(0.42, 0.6, 0.75, 0.05, 0, -0.45)
   const st = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (Math.PI / 5) * i + Math.PI / 2, r = i % 2 ? 0.27 : 0.5; if (i) st.lineTo(Math.cos(a) * r, Math.sin(a) * r); else st.moveTo(Math.cos(a) * r, Math.sin(a) * r) }
-  return { ball: new T.SphereGeometry(0.5, 16, 11), bead: new T.SphereGeometry(0.5, 8, 6), box: new RoundedBoxGeometry(1, 1, 1, 2, 0.12), slab: new T.BoxGeometry(1, 1, 1), tube, cone, slant, heart: flat(h, 0.09), star: flat(st, 0.07), pill: new T.CapsuleGeometry(0.25, 0.5, 5, 14).scale(2, 1, 2), bell, torus: new T.TorusGeometry(0.44, 0.06, 7, 26).rotateX(Math.PI / 2).scale(1, 8.3, 1), dome }
+  return { ball: new T.SphereGeometry(0.5, 16, 11), bead: new T.SphereGeometry(0.5, 8, 6), box: new RoundedBoxGeometry(1, 1, 1, 2, 0.12), slab: new T.BoxGeometry(1, 1, 1), tube, cone, slant, heart: flat(h, 0.09), star: flat(st, 0.07), pill: new T.CapsuleGeometry(0.25, 0.5, 5, 14).scale(2, 1, 2), bell, torus: new T.TorusGeometry(0.44, 0.06, 7, 26).rotateX(Math.PI / 2).scale(1, 8.3, 1), dome, tip }
 }
 
 /**
@@ -73,6 +76,8 @@ const NONE: Fx = { glow: 0, sweep: 0, x: 0, y: 0 }
 export class Pile {
   private batches = new Map<Geo, T.InstancedMesh>()
   private color = new T.Color()
+  /** Số khối bị bỏ vì hết chỗ; phải luôn bằng 0. */
+  dropped = 0
   constructor(kit: Kit, private scene: T.Object3D, private room: Partial<Record<Geo, number>>) {
     for (const g of GEOS) {
       const n = room[g]
@@ -90,7 +95,7 @@ export class Pile {
   begin() { for (const b of this.batches.values()) b.count = 0 }
   add(geo: Geo, m: T.Matrix4, color: string, finish: Finish, fx: Fx = NONE) {
     const b = this.batches.get(geo)
-    if (!b || b.count >= this.room[geo]!) return
+    if (!b || b.count >= this.room[geo]!) { this.dropped++; return }
     const i = b.count++
     b.setMatrixAt(i, m); b.setColorAt(i, this.color.set(color))
     ;(b.geometry.attributes.aFx as T.InstancedBufferAttribute).setXYZW(i, fx.glow, fx.sweep, fx.x, fx.y)
@@ -103,6 +108,8 @@ export class Pile {
       b.instanceMatrix.needsUpdate = b.instanceColor!.needsUpdate = b.geometry.attributes.aFx.needsUpdate = b.geometry.attributes.aMat.needsUpdate = true
     }
   }
+  /** Ẩn cả chồng mà không phải ghi lại. */
+  show(v: boolean) { for (const b of this.batches.values()) b.visible = v && b.count > 0 }
   dispose() { for (const b of this.batches.values()) { this.scene.remove(b); b.geometry.dispose(); b.dispose() } }
 }
 
@@ -141,6 +148,7 @@ export class Soft {
     this.mesh.setMatrixAt(i, m); this.mesh.setColorAt(i, this.color.set(color)); this.info.setXY(i, alpha, SOFT.indexOf(kind))
   }
   end() { this.mesh.visible = this.mesh.count > 0; this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor!.needsUpdate = this.info.needsUpdate = true }
+  show(v: boolean) { this.mesh.visible = v && this.mesh.count > 0 }
   dispose() { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as T.Material).dispose(); this.mesh.dispose() }
 }
 

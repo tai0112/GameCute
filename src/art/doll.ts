@@ -124,8 +124,8 @@ export function makeDoll() {
     face()
   }
   function face() {
-    add(head, 'ball', SKIN, 0, 270, 2, 87, 86, 80); for (const s of [-1, 1]) { add(head, 'ball', SKIN, s * 42, 264, 2, 13, 17, 10); add(head, 'ball', '#ffabb8', s * 27, 251, 34, 17, 10, 6, 'matte', 0, s * 0.62); add(head, 'pill', INK, s * 18, 284, 36.4, 13, 2.4, 2.6, 'matte', 0, s * 0.4, s * 0.12) }
-    add(head, 'pill', '#c8566f', 0, 247.5, 39.6, 9, 2.6, 2.4, 'matte'); add(head, 'bead', '#f5c3b4', 0, 257, 42, 5, 4, 4)
+    add(head, 'ball', SKIN, 0, 270, 2, 87, 86, 80); for (const s of [-1, 1]) { add(head, 'ball', SKIN, s * 42, 264, 2, 13, 17, 10); add(head, 'ball', '#ffabb8', s * 27, 251, 34, 17, 10, 6, 'matte', 0, s * 0.62); add(head, 'pill', INK, s * 18, 284, 36.4, 13, 2.4, 2.6, 'matte', 0, s * 0.4, -s * 0.16) }
+    for (const q of [-1, 0, 1]) add(head, 'pill', '#c8566f', q * 3.4, 246.6 + Math.abs(q) * 1.3, 39.4, 5.4, 2.4, 2.4, 'matte', 0, q * 0.1, q * 0.5); add(head, 'bead', '#f5c3b4', 0, 257, 42, 5, 4, 4)
   }
   const eyes = rig.joint(head, 0, 267 - 228, 0)
   function look() { for (const s of [-1, 1]) { const e = (g: Geo, c: string, x: number, y: number, z: number, w: number, h: number, d: number) => rig.add(eyes, g, c, s * 18 + x, y, z, w, h, d, 'gloss', 0, s * 0.4); e('ball', INK, 0, 0, 37.2, 14, 19, 6); e('bead', '#a9719a', 0, -4.4, 39.2, 9, 8, 4); e('bead', '#ffffff', 2.4, 4, 40, 5.4, 5.4, 3); e('bead', '#ffffff', -2.6, -3, 40, 2.6, 2.6, 3) } }

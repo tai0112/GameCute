@@ -27,6 +27,18 @@ function tick() {
   if (step % 8 === 0) note(BASS[(step / 8) % 4], ctx.currentTime + 0.03, 1.6, 0.03)
   step++
 }
+let motor: { o: OscillatorNode; m: OscillatorNode; g: GainNode } | null = null
+/** Tiếng rừ của Mochi, to dần theo mức hưởng ứng 0 đến 1; 0 là tắt hẳn. */
+export function purr(level: number) {
+  if (!ctx || !getSave().settings.sfx || document.hidden) level = 0
+  if (level < 0.03) { if (motor && ctx) { const m = motor; motor = null; m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.08); m.o.stop(ctx.currentTime + 0.5); m.m.stop(ctx.currentTime + 0.5) } return }
+  if (!motor) {
+    const c = ctx!, o = c.createOscillator(), m = c.createOscillator(), depth = c.createGain(), beat = c.createGain(), g = c.createGain(), f = c.createBiquadFilter()
+    o.type = 'sawtooth'; o.frequency.value = 48; m.frequency.value = 23; depth.gain.value = 0.5; beat.gain.value = 0.5; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0
+    m.connect(depth).connect(beat.gain); o.connect(f).connect(beat).connect(g).connect(c.destination); o.start(); m.start(); motor = { o, m, g }
+  }
+  motor.g.gain.setTargetAtTime(level * 0.2, ctx!.currentTime, 0.1)
+}
 /** Bật hoặc tắt nhạc theo cài đặt; nhạc nghỉ khi trang bị ẩn. */
 export function syncMusic() {
   clearInterval(timer); timer = 0

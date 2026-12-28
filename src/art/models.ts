@@ -2,8 +2,8 @@ import { bodySize, COSMETICS, TONES, TOPPER_SIZE, type Cosmetic } from '../data/
 import type { StickerKind } from '../data/shelves'
 
 /** Các khối dùng chung; mỗi khối là một lượt vẽ gộp. */
-export type Geo = 'ball' | 'bead' | 'slab' | 'box' | 'tube' | 'cone' | 'heart' | 'star' | 'slant' | 'pill' | 'bell' | 'torus' | 'dome'
-export const GEOS: Geo[] = ['ball', 'bead', 'slab', 'box', 'tube', 'cone', 'heart', 'star', 'slant', 'pill', 'bell', 'torus', 'dome']
+export type Geo = 'ball' | 'bead' | 'slab' | 'box' | 'tube' | 'cone' | 'heart' | 'star' | 'slant' | 'pill' | 'bell' | 'torus' | 'dome' | 'tip'
+export const GEOS: Geo[] = ['ball', 'bead', 'slab', 'box', 'tube', 'cone', 'heart', 'star', 'slant', 'pill', 'bell', 'torus', 'dome', 'tip']
 export type Finish = 'gloss' | 'glass' | 'metal' | 'matte'
 /** [độ nhám, độ kim loại] */
 export const FINISH: Record<Finish, [number, number]> = { gloss: [0.3, 0], glass: [0.07, 0.12], metal: [0.24, 0.75], matte: [0.75, 0] }

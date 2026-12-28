@@ -10,7 +10,7 @@ const KEYS = {
   stand: [[0, 0.56, -0.44], [0, 0.6, 0.24], [0, 1.02, 0.52]], sit: [[0, 0.37, -0.26], [0, 0.72, 0.1], [0, 1.24, 0.24]],
   lie: [[0, 0.33, -0.44], [0, 0.31, 0.2], [0, 0.62, 0.5]], crouch: [[0, 0.52, -0.5], [0, 0.36, 0.22], [0, 0.6, 0.62]],
 } as const
-export const CAT_CAPS = { ball: 46, bead: 34, cone: 26, pill: 8, slab: 8, tube: 4 }
+export const CAT_CAPS = { ball: 46, bead: 34, pill: 18, slab: 8, tube: 4, tip: 26 }
 
 /** Phần vẽ của Mochi. Dáng lấy từ `Cat`; chân luôn nối từ thân xuống đúng mặt đỡ nên không trượt hay lơ lửng. */
 export function makeMochi() {
@@ -19,7 +19,7 @@ export function makeMochi() {
   add(head, 'ball', CREAM, 0, 0, 0, 1.15, 0.91, 0.89)
   // Vằn trán và mảng lông sau đầu: nhìn từ sau vẫn nhận ra Mochi.
   add(head, 'ball', ORANGE, 0, 0.13, -0.09, 1.02, 0.75, 0.82); for (const x of [-0.13, 0, 0.13]) add(head, 'bead', '#f09a3e', x, 0.4 - Math.abs(x) * 0.25, 0.2, 0.05, 0.05, 0.22, 'gloss', 0.75)
-  for (const [j, s] of [[earL, 1], [earR, -1]] as const) { add(j, 'cone', ORANGE, 0.03 * s, 0.14, 0, 0.42, 0.44, 0.3, 'gloss', 0, 0, -s * 0.36); add(j, 'cone', EAR, 0.03 * s, 0.13, 0.09, 0.24, 0.28, 0.16, 'gloss', 0, 0, -s * 0.36) }
+  for (const [j, s] of [[earL, 1], [earR, -1]] as const) { add(j, 'tip', ORANGE, 0.03 * s, 0.17, 0, 0.5, 0.52, 0.34, 'gloss', 0, 0, -s * 0.36); add(j, 'tip', EAR, 0.03 * s, 0.15, 0.1, 0.29, 0.36, 0.18, 'gloss', 0, 0, -s * 0.36) }
   for (const s of [-1, 1]) {
     add(eyes, 'ball', INK, s * 0.204, 0, 0.419, 0.11, 0.148, 0.076); add(eyes, 'bead', '#fffff7', s * 0.19, 0.034, 0.454, 0.04, 0.042, 0.03)
     add(head, 'ball', ROSE, s * 0.319, -0.1, 0.36, 0.15, 0.07, 0.06); add(head, 'ball', '#fffff7', s * 0.076, -0.12, 0.43, 0.19, 0.14, 0.09)
@@ -36,11 +36,11 @@ export function makeMochi() {
     root, head,
     set scale(v: number) { scale = v }, get scale() { return scale },
     /** Đặt dáng theo trạng thái hiện tại rồi ghi vào chồng khối đang động. */
-    draw(cat: Cat, pile: Pile, shade: Soft, calm: boolean) {
+    draw(cat: Cat, pile: Pile, shade: Soft, calm: boolean, floor: number) {
       const p = cat.pose, w = { sit: p.sit, lie: p.lie, crouch: p.crouch, stand: Math.max(0, 1 - p.sit - p.lie - p.crouch) }, sum = w.sit + w.lie + w.crouch + w.stand
       const key = (i: number, out: T.Vector3) => { out.set(0, 0, 0); for (const k of ['stand', 'sit', 'lie', 'crouch'] as const) { const v = KEYS[k][i], n = w[k] / sum; out.x += v[0] * n; out.y += v[1] * n; out.z += v[2] * n } return out }
       const breathe = calm ? 0 : Math.sin(cat.phase * 2.1) * 0.012, walking = clamp(cat.speed / 1.2, 0, 1), step = cat.phase * 9.5
-      root.position.set(cat.x, cat.y, cat.z); root.rotation.y = cat.yaw; root.scale.setScalar(scale)
+      root.position.set(cat.x, cat.y + floor, cat.z); root.rotation.y = cat.yaw; root.scale.setScalar(scale)
       key(0, hips); key(1, chest); key(2, a)
       hips.y += Math.sin(step) * 0.025 * walking; chest.y += Math.cos(step) * 0.025 * walking + breathe
       if (p.crouch > 0.3 && cat.mode === 'rinh' && !calm) hips.x += Math.sin(cat.phase * 13) * 0.035 * p.crouch
@@ -55,7 +55,7 @@ export function makeMochi() {
       eyes.scale.y = 1 - p.lid * 0.87; eyes.position.y = p.lid * -0.012; jaw.position.y = -0.17 - (p.chew ? Math.abs(Math.sin(cat.phase * 16)) * 0.07 * p.chew : 0)
       root.updateMatrixWorld(true)
       const R = root.matrixWorld
-      const blob = (v: T.Vector3, sx: number, sy: number, sz: number, color: string, rx = 0, geo: 'ball' | 'bead' | 'cone' = 'ball', rz = 0) => pile.add(geo, mat(v.x, v.y, v.z, sx, sy, sz, rx, 0, rz).premultiply(R), color, 'gloss')
+      const blob = (v: T.Vector3, sx: number, sy: number, sz: number, color: string, rx = 0, geo: 'ball' | 'bead' | 'tip' = 'ball', rz = 0) => pile.add(geo, mat(v.x, v.y, v.z, sx, sy, sz, rx, 0, rz).premultiply(R), color, 'gloss')
       const tilt = Math.atan2(chest.y - hips.y, chest.z - hips.z)
       blob(hips, 0.8, 0.72, 0.78, CREAM, -tilt); blob(mid, 0.74, 0.66, 0.74, CREAM, -tilt); blob(chest, 0.7, 0.66, 0.66, CREAM, -tilt)
       blob(c.copy(chest).lerp(head.position, 0.42), 0.58, 0.5, 0.5, CREAM); blob(c.copy(chest).lerp(head.position, 0.5), 0.72, 0.15, 0.62, ROSE, p.sit * 0.12); blob(c.copy(chest).lerp(head.position, 0.45).add(d3.set(0, -0.07, 0.31)), 0.17, 0.17, 0.15, ORANGE)
@@ -65,7 +65,7 @@ export function makeMochi() {
         const s = (i + 0.5) / PATCHES, r = 0.335, mess = 1 - cat.tidy[i]
         spine(s, c); c.y += ny * r * 0.98; c.z += nx * r
         if (i % 2 === 0) blob(c, 0.5, 0.09, 0.15, ORANGE, -tilt)
-        for (let k = -1; k <= 1; k++) { const j = Math.sin(i * 5.3 + k * 2.1); o3.copy(c); o3.x += k * 0.16; o3.y += -Math.abs(k) * 0.05 + mess * 0.045; blob(o3, 0.12, 0.05 + mess * 0.2, 0.12, i % 2 ? CREAM : ORANGE, -tilt + (0.9 - mess * 0.9) * -1.2 + j * mess * 0.7, 'cone', j * mess * 0.8) }
+        for (let k = -1; k <= 1; k++) { const j = Math.sin(i * 5.3 + k * 2.1); o3.copy(c); o3.x += k * 0.16; o3.y += -Math.abs(k) * 0.05 + mess * 0.045; blob(o3, 0.12, 0.05 + mess * 0.2, 0.12, i % 2 ? CREAM : ORANGE, -tilt + (0.9 - mess * 0.9) * -1.2 + j * mess * 0.7, 'tip', j * mess * 0.8) }
       }
       // Bốn chân: bàn chân đặt trên mặt đỡ, thân đi tới đâu chân nối tới đó.
       for (const s of [-1, 1]) {
@@ -86,14 +86,14 @@ export function makeMochi() {
         const sway = calm ? 0 : Math.sin(cat.phase * (p.wag > 0.6 ? 7.5 : 2.4) - i * 0.55) * p.wag * 0.34
         t.copy(c); side += sway * 0.5 + (p.lie + p.sit * 0.3) * 0.2; ang -= 0.16 + p.curl * 0.24
         c.x += Math.sin(side) * 0.145; c.y = Math.max(0.12, c.y + Math.sin(ang) * 0.15); c.z -= Math.max(-0.4, Math.cos(side)) * Math.abs(Math.cos(ang)) * 0.12
-        blob(t, 0.25 - i * 0.008, 0.25 - i * 0.008, 0.25, i > 4 ? CREAM : i % 2 ? '#f5a94f' : ORANGE)
+        if (i) limb(pile, tail[i - 1], t, 0.13 - i * 0.004, i > 4 ? CREAM : i % 2 ? '#f5a94f' : ORANGE, 'gloss', R)
       })
       rig.draw(pile)
-      const air = Math.max(0, cat.y - (cat.mode === 'vo' ? 0 : cat.y))
-      shade.add('blob', mat(cat.x, cat.y - air + 0.03, cat.z, 1.5 * scale, 1.7 * scale, 1, -Math.PI / 2, 0, cat.yaw), '#6b3f58', 0.42 - air * 0.3)
+      const air = cat.mode === 'vo' ? cat.y : 0
+      shade.add('blob', mat(cat.x, floor + cat.y - air + 0.09, cat.z, 1.5 * scale, 1.7 * scale, 1, -Math.PI / 2, 0, cat.yaw), '#6b3f58', 0.42 - air * 0.3)
     },
     /** Tia nhìn chạm vào vùng nào trên mèo? Tính trong hệ riêng của đầu và thân nên xoay máy quay không đổi kết quả. */
-    hit(o: V3, d: V3, brush: boolean): { t: number; touch: Touch } | null {
+    hit(o: V3, d: V3, brush: boolean, prev?: Touch['zone']): { t: number; touch: Touch } | null {
       const egg = (m: T.Matrix4, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number) => {
         I.copy(m).multiply(M.makeTranslation(cx, cy, cz)).invert(); o3.set(...o).applyMatrix4(I); d3.set(...d).transformDirection(I); const len = a.set(...d).applyMatrix4(M.copy(I).setPosition(0, 0, 0)).length(); d3.multiplyScalar(len)
         const O = [o3.x / rx, o3.y / ry, o3.z / rz], D = [d3.x / rx, d3.y / ry, d3.z / rz], A = D[0] ** 2 + D[1] ** 2 + D[2] ** 2, B = O[0] * D[0] + O[1] * D[1] + O[2] * D[2], C = O[0] ** 2 + O[1] ** 2 + O[2] ** 2 - 1, k = B * B - A * C
@@ -103,7 +103,10 @@ export function makeMochi() {
       }
       const h = egg(head.matrixWorld, 0, 0.06, 0, 0.62, 0.55, 0.48)
       let best: { t: number; touch: Touch } | null = null
-      if (h) { const x = h.p[0] / 0.62, y = h.p[1] / 0.55, z = h.p[2] / 0.48; best = { t: h.t, touch: { zone: y < -0.42 && z > -0.3 && Math.abs(x) < 0.6 ? 'cam' : y > 0.3 || z < -0.25 ? 'tran' : x > 0.16 ? 'ma-trai' : x < -0.16 ? 'ma-phai' : y > 0 ? 'tran' : 'cam', p: h.p, s: 0, brush } } }
+      if (h) { const x = h.p[0] / 0.62, y = h.p[1] / 0.55, z = h.p[2] / 0.48; 
+        // Đầu mèo cử động ngay dưới tay, nên vùng đang vuốt được giữ rộng thêm một chút trước khi đổi sang vùng khác.
+        const chin = prev === 'cam' ? -0.2 : prev === 'ma-trai' || prev === 'ma-phai' ? -0.72 : -0.42, brow = prev === 'tran' ? 0.1 : prev === 'ma-trai' || prev === 'ma-phai' ? 0.55 : 0.3, side = prev === 'ma-trai' ? 0.02 : prev === 'ma-phai' ? -0.02 : 0, w = prev === 'cam' ? 0.75 : 0.5
+        best = { t: h.t, touch: { zone: y < chin && z > -0.3 && Math.abs(x) < w ? 'cam' : y > brow || z < -0.25 ? 'tran' : x > (side > 0 ? 0.02 : 0.16) ? 'ma-trai' : x < (side < 0 ? -0.02 : -0.16) ? 'ma-phai' : y > 0 ? 'tran' : 'cam', p: h.p, s: 0, brush } } }
       for (let i = 0; i <= 4; i++) {
         spine(i / 4, c); const g = egg(root.matrixWorld, c.x, c.y, c.z, 0.43, 0.41, 0.42)
         if (g && (!best || g.t < best.t)) { const p: V3 = [c.x + g.p[0], c.y + g.p[1], c.z + g.p[2]], l = (hips.x - chest.x) ** 2 + (hips.y - chest.y) ** 2 + (hips.z - chest.z) ** 2, s = clamp(((p[1] - chest.y) * (hips.y - chest.y) + (p[2] - chest.z) * (hips.z - chest.z)) / l, 0, 1); best = { t: g.t, touch: { zone: 'lung', p, s, brush } } }

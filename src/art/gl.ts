@@ -16,7 +16,7 @@ export function gl(): Gl {
 }
 export const hasGl = () => !!one
 /** Bỏ ngữ cảnh đã mất để lần sau tạo lại từ đầu. */
-export function dropGl() { if (!one) return; const o = one; one = null; o.kit.dispose(); o.renderer.dispose(); o.renderer.forceContextLoss(); o.canvas.remove() }
+export function dropGl() { if (!one) return; const o = one; one = null; targets.clear(); o.kit.dispose(); o.renderer.dispose(); o.renderer.forceContextLoss(); o.canvas.remove() }
 
 export interface Scene3D { resize: (w: number, h: number) => void; draw: (t: number) => boolean; ready?: () => boolean }
 /**
@@ -66,14 +66,17 @@ export function mount(host: HTMLElement, scene: Scene3D, on: { draw?: () => void
 }
 
 /** Chụp một cảnh ra ảnh, không đụng tới khung đang hiển thị. Chỉ đọc điểm ảnh đúng lúc chụp. */
+const targets = new Map<string, T.WebGLRenderTarget>()
 export function shoot(scene: T.Scene, camera: T.OrthographicCamera, w: number, h: number, background: string | null): HTMLCanvasElement {
-  const { renderer } = gl(), target = new T.WebGLRenderTarget(w, h, { samples: 4 }), old = scene.background
+  const { renderer } = gl(), key = `${w}x${h}`, target = targets.get(key) ?? new T.WebGLRenderTarget(w, h, { samples: 4 }), old = scene.background
+  // Ảnh nhỏ chụp hàng loạt nên giữ lại khung chụp; ảnh lớn thì trả ngay.
+  if (w <= 400) targets.set(key, target)
   scene.background = null
   const alpha = renderer.getClearAlpha()
   renderer.setClearAlpha(0); renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera)
   const raw = new Uint8Array(w * h * 4)
   renderer.readRenderTargetPixels(target, 0, 0, w, h, raw)
-  renderer.setRenderTarget(null); renderer.setClearAlpha(alpha); target.dispose(); scene.background = old
+  renderer.setRenderTarget(null); renderer.setClearAlpha(alpha); scene.background = old; if (w > 400) target.dispose()
   const out = document.createElement('canvas'); out.width = w; out.height = h
   const x = out.getContext('2d')!, img = x.createImageData(w, h)
   for (let r = 0; r < h; r++) for (let i = 0; i < w; i++) {

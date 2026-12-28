@@ -12,7 +12,7 @@ export const LIP = 20
 export const surface = (tier: number) => TOP + 6 + CLEAR + tier * TIER
 export const shelfHeight = (rows: number) => TOP + rows * TIER + 16
 
-export interface FreeItem { uid: string; model: string; tier: number; /** Tâm món, 0–1 theo bề rộng tầng. */ u: number }
+export interface FreeItem { uid: string; model: string; tier: number; /** Tâm món, 0–1 theo bề rộng tầng. */ u: number; /** Góc xoay quanh trục đứng, radian. */ r?: number }
 export const toX = (u: number) => X0 + u * INNER
 export const toU = (x: number) => (x - X0) / INNER
 export const widthOf = (model: string) => COSMETIC.get(model)?.w ?? 30

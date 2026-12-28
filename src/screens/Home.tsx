@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { LEVELS } from '../data/levels'
 import { ROOMS, type RoomTheme } from '../data/shelves'
 import { parseSave, newSave } from '../engine/save'
@@ -6,28 +6,28 @@ import { syncMusic } from '../ui/audio'
 import { Btn, Confirm, Dialog, PhotoDialog } from '../ui/common'
 import { download } from '../ui/files'
 import { getSave, go, saveProblem, update, useOwned, useSave } from '../ui/store'
+import { decorItems, decorPlan } from '../engine/decor'
 import { PLANS, RoomContents } from './RoomScene'
+import { doorAt } from '../art/hall'
+import { Scene } from '../ui/Scene'
+import { world } from '../art/world'
 
-const useWide = () => {
-  const q = '(min-aspect-ratio: 1/1)'
-  const [wide, set] = useState(() => matchMedia(q).matches)
-  useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
-  return wide
-}
+/** Món nội thất dẫn tới hoạt động nào. */
+const DOORS = [['guong', 'Xếp theo mẫu', 'man'], ['tu', 'Tự trang trí', 'trang-tri'], ['tu-ao', 'Thay đồ', 'tu-do'], ['album', 'Album', 'album']] as const
 export function Home() {
   const s = useSave()
-  const wide = useWide()
-  const plan = PLANS[wide ? 'wide' : 'tall']
   const [open, setOpen] = useState<'settings' | 'photo' | null>(null)
-  const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null
+  const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, plan = useMemo(() => decorPlan(shelf, s.room), [shelf, s.room]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
+  const [flat, setFlat] = useState(false)
   // Tiếp tục màn đang dở; nếu đã xong thì tới màn chưa qua kế tiếp.
   const next = !s.done.includes(s.lastLevel) || s.drafts[s.lastLevel] ? s.lastLevel : LEVELS.find((l) => !s.done.includes(l.id))?.id
   return (
     <main className="home">
       <h1 className="sr">bbisummer princes, căn phòng nhỏ của công chúa</h1>
-      <svg className="room" viewBox={`0 0 ${plan.w} ${plan.h}`}>
-        <RoomContents plan={plan} room={s.room} shelf={shelf} outfit={s.outfit} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album') }} />
-      </svg>
+      {flat ? <svg className="room" viewBox={`0 0 ${PLANS.tall.w} ${PLANS.tall.h}`}><RoomContents plan={PLANS.tall} room={s.room} shelf={shelf} outfit={s.outfit} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album') }} /></svg>
+        : <Scene base="phong" plain label="Căn phòng 3D của Mây. Phím mũi tên để xoay, cộng và trừ để phóng." calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onFail={() => setFlat(true)}
+          pins={DOORS.map(([id, name, to]) => ({ id, at: doorAt(plan, id), node: <button type="button" className="tagbtn" onClick={() => go(to)}>{name}</button> }))}
+          onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />}
       <div className="hud"><strong className="logo">bbisummer princes</strong><span className="grow" /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => setOpen('photo')} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue"><Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} /><Btn label="Phòng 3D" onClick={() => go('studio')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}

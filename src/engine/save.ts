@@ -9,7 +9,7 @@ import type { FreeItem } from './shelf'
 
 /** 2: phòng 3D lưu theo mã bản sao, giữ cả món đang xếp sai. Bản 1 được chuyển khi đọc. */
 export const SAVE_VERSION = 2
-export interface Sticker { uid: string; kind: StickerKind; x: number; y: number }
+export interface Sticker { uid: string; kind: StickerKind; x: number; y: number; /** Dán ở mặt lưng tủ. */ back?: boolean }
 export interface Layout {
   id: string; name: string; shelf: ShelfStyle; rows: number; wall: Wall; even: boolean
   items: FreeItem[]; stickers: Sticker[]

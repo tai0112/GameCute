@@ -43,6 +43,8 @@ export class Cat {
   events: Event[] = []
   /** Trong trận: đứng yên một chỗ, chỉ phản ứng nhẹ. */
   still = false
+  /** Khi đang xếp tủ: chỉ quanh quẩn ở những chỗ này để luôn nhìn thấy nhau. */
+  haunts: string[] | null = null
   private touch: Touch | null = null; private last: Touch | null = null; private from: V3 | null = null
   private v = 0; private hurry = 0; private joy = 0; private given = 0; private flick = 0; private turned = 0; private gaze: V3 | null = null; private gazeFor = 0
   private path: Spot[] = []; private goal: Spot | null = null; private rest = 6; private kicks = 0; private leap = { x: 0, z: 0, x1: 0, z1: 0 }; private charge = 0; private seed = 7; private wait = 0; private floor = 0; private bored = 0
@@ -148,7 +150,7 @@ export class Cat {
         this.rest -= h
         if (this.rest < 0) {
           this.rest = 14 + this.rand() * 14
-          const all = Object.values(this.world.spots).filter((s) => Math.hypot(s.x - this.x, s.z - this.z) > 0.6)
+          const all = Object.entries(this.world.spots).filter(([k]) => !this.haunts || this.haunts.includes(k)).map(([, s]) => s).filter((s) => Math.hypot(s.x - this.x, s.z - this.z) > 0.6)
           if (all.length) this.goTo(all[Math.floor(this.rand() * all.length)])
         }
         break

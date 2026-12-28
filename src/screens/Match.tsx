@@ -7,7 +7,9 @@ import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
 import { Confirm } from '../ui/common'
 import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
-import { Stage, stillHeld, type Held, type StageApi } from '../ui/Stage'
+import { studioPlan } from '../engine/plan'
+import { world } from '../art/world'
+import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
 import { useSave } from '../ui/store'
 import { Countdown, Results, Rivals, Stats, Timer, useLight } from './MatchParts'
 
@@ -76,6 +78,9 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
     if (i === undefined) { say('Các vị trí hợp với món này đã đủ rồi.'); return }
     stage.current?.bay(Math.floor(i / CAP)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
   }
+  const plan = useMemo(() => studioPlan(level, board.length), [level, board.length]), table = useBoard(level, board, act, s.seat)
+  // Tim của bất kỳ ai chỉ làm Mochi giật tai và ngẩng lên tại chỗ.
+  useEffect(() => { if (s.pets && !flat) world().cheer() }, [s.pets])
   const love = () => { net.love(); play('tap') }
   const total = board.length, count = placed(view.table), checking = s.pending.some((p) => p.op.act.kind === 'check')
   const line = done && !m.result ? 'Bạn về đích rồi! Đợi các bạn nhé.' : msg || (model ? COSMETIC.get(model)!.name + (g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : '') : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : 'Chọn một món để bắt đầu')
@@ -87,8 +92,8 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
         {!free && <Timer net={net} start={m.start} end={m.end} done={m.result ? m.result.time : null} />}
       </header>
       <Stage
-        api={stage} level={level} board={board} chapter={level ? Math.floor((level - 1) / 10) : 0} seat={s.seat} epoch={`${m.id}:${s.epoch}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} onAct={act} onPet={love} locked={locked}
-        hint={hint} wait={view.wait} pets={s.pets} calm={settings.calm} light={light} flat={flat} onFlat={setFlat} onReady={() => setReady(key)} empty={m.result ? <p>Ván đã kết thúc.</p> : undefined}
+        api={stage} plan={plan} {...table} still epoch={`${m.id}:${s.epoch}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={locked}
+        hint={hint} wait={view.wait} calm={settings.calm} light={light} flat={flat} onFlat={setFlat} onReady={() => setReady(key)} empty={m.result ? <p>Ván đã kết thúc.</p> : undefined}
         line={
           <section className="sayline">
             <span aria-live="polite"><small>{MODES[m.mode].name}{g && ` · ${g.rule}`} · <strong>{count}/{total}</strong></small><b>{line}</b></span>
