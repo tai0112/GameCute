@@ -109,3 +109,5 @@
 /* Phiếu gọi món: số lượng, hình của điều cần có, rồi tới chữ. */
 .face .cond b { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; } .face .cond i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 6px; background: #fff; font: 900 11px Nunito, sans-serif; } .face .cond u { display: inline-flex; width: 18px; height: 20px; overflow: hidden; text-decoration: none; } .face .cond u .thumb { width: 18px !important; height: 20px !important; }
 .sayline > span { cursor: pointer; } .sayline > span[data-full] b { -webkit-line-clamp: 6; }
+
+.studio .pinned button.rulesButton { font-size: 13px; }
