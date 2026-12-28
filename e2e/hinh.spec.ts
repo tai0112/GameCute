@@ -222,3 +222,18 @@ for (const v of ['2D', '3D'] as const) test(`20 màn mẫu đặt bằng ${v} đ
   }
 })
 void more
+
+test('giấy dán tường đã chọn vẫn hiện khi chuyển sang 2D và về phòng chính', async ({ page }) => {
+  await page.goto('/#/trang-tri')
+  await look(page, '2D')
+  const decor = page.locator('.layer[data-at=top] .scene2')
+  await page.getByRole('button', { name: 'Kệ và tường', exact: true }).click()
+  await page.getByRole('button', { name: 'Bạc hà', exact: true }).click()
+  await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(decor).toHaveCSS('background-color', 'rgb(224, 246, 238)')
+  await look(page, '3D')
+  await look(page, '2D')
+  await expect(decor).toHaveCSS('background-color', 'rgb(224, 246, 238)')
+  await page.goto('/#/')
+  await expect(page.locator('.room2 svg.room rect[fill="#E0F6EE"]').first()).toBeVisible()
+})

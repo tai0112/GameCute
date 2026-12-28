@@ -1,4 +1,4 @@
-import { ROOMS, type RoomTheme } from '../data/shelves'
+import { ROOMS, WALLS, type RoomTheme, type Wall } from '../data/shelves'
 import { INK, line, thin } from './base'
 import { heartPath } from './Cosmetic'
 
@@ -50,9 +50,9 @@ export const AlbumTable = () => (
 export const Window = () => (
   <g><rect width={120} height={130} rx={60} fill="#CDEBFB" {...line} strokeWidth={6} stroke="#FFFDF8" /><path d="M14 96 q0 -16 18 -14 q8 -16 24 -6 q16 -2 14 14Z" fill="#FFF" /><circle cx={84} cy={42} r={13} fill="#FFE59A" /><path d="M60 0 V130 M0 70 H120" stroke="#FFFDF8" strokeWidth={5} /><rect width={120} height={130} rx={60} fill="none" {...line} /></g>
 )
-export function RoomShell({ theme, w, h, floor }: { theme: RoomTheme; w: number; h: number; floor: number }) {
-  const r = ROOMS[theme]
+export function RoomShell({ theme, wall, w, h, floor }: { theme: RoomTheme; wall?: Wall; w: number; h: number; floor: number }) {
+  const r = ROOMS[theme], wallpaper = wall ? WALLS[wall] : { bg: r.wall, dot: r.dot }
   const dots = []
-  for (let y = 20 - 440, i = 0; y < floor - 30; y += 46, i++) for (let x = (i % 2 ? 30 : 0) - 600; x < w + 600; x += 60) dots.push(<path key={`${x},${y}`} d={heartPath(11)} transform={`translate(${x} ${y})`} fill={r.dot} />)
-  return <g><rect x={-900} y={-900} width={w + 1800} height={900 + floor} fill={r.wall} />{dots}<rect x={-900} y={floor} width={w + 1800} height={h + 900} fill={r.floor} />{[34, 84, 148, 226].map((d) => <path key={d} d={`M-900 ${floor + d} H${w + 900}`} stroke={r.line} strokeWidth={2} opacity={0.6} />)}<rect x={-900} y={floor - 12} width={w + 1800} height={14} fill="#FFFDF8" {...line} /></g>
+  for (let y = 20 - 440, i = 0; y < floor - 30; y += 46, i++) for (let x = (i % 2 ? 30 : 0) - 600; x < w + 600; x += 60) dots.push(<path key={`${x},${y}`} d={heartPath(11)} transform={`translate(${x} ${y})`} fill={wallpaper.dot} />)
+  return <g><rect x={-900} y={-900} width={w + 1800} height={900 + floor} fill={wallpaper.bg} />{dots}<rect x={-900} y={floor} width={w + 1800} height={h + 900} fill={r.floor} />{[34, 84, 148, 226].map((d) => <path key={d} d={`M-900 ${floor + d} H${w + 900}`} stroke={r.line} strokeWidth={2} opacity={0.6} />)}<rect x={-900} y={floor - 12} width={w + 1800} height={14} fill="#FFFDF8" {...line} /></g>
 }
