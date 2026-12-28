@@ -28,7 +28,7 @@ function App() {
   switch (page) {
     case 'studio': return <Suspense fallback={<p>Đang mở phòng 3D…</p>}><Studio /></Suspense>
     case 'choi-chung': case 'phong': case 'may-chu': return <Suspense fallback={<p>Đang mở sảnh…</p>}><Online page={page} code={id} /></Suspense>
-    case 'man': return LEVEL.has(Number(id)) ? <Play key={id} id={Number(id)} /> : <Levels />
+    case 'man': return LEVEL.has(Number(id)) && Number(id) < 1000 ? <Play key={id} id={Number(id)} /> : <Levels />
     case 'trang-tri': return <DecorRoute id={id} />
     case 'tu-do': return <Dress />
     case 'thu-moi': { const i = INVITES.find((x) => x.id === id); return i ? <Dress key={i.id} invite={i} /> : <Invites /> }

@@ -7,9 +7,11 @@ import { COSMETIC } from '../data/cosmetics'
 import { LEVEL, LEVELS } from '../data/levels'
 import { LEVEL_REWARDS } from '../data/rewards'
 import { INSIDE, levelPlan, SHELF, TIER, type Plan } from '../engine/plan'
-import { cells, check, compartmentLabel, hint, pieces, type Placement } from '../engine/rules'
+import { OLD } from '../engine/studio'
+import { cells, check, hint, pieces, type Placement } from '../engine/rules'
 import { play } from '../ui/audio'
-import { Btn, Dialog, keepPhoto, RewardList, snapNow } from '../ui/common'
+import { feastName } from '../engine/feast'
+import { Btn, Dialog, keepPhoto, RewardList, snapNow, unfold } from '../ui/common'
 import { Stage, type Good, type Held, type Target } from '../ui/Stage'
 import { levelSheet, Pinned } from '../ui/Pinned'
 import { getSave, go, update, useSave } from '../ui/store'
@@ -18,11 +20,12 @@ import './studio.css'
 
 /** Màn theo mẫu trên tủ 3D. Luật, gợi ý và quà không đổi; ở đây chỉ đổi mã món sang mã ô của tủ. */
 export function Play({ id }: { id: number }) {
-  const level = LEVEL.get(id)!
+  // Ván dở của đề bản trước được chơi nốt bằng đúng đề đó.
+  const [no] = useState(() => (getSave().drafts[OLD + id] ? OLD + id : id)), level = LEVEL.get(no)!
   const list = useMemo(() => pieces(level), [level])
   const all = useMemo(() => cells(level), [level])
   const save = useSave()
-  const [placement, setPlacement] = useState<Placement>(() => getSave().drafts[id] ?? {})
+  const [placement, setPlacement] = useState<Placement>(() => getSave().drafts[no] ?? {})
   const [held, hold] = useState<Held | null>(null)
   const [msg, setMsg] = useState(level.note)
   const [glow, setGlow] = useState<string | null>(null), [asked, ask] = useState(false)
@@ -35,15 +38,7 @@ export function Play({ id }: { id: number }) {
 
   // Mã số của món là thứ tự trong danh sách bản sao, nên hai món cùng mẫu vẫn là hai món khác nhau.
   const cellNo = useMemo(() => new Map(all.map((c, i) => [c.id, i])), [all])
-  const plan = useMemo<Plan>(() => {
-    const labels: NonNullable<Plan['labels']> = []
-    if (level.rule === 'zones') for (const c of all) {
-      const text = compartmentLabel(level, c), last = labels.at(-1)
-      if (last && last.tier === c.row && last.text === text) last.to = c.col
-      else labels.push({ tier: c.row, from: c.col, to: c.col, of: level.solution[c.row].length, text })
-    }
-    return { ...levelPlan(level), room: getSave().room, labels }
-  }, [level, all])
+  const plan = useMemo<Plan>(() => ({ ...levelPlan(level), room: getSave().room }), [level])
   const items = useMemo<Item[]>(() => list.flatMap((p, i) => (placement[p.id] ? [{ id: i, model: p.model, cell: cellNo.get(placement[p.id])! }] : [])), [list, placement, cellNo])
   const goods = useMemo<Good[]>(() => { const m = new Map<string, Good>(); list.forEach((p, i) => { if (placement[p.id]) return; const g = m.get(p.model); if (g) g.n!++; else m.set(p.model, { id: i, model: p.model, name: COSMETIC.get(p.model)!.name, n: 1 }) }); return [...m.values()] }, [list, placement])
   const nameOf = (n: number) => COSMETIC.get(list[n].model)!.name
@@ -54,7 +49,7 @@ export function Play({ id }: { id: number }) {
   const commit = (next: Placement, undoing = false) => {
     if (!undoing) setPast((l) => [...l.slice(-99), placement])
     setPlacement(next); hold(null); setGlow(null); setMsg(level.note)
-    update((s) => ({ drafts: { ...s.drafts, [id]: next } }))
+    update((s) => ({ drafts: { ...s.drafts, [no]: next } }))
   }
   const undo = () => { const last = past.at(-1); if (last) { setPast(past.slice(0, -1)); play('back'); commit(last, true) } }
   const finish = () => {
@@ -62,7 +57,7 @@ export function Play({ id }: { id: number }) {
     hold(null); setGlow(null)
     if (!r.ok) { play('tap'); setMsg(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); return }
     const first = !getSave().done.includes(id)
-    update((s) => { const { [id]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done } })
+    update((s) => { const { [no]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done } })
     if (first) keepPhoto({ type: 'shelf', title: level.title, layout: levelLayout(level, placement) }, flat ? undefined : snapNow('tu'))
     setLocked(true); setMsg('Đẹp quá! Mochi thích lắm!')
     if (!flat) world().party()
@@ -94,12 +89,12 @@ export function Play({ id }: { id: number }) {
         <h1><small>Màn {String(id).padStart(2, '0')}</small> {level.title}</h1>
         <strong className="tally" aria-label={`Đã đặt ${items.length} trên ${all.length}`}>{items.length}/{all.length}</strong>
       </header>
-      <Stage plan={plan} items={items} goods={goods} epoch={`man:${id}`} held={held} onHeld={hold} modelOf={(n) => list[n].model} nameOf={nameOf} send={send} locked={locked} hint={glow ? cellNo.get(glow)! : null} calm={save.settings.calm} flat={flat} onFlat={setFlat} pins={pins}
+      <Stage plan={plan} items={items} goods={goods} epoch={`man:${no}`} held={held} onHeld={hold} modelOf={(n) => list[n].model} nameOf={nameOf} send={send} locked={locked} hint={glow ? cellNo.get(glow)! : null} calm={save.settings.calm} flat={flat} onFlat={setFlat} pins={pins}
         sample={(v) => <Pinned sheet={sheet} v={v} id={`man${id}`} onBig={() => setSample(true)} />}
         empty={<p className="empty">{locked ? 'Kệ xong rồi!' : 'Giỏ đã trống. Bấm Kiểm tra khi bạn thấy ổn nhé.'}</p>}
         line={
           <section className="sayline">
-            <span aria-live="polite"><small>{sheet.rule}</small><b>{held ? `${nameOf(held.id)}. Chạm chỗ trống để đặt.` : msg}</b></span>
+            <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{sheet.rule}</small><b>{held ? `${nameOf(held.id)}. Chạm chỗ trống để đặt.` : msg}</b></span>
             <Btn icon="undo" label="Hoàn tác" bare disabled={locked || !past.length} onClick={undo} />
             {held?.from != null && <button onClick={() => send(held, 'bag')}>Cất đi</button>}
             {held?.from == null && <Btn icon="hint" label="Gợi ý" bare disabled={locked} onClick={askHint} />}
@@ -116,7 +111,7 @@ export function Play({ id }: { id: number }) {
       {win && (
         <Dialog title="Xếp xong rồi!" onClose={() => go('man')}>
           <div className="flash photo"><ShelfShot big layout={levelLayout(level, placement)} /><MochiIcon pose="clap" /></div>
-          {win.first ? <><p>Quà cho bạn đây. Ảnh kệ đã nằm trong album.</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bạn đã nhận quà của màn này rồi.</p>}
+          {win.first ? <><p>Quà cho bạn đây. Ảnh kệ đã nằm trong album. Phòng tiệc của Mây có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bạn đã nhận quà của màn này rồi.</p>}
           <div className="row end">
             <Btn label="Mang sang góc trang trí" onClick={() => { const l = levelLayout(level, placement); update((s) => ({ layouts: [l, ...s.layouts], favorite: s.favorite ?? l.id })); go(`trang-tri/${l.id}`) }} />
             {next ? <Btn icon="play" kind="main" label="Màn tiếp theo" onClick={() => go(`man/${next.id}`)} /> : <Btn kind="main" label="Về phòng" onClick={() => go('')} />}

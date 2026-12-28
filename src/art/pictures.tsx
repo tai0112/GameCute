@@ -35,7 +35,7 @@ export function shootShelf(plan: Plan, items: Item[], outline: boolean, w: numbe
     const c = f.slots[x.cell], s = x.at ?? { x: c.x, y: c.y, z: 0, s: Math.min(1, (c.w * 0.98) / Math.max(shapeOf(x.model).w, 0.6)), r: 0 }, cos = Math.cos(s.r), sin = Math.sin(s.r)
     for (const p of shapeOf(x.model).parts) put(p.geo, outline ? '#7a5470' : p.color, s.x + (p.at[0] * cos + p.at[2] * sin) * s.s, s.y + p.at[1] * s.s, s.z + (-p.at[0] * sin + p.at[2] * cos) * s.s, p.size[0] * s.s, p.size[1] * s.s, p.size[2] * s.s, outline ? 'matte' : p.finish, p.rx, s.r, p.rz)
   } })
-  const top = f.top + 1.1, low = -1.9, high = top - low, wide = f.width + 0.7, k = Math.max(wide / w, high / h)
+  const top = f.top + (plan.look ? 1.9 : 1.1), low = -1.9, high = top - low, wide = f.width + 0.7, k = Math.max(wide / w, high / h)
   const pic = shoot(scene, lens(0, (top + low) / 2, 0, k * w, k * h, 0, 0.12), w, h, null).toDataURL('image/png')
   for (const p of [body, goods]) p.dispose(); lining.dispose(); scene.remove(group)
   return pic

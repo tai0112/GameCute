@@ -4,6 +4,7 @@ import {
   type Action, type Badge, type Config, type MatchView, type Op, type OpAck, type Grade, type Phase, type Progress, type ShopAction, type Rank, type Result, type RoomView, type ToClient,
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
+import { puzzle } from '../src/engine/studio'
 import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
@@ -33,6 +34,8 @@ export const cleanBadge = (v: unknown): Badge => (typeof v === 'string' && Objec
 export const clockText = (ms: number) => `${Math.floor(ms / 60_000)}:${((ms % 60_000) / 1000).toFixed(2).padStart(5, '0').replace('.', ',')}`
 
 /** Một phòng chơi. Mọi quyết định dựa trên `now` được truyền vào nên kiểm thử được bằng đồng hồ giả. */
+/** Món bày sẵn trong đề không tính điểm cho ai. */
+const gifts = (level: number) => (level ? puzzle(level).start.filter((x) => x !== null).length : 0)
 export class Room {
   phase: Phase = 'lobby'
   config: Config = { mode: 'coop', size: 1, level: 1 }
@@ -206,7 +209,7 @@ export class Room {
     }))
   }
   /** Điểm thật, chỉ tính khi chốt ván hoặc bấm Kiểm tra. */
-  private score(p: Player) { return p.bank + grade(p.table.level, p.table.board).right }
+  private score(p: Player) { return p.bank + Math.max(0, grade(p.table.level, p.table.board).right - gifts(p.table.level)) }
   op(seat: number, raw: unknown, now: number): OpAck {
     const o = (raw ?? {}) as Partial<Op>
     const m = this.match, p = m?.players.get(seat)
@@ -250,7 +253,7 @@ export class Room {
     if (m.shared) this.wire.all('graded', { match: m.id, by: seat, grade: g })
     if (g.ok) {
       if (m.config.mode === 'blitz') {
-        p.bank += g.total; p.round++
+        p.bank += g.total - gifts(p.table.level); p.round++
         p.table = newTable(m.levels[p.round % m.levels.length], m.config.size)
         this.wire.to(seat, 'round', { match: m.id, round: p.round, level: p.table.level })
         this.dirty = true

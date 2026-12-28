@@ -29,6 +29,8 @@ Khi phát triển, chạy `npm run build:server && npm run lan:start` ở một 
 
 20 màn xếp theo mẫu (2 chương), 110 thử thách phòng 3D, 30 màn đi chợ, 48 mẫu mỹ phẩm, 53 món thời trang, 3 bộ dáng phối sẵn cho Mây, 5 thư mời, 4 kiểu kệ và 2 chủ đề phòng. Kế hoạch đầy đủ ở `docs/ke-hoach.md`.
 
+Danh sách đủ 160 màn và ảnh thu nhỏ: [docs/160-MAN.md](docs/160-MAN.md).
+
 ## Cấu trúc
 
 | Thư mục | Nội dung |
@@ -49,6 +51,8 @@ Thêm một mục vào `src/data/levels.ts` và phần quà vào `src/data/rewar
 - `rule: 'zones'`: mỗi vùng ô nhận món theo loại, bộ hoặc kiểu nắp. Chấp nhận mọi cách xếp thỏa điều kiện.
 
 Bài kiểm tra sẽ báo ID không tồn tại, lời giải sai, món quá to, quà trùng và thư mời không thể hoàn thành.
+
+Màn Phòng 3D nằm ở `src/data/stages.ts`, mỗi màn vài dòng mô tả tầng; cách viết ghi ở đầu `src/engine/design.ts`. Màn đi chợ nằm ở `shared/fairs.ts`.
 
 ## Bản lưu
 

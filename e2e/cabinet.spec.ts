@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
 import { inWorld, more, page as turnTo } from './tools'
-import { hintCell, modelOf, puzzle } from '../src/engine/studio'
+import { grade, hintCell, modelOf, puzzle } from '../src/engine/studio'
 
 const errors: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -39,33 +39,33 @@ async function drag(p: Page, from: { x: number; y: number }, to: { x: number; y:
 }
 const middle = async (p: Page, model: string) => { const b = (await (await turnTo(p, model)).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
 
-for (const level of [1, 5, 6, 100, 101, 106]) test(`màn ${level}: không lộ đáp án, đặt sai được, tải lại giữ nguyên, Kiểm tra chỉ báo số`, async ({ page }) => {
+for (const level of [1, 5, 14, 100, 101, 106]) test(`màn ${level}: không lộ đáp án, đặt sai được, tải lại giữ nguyên, Kiểm tra chỉ báo số`, async ({ page }) => {
   await open(page, level)
   const g = puzzle(level), n = g.target.length
   await expect(page.locator('.goods3 [aria-pressed=true]')).toHaveCount(0)
-  const id = 0, model = modelOf(level, id), wrong = g.target.findIndex((_, i) => i < 24 && !g.fits(i, model)), shot = () => canvas(page).evaluate((c) => (c as unknown as Hook).stats().things)
+  const id = g.bag.findIndex((_, i) => !g.start.includes(i)), model = modelOf(level, id), start = g.start.filter((x) => x !== null).length, wrong = g.target.findIndex((_, i) => i < 24 && g.start[i] === null && grade(level, g.start.map((x, k) => (k === i ? id : x))).right === start), shot = () => canvas(page).evaluate((c) => (c as unknown as Hook).stats().things)
   await (await turnTo(page, model)).click()
   // Chọn món không làm hiện vị trí, tên khoang hay dấu sao nào.
   await expect(say(page)).toContainText(COSMETIC.get(model)!.name)
   await expect(say(page)).not.toContainText(/tầng \d|vị trí|ô \d/i)
   await expect(page.getByText('✦')).toHaveCount(0)
-  expect(await shot()).toBe(0)
+  expect(await shot()).toBe(start)
   const at = await spot(page, wrong)
   await page.mouse.click(at.x, at.y)
-  await count(page, `1/${n}`)
+  await count(page, `${start + 1}/${n}`)
   await expect(say(page)).not.toContainText(/cần|sai/i)
   await page.waitForTimeout(500)
   await page.reload(); await canvas(page).waitFor(); await page.waitForTimeout(500)
-  await count(page, `1/${n}`)
+  await count(page, `${start + 1}/${n}`)
   expect((await board(page, level))[wrong]).not.toBeNull()
   // Tải lại thì món đứng yên, không diễn hoạt lại.
   expect((await peek(page, (await board(page, level))[wrong]!))!.move).toBe('still')
   await page.getByRole('button', { name: 'Kiểm tra' }).click()
-  await expect(say(page)).toHaveText(`Đúng 0 món, còn ${n} món sai hoặc thiếu.`)
+  await expect(say(page)).toHaveText(`Đúng ${start} món, còn ${n - start} món sai hoặc thiếu.`)
   // Gợi ý: lần đầu chỉ nói quy tắc, lần hai chỉ một vị trí trong hai giây.
   await page.getByRole('button', { name: 'Gợi ý' }).click()
-  await expect(say(page)).toContainText('Mỗi vị trí cần')
-  const other = modelOf(level, 1)
+  await expect(say(page)).toContainText(g.parts[0].note)
+  const other = modelOf(level, g.bag.findIndex((_, i) => i !== id && !g.start.includes(i)))
   await (await turnTo(page, other)).click()
   await page.getByRole('button', { name: 'Gợi ý' }).click()
   await expect(say(page)).toContainText('vị trí đang sáng')

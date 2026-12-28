@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CosmeticIcon } from '../art/Cosmetic'
-import { ShelfShot, WearShot } from '../art/pictures'
+import { PlanShot, ShelfShot, WearShot } from '../art/pictures'
 import { PrincessPicture } from '../art/Princess'
 import { ShelfPicture } from '../art/Shelf'
 import { useThumbs } from '../art/thumbs'
-import { world } from '../art/world'
+import { world, type Item } from '../art/world'
 import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS } from '../data/fashion'
 import type { Reward } from '../data/rewards'
 import { ROOMS, SHELVES } from '../data/shelves'
 import { decorItems, decorPlan } from '../engine/decor'
 import { ASSETS, uid, type Photo, type View3 } from '../engine/save'
+import { studioPlan } from '../engine/plan'
+import { modelOf, type Board } from '../engine/studio'
 import { RoomPicture } from '../screens/RoomScene'
 import { play } from './audio'
 import { dataPng, savePng } from './files'
@@ -64,27 +66,30 @@ export function PhotoArt({ photo, image }: { photo: Photo; image?: string }) {
   if (src) return <img className="photo3" src={src} alt={photo.title} />
   if (src === undefined) return <img className="photo3" alt={photo.title} />
   if (photo.type === 'shelf') return photo.view ? <ShelfShot big layout={photo.layout} /> : <ShelfPicture layout={photo.layout} title={photo.title} />
+  if (photo.type === 'man') { const s = standing(photo.level, photo.board); return <PlanShot plan={s.plan} items={s.items} alt={photo.title} spare={<span />} /> }
   if (photo.type === 'outfit') return <PrincessPicture outfit={photo.outfit} backdrop={photo.backdrop} />
   return <RoomPicture room={photo.room} shelf={photo.layout} outfit={photo.outfit} />
 }
 export type Shot = Photo extends infer P ? (P extends Photo ? Omit<P, 'id' | 'at' | 'view'> : never) : never
 export interface Snap { image: string; view: View3 }
 /** Chụp đúng góc đang thấy và nhớ đủ để mở lại cảnh. Máy không có 3D thì trả về undefined. */
-export function snapNow(scene: View3['scene'], pose = 0): Snap | undefined {
+export function snapNow(scene: View3['scene'], pose = 0, feast?: number[]): Snap | undefined {
   try {
     const w = world(), tall = w.orbit.W < w.orbit.H, r = (n: number) => Math.round(n * 1e4) / 1e4, a = w.where()
-    return { image: w.photo(tall && scene !== 'phong' ? 900 : 1200, tall && scene !== 'phong' ? 1125 : 960).toDataURL('image/jpeg', 0.92), view: { scene, aim: { yaw: r(a.yaw), pitch: r(a.pitch), x: r(a.x), y: r(a.y), z: r(a.z), span: r(a.span) }, turn: r(w.turned), pose, assets: ASSETS, room: getSave().room } }
+    return { image: w.photo(tall && scene !== 'phong' ? 900 : 1200, tall && scene !== 'phong' ? 1125 : 960).toDataURL('image/jpeg', 0.92), view: { scene, aim: { yaw: r(a.yaw), pitch: r(a.pitch), x: r(a.x), y: r(a.y), z: r(a.z), span: r(a.span) }, turn: r(w.turned), pose, assets: ASSETS, room: getSave().room, ...(scene === 'phong' && feast ? { feast } : {}) } }
   } catch { return undefined }
 }
-export function useSnap(scene: View3['scene'], pose = 0) { const [snap, set] = useState<Snap>(); return [snap, () => set(snapNow(scene, pose))] as const }
+export function useSnap(scene: View3['scene'], pose = 0, feast?: number[]) { const [snap, set] = useState<Snap>(); return [snap, () => set(snapNow(scene, pose, feast))] as const }
 export function keepPhoto(shot: Shot, snap?: Snap) {
   const id = uid()
   if (snap) putImage(id, snap.image)
   update((s) => ({ album: [{ ...shot, ...(snap ? { view: snap.view } : {}), id, at: Date.now() } as Photo, ...s.album] }))
 }
+/** Tủ của một màn phòng 3D với những món đang đứng trên đó. */
+export const standing = (level: number, board: Board) => ({ plan: studioPlan(level, 0), items: board.flatMap((id, cell): Item[] => (id === null ? [] : [{ id, model: modelOf(level, id), cell }])) })
 /** Mở lại cảnh của một ảnh, đúng góc máy và tư thế đã chụp, rồi xoay tiếp được. */
 function Reopen({ photo, onFail }: { photo: Photo; onFail: () => void }) {
-  const v = photo.view!, layout = photo.type === 'outfit' ? null : photo.layout, plan = useMemo(() => decorPlan(layout, v.room), [layout, v.room]), items = useMemo(() => (layout ? decorItems(layout) : []), [layout])
+  const v = photo.view!, layout = photo.type === 'outfit' || photo.type === 'man' ? null : photo.layout, { plan, items } = useMemo(() => (photo.type === 'man' ? standing(photo.level, photo.board) : { plan: decorPlan(layout, v.room, v.feast), items: layout ? decorItems(layout) : [] }), [photo])
   return <div className="reopen"><Scene base={v.scene} plain start={{ aim: v.aim, turn: v.turn }} label={`${photo.title}, xem lại trong 3D`} calm={getSave().settings.calm} onFail={onFail} show={{ plan, items, epoch: `anh:${photo.id}`, pose: v.pose, still: true, set: photo.type === 'outfit' ? photo.backdrop : null, ...(photo.type === 'shelf' ? {} : { outfit: photo.outfit }) }} /></div>
 }
 
@@ -109,3 +114,5 @@ export function PhotoDialog({ shot, onClose, saved, onDelete, snap }: { shot: Sh
     </Dialog>
   )
 }
+/** Lời dặn dài bị gọn còn hai dòng trên máy nhỏ; chạm vào để đọc hết, chạm lần nữa để gọn lại. */
+export const unfold = (e: { currentTarget: HTMLElement }) => { e.currentTarget.toggleAttribute('data-full') }

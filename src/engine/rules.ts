@@ -12,7 +12,7 @@ export const cells = (level: Level): Cell[] => level.solution.flatMap((r, row) =
 /** Danh sách món của màn, trộn cố định theo mã màn để giỏ không lộ lời giải. */
 export function pieces(level: Level): Piece[] {
   const list = level.solution.flatMap((r, row) => r.map((model, col) => ({ id: `m${cellId(row, col)}`, model })))
-  let seed = level.id * 7919 + 13
+  let seed = (level.id % 1000) * 7919 + 13
   for (let i = list.length - 1; i > 0; i--) {
     seed = (seed * 1103515245 + 12345) % 2147483648
     const j = Math.floor((seed / 2147483648) * (i + 1))

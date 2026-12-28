@@ -1,10 +1,10 @@
-import { cellsOf, isItem, type Board } from '../src/engine/studio'
+import { blank, isItem, type Board } from '../src/engine/studio'
 import type { Action, Change, Reason } from './protocol'
 
 export interface Table { level: number; board: Board; owners: (number | null)[]; rev: number }
 export function newTable(level: number, size: number): Table {
-  const n = cellsOf(level, size)
-  return { level, board: Array<null>(n).fill(null), owners: Array<null>(n).fill(null), rev: 0 }
+  const board = blank(level, size)
+  return { level, board, owners: board.map(() => null), rev: 0 }
 }
 export const placed = (t: Pick<Table, 'board'>) => t.board.reduce<number>((n, v) => n + (v === null ? 0 : 1), 0)
 

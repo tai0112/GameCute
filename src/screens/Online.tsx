@@ -5,8 +5,8 @@ import { encodeLook, readLook } from '../../shared/look'
 import { createParty } from '../art/party'
 import { DollShot } from '../art/pictures'
 import { LOOKS } from '../data/fashion'
-import { baysOf, CAP, nameOf, SIZES } from '../engine/studio'
-import { tierName, tierOf } from '../../shared/market'
+import { baysOf, CAP, SIZES } from '../engine/studio'
+import { fairOf, tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
 import { Btn } from '../ui/common'
 import { getSave, go, useSave } from '../ui/store'
@@ -205,7 +205,7 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
           <div className="picks">
             {c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
-            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {c.mode === 'market' ? `${tierName(n)} · ${tierOf(n).lines} dòng` : `${nameOf(n)} · ${puzzle(n).target.length} món`}</option>)}</select></label>}
+            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {c.mode === 'market' ? `${fairOf(n).title} · ${tierName(n)}, ${tierOf(n).lines} dòng` : `${puzzle(n).title} · ${puzzle(n).target.length} món`}</option>)}</select></label>}
           </div>
           {c.mode === 'market' ? <p>Mọi người cùng danh sách và cùng số tiền. Lấy nhầm thì trả lại được, chỉ thanh toán ở quầy.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
         </section>

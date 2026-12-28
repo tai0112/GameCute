@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { LEVELS } from '../data/levels'
 import { ROOMS, type RoomTheme } from '../data/shelves'
 import { parseSave, newSave } from '../engine/save'
+import { FEAST_ALL, feastOf } from '../engine/feast'
 import { syncMusic } from '../ui/audio'
 import { Btn, Confirm, Dialog, PhotoDialog, useSnap } from '../ui/common'
 import { download } from '../ui/files'
@@ -17,10 +18,10 @@ const DOORS = [['guong', 'Xếp theo mẫu', 'man'], ['tu', 'Tự trang trí', '
 export function Home() {
   const s = useSave()
   const [open, setOpen] = useState<'settings' | 'photo' | null>(null)
-  const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, plan = useMemo(() => decorPlan(shelf, s.room), [shelf, s.room]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
-  const [flat, setFlat] = useState(false), [snap, take] = useSnap('phong', 1)
+  const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, feast = useMemo(() => feastOf(s), [s.done, s.fairs, s.studio.stars]), plan = useMemo(() => decorPlan(shelf, s.room, feast), [shelf, s.room, feast]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
+  const [flat, setFlat] = useState(false), [snap, take] = useSnap('phong', 1, feast)
   // Tiếp tục màn đang dở; nếu đã xong thì tới màn chưa qua kế tiếp.
-  const next = !s.done.includes(s.lastLevel) || s.drafts[s.lastLevel] ? s.lastLevel : LEVELS.find((l) => !s.done.includes(l.id))?.id
+  const next = !s.done.includes(s.lastLevel) || s.drafts[s.lastLevel] || s.drafts[1000 + s.lastLevel] ? s.lastLevel : LEVELS.find((l) => !s.done.includes(l.id))?.id
   return (
     <main className="home">
       <h1 className="sr">bbisummer princes, căn phòng nhỏ của công chúa</h1>
@@ -28,7 +29,7 @@ export function Home() {
         : <Scene base="phong" plain label="Căn phòng 3D của Mây. Phím mũi tên để xoay, cộng và trừ để phóng." calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onFail={() => setFlat(true)}
           pins={DOORS.map(([id, name, to]) => ({ id, at: doorAt(plan, id), node: <button type="button" className="tagbtn" onClick={() => go(to)}>{name}</button> }))}
           onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />}
-      <div className="hud"><strong className="logo">bbisummer princes</strong><span className="grow" /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { if (!flat) take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
+      <div className="hud"><strong className="logo">bbisummer princes{feast.length > 0 && <small>Buổi tiệc của Mây · {feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { if (!flat) take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue"><Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} /><Btn label="Phòng 3D" onClick={() => go('studio')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
       {open === 'photo' && <PhotoDialog snap={flat ? undefined : snap} shot={{ type: 'room', title: 'Căn phòng của Mây', layout: shelf, outfit: s.outfit, room: s.room }} onClose={() => setOpen(null)} />}

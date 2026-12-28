@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COSMETIC } from '../data/cosmetics'
-import { CAP, cellsOf, grade, hintCell, LAST, MAX, modelOf, nameOf, puzzle, SIZES, baysOf, type Board } from '../engine/studio'
+import { BAY_NAMES, blank, CAP, cellsOf, grade, hintCell, LAST, MAX, modelOf, nameOf, OLD, partAt, puzzle, SIZES, baysOf, type Board } from '../engine/studio'
 import type { Action } from '../../shared/protocol'
 import { apply, inverse, judge } from '../../shared/table'
 import { getSave, go, update, useSave } from '../ui/store'
-import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
+import { HowTo, Sample } from '../ui/guide'
+import { Booth } from '../ui/Booth'
+import { unfold } from '../ui/common'
+import { feastName } from '../engine/feast'
 import { More } from '../ui/More'
 import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
 import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
+import { CHAPTER_STORY } from '../data/stages'
+import { world } from '../art/world'
 import { play } from '../ui/audio'
 import './studio.css'
 
@@ -22,9 +27,11 @@ export default function Studio() {
   const [msg, say] = useState(''), [held, hold] = useState<Held | null>(null), [flat, setFlat] = useState(false)
   const [past, setPast] = useState<Action[]>([]), [round, again] = useState(0)
   const [asked, ask] = useState(false), [hint, point] = useState<number | null>(null)
+  const [shooting, shoot] = useState(false)
   const stage = useRef<StageApi>(null)
-  const level = free ? 0 : s.level, g = level ? puzzle(level) : null, cells = cellsOf(level, s.size)
-  const board = useMemo<Board>(() => (free ? s.free.slice(0, cells) : (s.drafts[level] ?? Array<null>(cells).fill(null))), [free, s.free, s.drafts, level, cells])
+  // Ván dở từ bản trước chơi tiếp bằng đúng đề cũ; chơi lại hoặc bỏ dở thì sang đề mới.
+  const level = free ? 0 : s.drafts[OLD + s.level] ? OLD + s.level : s.level, g = level ? puzzle(level) : null, cells = cellsOf(level, s.size)
+  const board = useMemo<Board>(() => (free ? s.free.slice(0, cells) : (s.drafts[level] ?? blank(level, s.size))), [free, s.free, s.drafts, level, cells])
   const done = !free && s.sealed.includes(level), count = board.filter((x) => x !== null).length
   const plan = useMemo(() => studioPlan(level, cells), [level, cells])
   const now = stillHeld(held, level, board), model = now ? modelOf(level, now.id) : null
@@ -35,7 +42,10 @@ export default function Studio() {
 
   function write(next: Board) {
     if (free) save({ free: [...next, ...getSave().studio.free.slice(next.length)] })
-    else save({ drafts: { ...getSave().studio.drafts, [level]: next }, sealed: getSave().studio.sealed.filter((n) => n !== level) })
+    else {
+      const now = getSave().studio, was = now.drafts[level] ?? blank(level, 0), touched = new Set(next.flatMap((x, i) => (x === was[i] ? [] : [partAt(level, i)])))
+      save({ drafts: { ...now.drafts, [level]: next }, sealed: now.sealed.filter((n) => n !== level), parts: { ...now.parts, [level]: (now.parts[level] ?? []).filter((b) => !touched.has(b)) } })
+    }
   }
   function act(a: Action, undoing = false) {
     if (done) return false
@@ -50,22 +60,26 @@ export default function Studio() {
   function check() {
     const r = grade(level, board)
     hold(null)
-    if (!r.ok) { say(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); play('tap'); return }
+    save({ parts: { ...s.parts, [level]: r.parts } })
+    if (!r.ok) { say(`${g!.parts.length > 1 && r.parts.length ? `Khoang ${r.parts.map((k) => BAY_NAMES[k]).join(', ')} xong rồi! ` : ''}Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); play('tap'); return }
     if (done) return
-    save({ sealed: [...s.sealed, level], stars: s.stars.includes(level) ? s.stars : [...s.stars, level] })
-    play('win')
+    save({ sealed: [...s.sealed, level], stars: s.stars.includes(g!.level) ? s.stars : [...s.stars, g!.level] })
+    play('win'); if (!flat) world().party()
   }
   function help() {
-    if (!asked) { ask(true); say(RULE_TEXT[g!.rule]); return }
+    if (!asked) { ask(true); say(g!.parts[Math.max(0, stage.current?.at() ?? 0)].note); return }
     if (!model) { say('Chọn một món trước, rồi bấm Gợi ý để xem một vị trí.'); return }
     const i = hintCell(level, board, model)
-    if (i === undefined) { say('Các vị trí hợp với món này đã đủ rồi.'); return }
-    stage.current?.bay(Math.floor(i / CAP)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
+    if (i === undefined) { say(g!.extra ? 'Món này không cần tới, cứ để lại trong giỏ.' : 'Các vị trí hợp với món này đã đủ rồi.'); return }
+    stage.current?.bay(partAt(level, i)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
   }
+  /** Chơi lại luôn dùng đề mới. Sao đã có vẫn giữ. */
+  function fresh() { const { [level]: _, ...drafts } = s.drafts, { [level]: __, ...parts } = s.parts; save({ drafts, parts, sealed: s.sealed.filter((n) => n !== level) }); again(round + 1) }
   const table = useBoard(level, board, act)
-  const title = done ? 'Tủ xinh quá! Bạn đã hoàn thành màn này.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : free ? 'Bày thế nào cũng được' : 'Xếp theo bảng Mẫu nhé')
-  const sheet3 = useMemo(() => (level ? studioSheet(level, RULE_TEXT[puzzle(level).rule]) : null), [level])
+  const title = done ? `Tủ xinh quá! Phòng tiệc của Mây có thêm một ${feastName(100 + g!.level)}.` : msg || (model ? `${COSMETIC.get(model)!.name}${g?.label(model) && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : free ? (count ? 'Bày thế nào cũng được' : 'Kéo thẳng món lên kệ') : count === g!.start.filter((x) => x !== null).length ? (level > OLD ? 'Kéo thẳng món lên kệ' : g!.level % 10 === 1 ? CHAPTER_STORY[Math.floor((g!.level - 1) / 10)] : g!.parts[0].note) : g!.extra ? `Xếp theo bảng Mẫu. Giỏ có ${g!.extra} món dư.` : 'Xếp theo bảng Mẫu nhé')
+  const sheet3 = useMemo(() => (level ? studioSheet(level) : null), [level])
   const next = () => save({ level: s.level === MAX || s.level === LAST ? 1 : s.level + 1 })
+  if (shooting && done) return <Booth level={level} board={board} onClose={() => shoot(false)} onFail={() => { shoot(false); setFlat(true) }} />
   return (
     <main className="studio solo">
       <header>
@@ -74,8 +88,8 @@ export default function Studio() {
           <select aria-label="Cỡ phòng" value={s.size} onChange={(e) => save({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select>
         ) : (
           <select aria-label="Chọn màn" value={s.level} onChange={(e) => save({ level: +e.target.value })}>
-            {[['100 màn', 1, MAX], ['Tủ lớn, tùy chọn', MAX + 1, LAST]].map(([name, a, b]) => (
-              <optgroup key={name} label={name as string}>{Array.from({ length: +b - +a + 1 }, (_, j) => +a + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {nameOf(n)}{n > MAX ? ` · ${puzzle(n).target.length} món` : ''}</option>)}</optgroup>
+            {[...Array.from({ length: 10 }, (_, c) => [nameOf(c * 10 + 1), c * 10 + 1, c * 10 + 10]), ['Tủ lớn, tùy chọn', MAX + 1, LAST]].map(([name, a, b]) => (
+              <optgroup key={name} label={name as string}>{Array.from({ length: +b - +a + 1 }, (_, j) => +a + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {puzzle(n).title}{n > MAX ? ` · ${puzzle(n).target.length} món` : ''}</option>)}</optgroup>
             ))}
           </select>
         )}
@@ -83,16 +97,17 @@ export default function Studio() {
         <More>
           <div className="seg2"><button aria-pressed={!free} onClick={() => setFree(false)}>Thử thách</button><button aria-pressed={free} onClick={() => setFree(true)}>Tự do</button></div>
           <button onClick={() => setSheet('howto')}>Cách xếp</button>
+          {level > OLD && <button onClick={fresh}>Đổi sang đề mới</button>}
           <span className="hearts" aria-label={`Mochi đã tặng ${s.hearts} tim`}>♥ {s.hearts}</span>
         </More>
       </header>
       <Stage
         api={stage} plan={plan} {...table} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={done}
-        sample={sheet3 ? (v) => <Pinned sheet={sheet3} v={v} id={`${level}`} onBig={() => setSheet('sample')} /> : undefined}
+        sample={sheet3 ? (v) => <Pinned sheet={sheet3} v={v} id={`${level}`} onBig={() => setSheet('sample')} ok={done ? undefined : s.parts[level]} /> : undefined}
         hint={hint} calm={settings.calm} flat={flat} onFlat={setFlat}
         line={
           <section className="sayline">
-            <span aria-live="polite"><small>{free ? 'Phòng của Mây' : g!.rule}</small><b>{title}</b></span>
+            <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{free ? 'Phòng của Mây' : level > OLD ? `${g!.rule} · ván đang dở, đề cũ` : `${nameOf(g!.level)} · ${g!.title}`}</small><b>{title}</b></span>
             {!done && <button aria-label="Hoàn tác" disabled={!past.length} onClick={undo}>↶</button>}
             {!done && now?.from != null && <button onClick={() => { act({ kind: 'store', item: now.id, from: now.from! }); hold(null) }}>Cất đi</button>}
             {!done && !free && now?.from == null && <button onClick={help}>Gợi ý</button>}
@@ -101,7 +116,8 @@ export default function Studio() {
         }
         foot={done ? (
           <footer className="after">
-            <button onClick={() => { const { [level]: _, ...drafts } = s.drafts; save({ drafts, sealed: s.sealed.filter((n) => n !== level) }); again(round + 1) }}>Chơi lại</button>
+            <button onClick={fresh}>Chơi lại</button>
+            {!flat && <button onClick={() => shoot(true)}>Chụp ảnh</button>}
             <button aria-pressed="true" onClick={next}>{s.level === MAX || s.level === LAST ? 'Về màn 1' : 'Màn tiếp theo'}</button>
           </footer>
         ) : undefined}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { ShelfShot } from '../art/pictures'
+import { PlanShot } from '../art/pictures'
+import type { Item } from '../art/world'
+import { levelPlan } from '../engine/plan'
 import { ShelfPicture } from '../art/Shelf'
 import { CHAPTERS, LEVELS, type Level } from '../data/levels'
 import { uid, type Layout } from '../engine/save'
-import { decorItems, decorPlan } from '../engine/decor'
 import { slotX, toU } from '../engine/shelf'
 import { cellId, type Placement, pieces } from '../engine/rules'
 import { Btn, Icon } from '../ui/common'
@@ -21,11 +22,13 @@ export function levelLayout(level: Level, placement?: Placement): Layout {
     borrowed: [...new Set(level.solution.flat())],
   }
 }
+/** Đồ bày đúng theo lời giải, chỉ dùng cho màn đã qua. */
+const solved = (l: Level): Item[] => l.solution.flat().map((model, i) => ({ id: i, model, cell: i }))
 export function Levels() {
   const { done, settings, room } = useSave(), next = LEVELS.find((l) => !done.includes(l.id))?.id ?? LEVELS.length
   const [sel, pick] = useState(next), [flat, setFlat] = useState(false), level = LEVELS[sel - 1], ok = done.includes(sel)
   // Màn chưa qua chỉ bày tủ trống, không lộ lời giải.
-  const layout = useMemo(() => ({ ...levelLayout(level), ...(ok ? {} : { items: [] }) }), [level, ok]), plan = useMemo(() => decorPlan(layout, room), [layout, room]), items = useMemo(() => decorItems(layout), [layout])
+  const layout = useMemo(() => ({ ...levelLayout(level), ...(ok ? {} : { items: [] }) }), [level, ok]), plan = useMemo(() => ({ ...levelPlan(level), room }), [level, room]), items = useMemo(() => (ok ? solved(level) : []), [level, ok])
   return (
     <main className="page">
       <header className="bar"><Btn icon="back" label="Về phòng" bare onClick={() => go('')} /><h1>Xếp theo mẫu</h1><span className="count">{done.length}/{LEVELS.length}</span></header>
@@ -34,7 +37,7 @@ export function Levels() {
           <div>{flat ? <ShelfPicture layout={layout} /> : <Scene base="tu" plain label={`Tủ của màn ${sel} trong 3D, kéo để xoay`} calm={settings.calm} onFail={() => setFlat(true)} show={{ plan, items, epoch: `chon:${sel}`, still: true, whole: true }} />}</div>
           <div className="row"><Btn label="‹" disabled={sel <= 1} onClick={() => pick(sel - 1)} /><b>Màn {sel} · {level.title}{ok && ' ✓'}</b><Btn label="›" disabled={sel >= next} onClick={() => pick(sel + 1)} /><Btn icon="play" kind="main" label={ok ? 'Chơi lại' : 'Chơi'} onClick={() => go(`man/${sel}`)} /></div>
         </section>
-        <Btn kind="soft" label="100 màn mới · Phòng 3D" onClick={() => go('studio')} />
+        <Btn kind="soft" label="110 màn Studio · Phòng 3D" onClick={() => go('studio')} />
         {CHAPTERS.map((c, i) => (
           <section key={c.name}>
             <h2>Chương {i + 1}: {c.name}</h2><p>{c.desc}</p>
@@ -43,7 +46,7 @@ export function Levels() {
                 const ok = done.includes(l.id), open = ok || l.id === 1 || done.includes(l.id - 1)
                 return (
                   <li key={l.id}><button type="button" className={ok ? 'done' : ''} disabled={!open} onClick={() => go(`man/${l.id}`)}>
-                    <ShelfShot layout={{ ...levelLayout(l), name: '', ...(ok ? {} : { items: [] }) }} />
+                    <PlanShot plan={levelPlan(l)} items={ok ? solved(l) : []} alt="" spare={<ShelfPicture layout={{ ...levelLayout(l), name: '', ...(ok ? {} : { items: [] }) }} />} />
                     <span><b>{String(l.id).padStart(2, '0')}</b> {l.title}</span>{ok ? <i><Icon name="check" /><span className="sr">Đã xong</span></i> : !open && <i><Icon name="lock" /><span className="sr">Chưa mở</span></i>}
                   </button></li>
                 )

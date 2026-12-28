@@ -28,7 +28,7 @@ label.btn { cursor: pointer; } label.btn:focus-within { outline: 3px solid #8a63
 .spot { cursor: pointer; outline: none; } .spot .tag { transition: scale 0.15s; transform-box: fill-box; }
 .spot:hover .tag rect, .spot:focus-visible .tag rect { fill: var(--pink); } .spot:focus-visible .tag rect { stroke-width: 4; }
 .hud { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 0; pointer-events: none; } .hud > .btn { pointer-events: auto; }
-.logo { font-size: 1.3rem; color: var(--plum); } .grow { flex: 1; }
+.logo { font-size: 1.3rem; color: var(--plum); } .logo small { display: block; font: 700 0.8rem Nunito, sans-serif; } .grow { flex: 1; }
 .continue { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); } .continue .btn { min-height: 50px; padding-inline: 20px; }
 .warn { position: absolute; top: 60px; left: 12px; right: 12px; margin: 0; padding: 10px 14px; border: 2px solid var(--plum); border-radius: 14px; background: #fff0c2; }
 .mochi-sleep { animation: breathe 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }

@@ -77,7 +77,7 @@ it('bốn máy tranh nhau cùng lúc, mọi máy hội tụ về một kệ', as
   }))
   await until(() => bots.every((b) => b.match?.result))
   for (const b of bots) { expect(b.table.board).toEqual(bots[0].table.board); expect(b.gaps).toBe(0) }
-  expect(new Set(bots[0].table.board).size).toBe(72)
+  expect(new Set(bots[0].table.board).size).toBe(puzzle(100).target.length)
   await go(bots)
   expect(bots.every((b) => b.table.rev === 0 && !b.match!.result)).toBe(true)
 }, 20_000)

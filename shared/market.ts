@@ -1,4 +1,6 @@
 /** Đi chợ: danh mục hàng, sơ đồ, đường đi và luật tính tiền. Tách hẳn khỏi bộ xếp mỹ phẩm. */
+import { FAIRS } from './fairs'
+
 export const MARKET_LEVELS = 30
 export const MARKET_LIMIT = 5 * 60_000
 export const CART_MAX = 40
@@ -117,7 +119,9 @@ export const isPlace = (v: unknown, zones: ZoneId[]): v is Place => v === 'quay'
 export interface Line { sku: string; qty: number }
 export type Cart = Record<string, number>
 export interface Fair { level: number; seed: number; zones: ZoneId[]; shelves: Partial<Record<ZoneId, string[]>>; list: Line[]; budget: number }
-export const tierOf = (level: number) => (level <= 10 ? { zones: 3, slots: 4, lines: 4, max: 1 } : level <= 20 ? { zones: 4, slots: 6, lines: 6, max: 2 } : { zones: 6, slots: 6, lines: 8, max: 3 })
+const base = (level: number) => (level <= 10 ? { zones: 3, slots: 4, lines: 4, max: 1 } : level <= 20 ? { zones: 4, slots: 6, lines: 6, max: 2 } : { zones: 6, slots: 6, lines: 8, max: 3 })
+export const fairOf = (level: number) => FAIRS[level - 1]
+export const tierOf = (level: number) => { const t = base(level); return { ...t, max: fairOf(level).max ?? t.max } }
 export const tierName = (level: number) => (level <= 10 ? 'Chợ nhỏ' : level <= 20 ? 'Chợ phố' : 'Siêu thị')
 export const priceOf = (cart: Cart) => Object.entries(cart).reduce((n, [sku, q]) => n + (PRODUCT.get(sku)?.price ?? 0) * q, 0)
 export const unitsOf = (cart: Cart) => Object.values(cart).reduce((n, q) => n + q, 0)
@@ -127,23 +131,26 @@ function build(level: number, seed: number): Fair {
   let s = (Math.imul(seed ^ (level * 7919), 2654435761) ^ 0x9e3779b9) >>> 0
   const rand = (n: number) => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n }
   const mix = <T,>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = rand(i + 1); [l[i], l[j]] = [l[j], l[i]] } return l }
-  const t = tierOf(level), zones = ZONE_ORDER.slice(0, t.zones)
-  const quota = new Map(zones.map((z) => [z, 0]))
-  for (let left = t.lines; left > 0;) for (const z of mix([...zones])) if (left > 0) { quota.set(z, quota.get(z)! + 1); left-- }
-  const list: Line[] = [], shelves: Fair['shelves'] = {}
-  const chosen = zones[rand(zones.length)]
+  const t = tierOf(level), d = fairOf(level), zones = ZONE_ORDER.slice(0, t.zones), familiesOf = (z: ZoneId) => [...new Set(PRODUCTS.filter((p) => p.zone === z).map((p) => p.family))], zoneOf = (family: string) => PRODUCT.get(`${family}-0`)!.zone
+  // Món của kịch bản trước, rồi chia đều các dòng còn lại cho những khu đang ít món nhất.
+  const want: { family: string; step: number | null }[] = (d.must ?? []).map((m) => { const [family, k] = m.split(':'); return { family, step: k === undefined ? null : +k } })
+  while (want.length < t.lines) {
+    const had = new Set(want.map((w) => w.family)), count = (z: ZoneId) => want.filter((w) => zoneOf(w.family) === z).length
+    const z = mix([...zones]).filter((q) => familiesOf(q).some((f) => !had.has(f)) && count(q) < t.slots - 2).sort((p, q) => count(p) - count(q))[0]
+    want.push({ family: mix(familiesOf(z).filter((f) => !had.has(f)))[0], step: null })
+  }
+  // Ít nhất một mục tiêu cỡ vừa, có cả loại nhỏ hơn rẻ hơn và loại lớn hơn đắt hơn. Món ở khu thoáng nhất được chọn để đủ chỗ bày.
+  const crowd = (f: string) => want.filter((w) => zoneOf(w.family) === zoneOf(f)).length
+  const pivot = want.find((w) => w.step === 1) ?? mix(want.filter((w) => w.step === null)).sort((p, q) => crowd(p.family) - crowd(q.family))[0]
+  want.forEach((w, i) => { if (w === pivot) w.step = 1; else w.step ??= d.size === 'nho' ? 0 : d.size === 'lon' ? 2 : d.size === 'xen' ? (i % 2) * 2 : rand(3) })
+  const list: Line[] = want.map((w) => ({ sku: `${w.family}-${w.step}`, qty: d.bulk ? Math.max(2, 1 + rand(t.max)) : 1 + rand(t.max) })), shelves: Fair['shelves'] = {}
   for (const z of zones) {
-    const families = mix([...new Set(PRODUCTS.filter((p) => p.zone === z).map((p) => p.family))])
-    const shelf = new Set<string>(), picks = families.slice(0, quota.get(z))
-    picks.forEach((f, i) => {
-      // Ít nhất một mục tiêu có cả loại nhỏ hơn rẻ hơn và loại lớn hơn đắt hơn.
-      const step = z === chosen && i === 0 ? 1 : rand(3)
-      list.push({ sku: `${f}-${step}`, qty: 1 + rand(t.max) }); shelf.add(`${f}-${step}`)
-      if (z === chosen && i === 0) { shelf.add(`${f}-0`); shelf.add(`${f}-2`) }
-    })
-    const near = mix(picks.flatMap((f) => [0, 1, 2].map((k) => `${f}-${k}`)))
-    const rest = mix(families.slice(picks.length).flatMap((f) => [0, 1, 2].map((k) => `${f}-${k}`)))
-    for (const sku of [...near.slice(0, picks.length * 2), ...rest, ...near]) if (shelf.size < t.slots) shelf.add(sku)
+    const mine = want.filter((w) => zoneOf(w.family) === z), shelf = new Set(mine.map((w) => `${w.family}-${w.step}`)), put = (sku: string) => { if (shelf.size < t.slots) shelf.add(sku) }
+    if (mine.includes(pivot)) { put(`${pivot.family}-0`); put(`${pivot.family}-2`) }
+    if (d.same) for (const w of want) { const price = PRODUCT.get(`${w.family}-${w.step}`)!.price; for (const p of PRODUCTS) if (p.zone === z && p.price === price && p.family !== w.family) put(p.id) }
+    const near = mix(mine.flatMap((w) => [0, 1, 2].map((k) => `${w.family}-${k}`))), had = new Set(mine.map((w) => w.family))
+    const rest = mix(familiesOf(z).filter((f) => !had.has(f)).flatMap((f) => [0, 1, 2].map((k) => `${f}-${k}`)))
+    for (const sku of [...near.slice(0, mine.length * 2), ...rest, ...near]) put(sku)
     shelves[z] = mix([...shelf])
   }
   if (t.max > 1 && !list.some((l) => l.qty === t.max)) list[rand(list.length)].qty = t.max

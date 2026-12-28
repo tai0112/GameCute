@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createMarket, type Market as Scene, type Sign, type Walker } from '../art/Market3D'
 import type { Load } from '../art/doll'
 import { useGoods } from '../art/thumbs'
-import { matched, money, priceOf, PRODUCT, tierName, unitsOf, ZONES, type Place, type ZoneId } from '../../shared/market'
+import { fairOf, matched, money, priceOf, PRODUCT, tierName, unitsOf, ZONES, type Place, type ZoneId } from '../../shared/market'
 import { readLook } from '../../shared/look'
 import { COLORS } from '../../shared/protocol'
 import type { Net, NetState } from '../net/client'
@@ -10,7 +10,7 @@ import { play } from '../ui/audio'
 import { Confirm, Dialog } from '../ui/common'
 import { hands } from '../ui/hands'
 import { useTaste } from '../ui/Pinned'
-import { useSave } from '../ui/store'
+import { getSave, update, useSave } from '../ui/store'
 import { Countdown, Results, Rivals, Stats, Timer, useBeat, useLight } from './MatchParts'
 
 /** Món trong giỏ vẽ giản lược theo dáng và màu thật của hàng. */
@@ -68,6 +68,8 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
   })
   useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready === key && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, key, me?.loaded, m.id, net])
   useEffect(() => { say(''); setSheet(null); open(null) }, [m.id])
+  const paid = m.progress.some((p) => p.seat === s.seat && p.finished !== null) ? m.level : 0
+  useEffect(() => { if (paid && !getSave().fairs.includes(paid)) update((x) => ({ fairs: [...x.fairs, paid] })) }, [paid])
   const won = m.result ? m.result.ranks[0]?.rank === 1 : undefined
   useEffect(() => { if (won !== undefined) { play(won ? 'win' : 'back'); if (won) scene.current?.cheer() } }, [won, m.id])
   useEffect(() => { if (s.pets) scene.current?.cheer() }, [s.pets])
@@ -91,7 +93,7 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
   tapped.current = (x, y) => { const h = scene.current?.pick(x, y); if (!h || m.result) return; if (h.t === 'meo') { scene.current!.cheer(); play('tap') } else if (h.t === 'mon' && h.zone === here) buy({ kind: 'take', sku: h.sku }); else go(h.zone === undefined ? 'quay' : h.zone) }
   const total = priceOf(cart), left = fair.budget - total, need = fair.list.reduce((n, l) => n + l.qty, 0), got = matched(fair.list, cart), units = unitsOf(cart)
   const loose = units >= need && got < need
-  const line = s.paying ? 'Đang gửi hóa đơn…' : s.issues ? 'Chưa đúng rồi, bạn xem lại nhé:' : msg || (walking ? `Đang đi tới ${nameOf(trip.to)}…` : loose ? 'Giỏ đủ số lượng rồi nhưng chưa khớp. Bạn kiểm tra lại nhãn nhé!' : got === need && units === need ? 'Đủ đồ rồi! Về quầy thanh toán thôi.' : here === 'quay' ? 'Đã tới quầy. Kiểm tra giỏ rồi thanh toán.' : here === 'cua' ? 'Chạm một khu để đi tới đó.' : 'Chạm món để bỏ vào giỏ.')
+  const line = s.paying ? 'Đang gửi hóa đơn…' : s.issues ? 'Chưa đúng rồi, bạn xem lại nhé:' : msg || (walking ? `Đang đi tới ${nameOf(trip.to)}…` : loose ? 'Giỏ đủ số lượng rồi nhưng chưa khớp. Bạn kiểm tra lại nhãn nhé!' : got === need && units === need ? 'Đủ đồ rồi! Về quầy thanh toán thôi.' : here === 'quay' ? 'Đã tới quầy. Kiểm tra giỏ rồi thanh toán.' : here === 'cua' ? `${fairOf(fair.level).note} Chạm một khu để đi tới đó.` : 'Chạm món để bỏ vào giỏ.')
   const zone = here && here !== 'quay' && here !== 'cua' && here !== shut ? here : null
   const minus = (sku: string) => <button className="minus" aria-label={`Trả một ${PRODUCT.get(sku)!.name} ${PRODUCT.get(sku)!.size}`} disabled={!cart[sku] || !!m.result} onClick={() => buy({ kind: 'drop', sku })}>−</button>
 
@@ -134,7 +136,7 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
         {room.phase === 'loading' && <div className="count3" role="status"><i aria-hidden="true">🐱</i><b>Đang bày hàng</b><small>{room.seats.filter((x) => !x.loaded).map((x) => x.name).join(', ')}</small></div>}
         {m.start !== null && !m.result && <Countdown key={m.id} net={net} start={m.start} go="Đi chợ thôi!" />}
       </div>
-      <section className="sayline"><span aria-live="polite"><small>{tierName(fair.level)} · Màn {fair.level}</small><b>{line}</b></span>{walking && <Steps net={net} from={trip.start} to={trip.end} />}</section>
+      <section className="sayline"><span aria-live="polite"><small>{tierName(fair.level)} · Màn {fair.level} · {fairOf(fair.level).title}</small><b>{line}</b></span>{walking && <Steps net={net} from={trip.start} to={trip.end} />}</section>
       {s.issues && <ul className="issues" role="alert">{s.issues.map((x) => <li key={x}>{x}</li>)}</ul>}
       {zone && !m.result && (
         <section className="shelfcards" aria-label={ZONES[zone].name}>

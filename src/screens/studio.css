@@ -96,3 +96,11 @@
   .studio :is(header, section, nav) { padding-block: 2px; } .studio .sayline { min-height: 46px; } .studio .pinned { padding-block: 2px; } .studio .pinned:not([data-whole]) .face { min-height: 40px; } .pinned:not([data-whole]) .face small { -webkit-line-clamp: 1; } .face .pic { height: 30px; } .face .thumb { height: 30px !important; }
   .pager { padding-block: 2px 1px; } .goods3 { grid-auto-rows: 66px; padding-bottom: 5px; } .goods3 .thumb { width: 58px !important; height: 58px !important; } .goods3 button { display: grid; place-items: center; }
 }
+
+/* Luật của từng tầng và các mặt mẫu mới */
+.tierBody { flex: 1; min-width: 0; } .tierBody .hint, .bigRow > small { display: block; font-size: 11px; line-height: 1.2; font-weight: 700; color: #7d4f66; text-align: center; padding-top: 1px; }
+.face[data-look='chu'] .pic { background: #e9e2ff; } .face[data-look='chu'] .pic > i { font: 900 21px Nunito, sans-serif; } .face[data-look='soi'] .pic { background: #dff1fb; border: 1.5px dashed #7fb2cf; } .face[data-look='soi'] .pic > i { font: 900 19px Nunito, sans-serif; } .face[data-look='chon'] .pic { background: #fffdf6; border: 1.5px dashed #dcb7a4; }
+.face .cond b { font-size: 11px; } .studioSample > p { margin: 4px 0 6px; } .bigRow { margin-bottom: 8px; } .bigRow .line { display: grid; gap: 4px; } .bigRow .face .pic { height: 46px; max-width: 72px; } .bigRow .face .thumb { height: 44px !important; } .bigRow .face .cond { min-height: 52px; }
+/* Phiếu gọi món: số lượng, hình của điều cần có, rồi tới chữ. */
+.face .cond b { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; } .face .cond i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 6px; background: #fff; font: 900 11px Nunito, sans-serif; } .face .cond u { display: inline-flex; width: 18px; height: 20px; overflow: hidden; text-decoration: none; } .face .cond u .thumb { width: 18px !important; height: 20px !important; }
+.sayline > span { cursor: pointer; } .sayline > span[data-full] b { -webkit-line-clamp: 6; }

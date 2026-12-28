@@ -1,4 +1,6 @@
-import { COSMETICS, COSMETIC, KIND_NAMES, TONES } from '../data/cosmetics'
+import { COSMETICS, COSMETIC, KIND_NAMES, THEME_NAMES, TONES } from '../data/cosmetics'
+import { STAGES } from '../data/stages'
+import { dice, fill, layout, marks, shuffle, SIZE_NAMES, sizeOf, spare, TOPPER_NAMES, type Spec, type Trait } from './design'
 
 export const CAP = 24
 /** 100 màn gốc, rồi 10 màn chuyên đề tủ lớn tùy chọn. */
@@ -24,7 +26,10 @@ export type Studio = {
   stars: number[]
   /** Màn đã bấm Kiểm tra và đúng trọn vẹn với bản nháp đang giữ. */
   sealed: number[]
+  /** Khóa là mã đề: 1–110 là đề mới, 1001–1110 là ván dở của bản đề cũ. */
   drafts: Record<number, Board>
+  /** Khoang đã bấm Kiểm tra và đúng, theo mã đề. Đổi món trong khoang thì bỏ dấu. */
+  parts: Record<number, number[]>
   hearts: number
 }
 export const titles = [
@@ -41,6 +46,7 @@ export const titles = [
   'Tủ lớn',
 ]
 export const nameOf = (n: number) => titles[Math.floor((n - 1) / 10)]
+/** Đề thế hệ đầu, xáo ngẫu nhiên. Chỉ còn dùng để chơi nốt ván đang dở từ trước. */
 export function challenge(n: number) {
   let seed = 751 * n
   const rand = (max: number) => {
@@ -84,13 +90,60 @@ export function challenge(n: number) {
     rule: ['Đúng mẫu', 'Theo màu', 'Theo loại', 'Theo bộ', 'Loại và màu'][mode],
   }
 }
-const cache = new Map<number, ReturnType<typeof challenge>>()
-/** Như challenge nhưng chỉ sinh một lần. */
-export function puzzle(level: number) {
-  let g = cache.get(level)
-  if (!g) cache.set(level, (g = challenge(level)))
+/** Mã đề cũ của màn n là OLD + n, nên vị trí cũ không bao giờ bị đọc bằng sơ đồ mới. */
+export const OLD = 1000
+export const levelOf = (id: number) => (id > OLD ? id - OLD : id)
+/** Quy tắc của đề cũ, dùng cho Gợi ý lần đầu. Không nhắc tới món hay vị trí nào. */
+export const RULE_TEXT: Record<string, string> = {
+  'Đúng mẫu': 'Mỗi vị trí cần đúng món như trong ảnh mẫu.',
+  'Theo màu': 'Mỗi vị trí cần một món cùng màu với ảnh mẫu. Loại nào cũng được.',
+  'Theo loại': 'Mỗi vị trí cần một món cùng loại với ảnh mẫu. Màu nào cũng được.',
+  'Theo bộ': 'Mỗi vị trí cần một món cùng bộ với ảnh mẫu: Sữa dâu hoặc Bánh thỏ.',
+  'Loại và màu': 'Mỗi vị trí cần một món cùng loại và cùng màu với ảnh mẫu.',
+}
+export interface Part { from: number; n: number; rule: string; note: string; split: boolean }
+export interface Puzzle {
+  id: number; level: number; title: string; rule: string
+  /** Một cách xếp đúng, dùng để kiểm thử và chọn ô cho Gợi ý. Không hiện cho người chơi. */
+  target: string[]
+  bag: string[]; lines: number[][]; parts: Part[]
+  /** Bàn lúc mới mở, có thể đã bày sẵn vài món. */
+  start: Board
+  /** Điều kiện của từng ô; đề cũ thì không có. */
+  cells: Spec[] | null
+  /** Số món dư được để lại trong giỏ. */
+  extra: number
+  fits: (i: number, model: string) => boolean
+  label: (model: string) => string
+  right: (put: (string | null)[]) => boolean[]
+}
+function vintage(id: number): Puzzle {
+  const level = id - OLD, g = challenge(level), n = g.target.length, parts: Part[] = [], lines: number[][] = []
+  for (let from = 0; from < n; from += CAP) { const k = Math.min(CAP, n - from); parts.push({ from, n: k, rule: g.rule, note: RULE_TEXT[g.rule], split: false }); lines.push(Array.from({ length: Math.ceil(k / 6) }, () => 6)) }
+  return { id, level, title: nameOf(level), ...g, lines, parts, start: Array<null>(n).fill(null), cells: null, extra: 0, right: (put) => put.map((m, i) => !!m && g.fits(i, m)) }
+}
+const say = (model: string, t: Trait) => { const m = COSMETIC.get(model)!; return t === 'tone' ? TONES[m.tone].name : t === 'kind' ? KIND_NAMES[m.kind] : t === 'theme' ? THEME_NAMES[m.theme] : t === 'topper' ? `Nắp ${TOPPER_NAMES[m.topper].toLowerCase()}` : `Cỡ ${SIZE_NAMES[sizeOf(m)].toLowerCase()}` }
+function make(id: number): Puzzle {
+  const d = STAGES[id - 1], l = layout(d), seed = id * 13 + (d.salt ?? 0), target = fill(l, seed), bag = shuffle([...target, ...spare(l, target, d.extra ?? 0, seed)], dice(seed * 101 + 7))
+  const used = new Set<Trait>([...l.cells.flatMap((c) => c.clues.map((x) => x.on)), ...l.links.flatMap((k) => (k.t === 'pool' ? k.need.flat().map((x) => x.on) : 'on' in k ? [k.on] : (['co'] as Trait[])))])
+  const start: Board = target.map(() => null), took = new Set<number>()
+  l.cells.forEach((c, i) => { if (c.given) { const item = bag.findIndex((m, k) => m === target[i] && !took.has(k)); took.add(item); start[i] = item } })
+  let from = 0
+  const parts = d.bays.map((b, k): Part => { const n = l.lines[k].reduce((a, x) => a + x, 0), p = { from, n, rule: b.rule, note: b.note, split: !!b.split }; from += n; return p })
+  return {
+    id, level: id, title: d.title, rule: parts.length > 1 ? `${parts.length} khoang, mỗi khoang một luật` : parts[0].rule, target, bag, lines: l.lines, parts, start, cells: l.cells, extra: d.extra ?? 0,
+    fits: (i, m) => target[i] === m, label: (m) => [...used].slice(0, 3).map((t) => say(m, t)).join(' · '), right: (put) => marks(l, target, put),
+  }
+}
+const cache = new Map<number, Puzzle>()
+export function puzzle(id: number): Puzzle {
+  let g = cache.get(id)
+  if (!g) cache.set(id, (g = id > OLD ? vintage(id) : make(id)))
   return g
 }
+/** Bàn mới của một màn, đã đặt sẵn những món thuộc phần mẫu. */
+export const blank = (level: number, size: number): Board => (level ? [...puzzle(level).start] : Array<null>(baysOf(size) * CAP).fill(null))
+export const partAt = (level: number, i: number) => (level ? puzzle(level).parts.findIndex((p) => i < p.from + p.n) : Math.floor(i / CAP))
 const KINDS = COSMETICS.length
 /** Tự do không giới hạn số bản sao: mã = mẫu + 48 × số thứ tự bản. */
 export const FREE_COPIES = CAP * MAX_BAYS * 4
@@ -114,21 +167,32 @@ export function remaining(level: number, board: Board): number[] {
   const used = new Set(board)
   return puzzle(level).bag.flatMap((_, i) => (used.has(i) ? [] : [i]))
 }
-/** Chấm cả bàn: số ô đúng mẫu hoặc đúng nhóm. Không nói ô nào sai. */
-export function grade(level: number, board: Board) {
-  const g = puzzle(level)
-  let right = 0
-  board.forEach((item, i) => { if (item !== null && g.fits(i, g.bag[item])) right++ })
-  return { right, total: g.target.length, ok: right === g.target.length }
+export interface Grade { right: number; total: number; ok: boolean; /** Khoang đã đúng trọn vẹn. */ parts: number[] }
+const modelsOn = (level: number, board: Board) => { const g = puzzle(level); return board.map((x) => (x === null ? null : g.bag[x])) }
+/** Chấm theo mục tiêu của màn, không đòi giỏ phải trống. Chỉ nói tổng số và khoang nào đã xong, không nói ô nào sai. */
+export function grade(level: number, board: Board): Grade {
+  const g = puzzle(level), ok = g.right(modelsOn(level, board)), right = ok.filter(Boolean).length
+  return { right, total: ok.length, ok: right === ok.length, parts: g.parts.flatMap((p, k) => (ok.slice(p.from, p.from + p.n).every(Boolean) ? [k] : [])) }
 }
 /** Một ô hợp với món đang cầm mà chưa có món hợp; chỉ dùng cho Gợi ý lần hai. */
 export function hintCell(level: number, board: Board, model: string) {
-  const g = puzzle(level)
-  const i = board.findIndex((item, i) => g.fits(i, model) && (item === null || !g.fits(i, g.bag[item])))
-  return i < 0 ? undefined : i
+  const g = puzzle(level), now = modelsOn(level, board), ok = g.right(now), base = ok.filter(Boolean).length
+  // Ưu tiên chỗ của món này trong lời giải đã kiểm chứng, nếu chỗ đó chưa đúng.
+  const home = g.target.flatMap((m, i) => (m === model && now[i] !== model ? [i] : [])), easy = home.find((i) => !ok[i] && !now[i]) ?? home.find((i) => !ok[i])
+  if (easy !== undefined) return easy
+  let best: number | undefined, top = 0
+  // Người chơi đã xếp theo cách khác: tìm ô làm cả bàn tốt lên nhiều nhất.
+  if (home.length || !g.extra) ok.forEach((good, i) => {
+    if (good) return
+    const put = [...now]; put[i] = model
+    const next = g.right(put), gain = (next.filter(Boolean).length - base) * 2 + (now[i] ? 0 : 1)
+    if (next[i] && gain > top) { top = gain; best = i }
+  })
+  // Kẹt hẳn thì đưa món về chỗ của lời giải mẫu.
+  return best ?? (base < ok.length ? home[0] : undefined)
 }
 /** Đọc bàn cũ (mã mẫu) hoặc mới (mã bản sao). Giữ cả món đang đứng sai, chỉ bỏ món không có thật hoặc bị lặp. */
-function readBoard(level: number, raw: unknown, len: number): Board {
+export function readBoard(level: number, raw: unknown, len: number): Board {
   const board: Board = Array(len).fill(null)
   if (!Array.isArray(raw)) return board
   const used = new Set<number>()
@@ -136,12 +200,14 @@ function readBoard(level: number, raw: unknown, len: number): Board {
   for (let i = 0; i < len; i++) if (typeof raw[i] === 'string') board[i] = copyOf(level, raw[i], board) ?? null
   return board
 }
-export function readStudio(raw: unknown): Studio {
+/** `past` là bản lưu trước khi có đề mới: ván dở được giữ nguyên dưới mã đề cũ. */
+export function readStudio(raw: unknown, past = false): Studio {
   const s = (raw ?? {}) as Partial<Studio>
   const valid = (v: number) => Number.isInteger(v) && v >= 1 && v <= LAST
+  const real = (v: number) => valid(v) || valid(v - OLD), as = (n: number) => (past && valid(n) ? OLD + n : n)
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(valid))] : [])
   const drafts: Studio['drafts'] = {}
-  for (const [key, value] of Object.entries(s.drafts ?? {})) if (valid(+key) && Array.isArray(value)) drafts[+key] = readBoard(+key, value, puzzle(+key).target.length)
+  for (const [key, value] of Object.entries(s.drafts ?? {})) if (real(+key) && Array.isArray(value) && (!past || value.some((x) => x !== null))) drafts[as(+key)] = readBoard(as(+key), value, puzzle(as(+key)).target.length)
   const whole = (n: number) => !!drafts[n] && grade(n, drafts[n]).ok
   return {
     size: Number.isInteger(s.size) && s.size! >= 1 && s.size! <= SIZES.length ? s.size! : 1,
@@ -149,8 +215,9 @@ export function readStudio(raw: unknown): Studio {
     level: valid(s.level!) ? s.level! : 1,
     stars: list(s.stars),
     // Bản lưu cũ chưa có mục này: khi đó kệ đầy đồng nghĩa đã xong.
-    sealed: (Array.isArray(s.sealed) ? list(s.sealed) : Object.keys(drafts).map(Number)).filter(whole),
+    sealed: (Array.isArray(s.sealed) ? [...new Set(s.sealed.filter(real).map(as))] : Object.keys(drafts).map(Number)).filter(whole),
     drafts,
+    parts: Object.fromEntries(Object.entries(s.parts ?? {}).filter(([k, v]) => drafts[+k] && Array.isArray(v)).map(([k, v]) => { const ok = grade(+k, drafts[+k]).parts; return [k, (v as number[]).filter((b) => ok.includes(b))] })),
     hearts: Number.isSafeInteger(s.hearts) && s.hearts! > 0 ? s.hearts! : 0,
   }
 }

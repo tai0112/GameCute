@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { COSMETIC } from '../data/cosmetics'
 import { COLORS, isRace, MODES, type Action, type Reason } from '../../shared/protocol'
 import { inverse, placed } from '../../shared/table'
-import { CAP, copyOf, hintCell, modelOf, puzzle } from '../engine/studio'
+import { BAY_NAMES, copyOf, hintCell, modelOf, partAt, puzzle } from '../engine/studio'
 import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
-import { Confirm } from '../ui/common'
-import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
+import { Confirm, unfold } from '../ui/common'
+import { HowTo, Sample } from '../ui/guide'
 import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
 import { world } from '../art/world'
@@ -30,14 +30,14 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   const key = flat ? 'luoi' : '3d'
   const nameOfSeat = (seat?: number) => { const p = room.seats.find((x) => x.seat === seat); return p ? (p.seat === s.seat ? 'Bạn' : `Bạn ${p.name}`) : 'Một bạn khác' }
 
-  useEffect(() => { hold(null); setPast([]); ask(false); point(null); say(m.round ? `Kệ số ${m.round + 1}: ${puzzle(m.level).rule.toLowerCase()}` : ''); setSheet(null) }, [m.id, m.round, m.level])
+  useEffect(() => { hold(null); setPast([]); ask(false); point(null); say(m.round ? `Kệ số ${m.round + 1}: ${puzzle(m.level).title}` : ''); setSheet(null) }, [m.id, m.round, m.level])
   const me = room.seats.find((x) => x.seat === s.seat)
   useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready === key && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, key, me?.loaded, m.id, net])
   const won = m.result?.won
   useEffect(() => { if (won !== undefined) play(won ? 'win' : 'back') }, [won, m.id])
   useEffect(() => { if (hint === null) return; const t = setTimeout(() => { point(null); say('') }, 2000); return () => clearTimeout(t) }, [hint])
   // Kiểm tra chỉ báo tổng số, không chỉ vị trí nào.
-  useEffect(() => { const r = s.graded; if (r && !r.ok) say(`${r.by === s.seat ? '' : `${nameOfSeat(r.by)} kiểm tra: `}${r.by === s.seat ? 'Đúng' : 'đúng'} ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`) }, [s.graded?.n])
+  useEffect(() => { const r = s.graded; if (r && !r.ok) say(`${r.by === s.seat ? '' : `${nameOfSeat(r.by)} kiểm tra: `}${r.parts?.length && (g?.parts.length ?? 0) > 1 ? `Khoang ${r.parts.map((k) => BAY_NAMES[k]).join(', ')} xong rồi! ` : ''}${r.by === s.seat ? 'Đúng' : 'đúng'} ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`) }, [s.graded?.n])
 
   const explain = (reason: Reason, by?: number) => {
     const who = nameOfSeat(by)
@@ -73,11 +73,11 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   }
   function undo() { const a = past.at(-1); if (a) { hold(null); setPast((p) => p.slice(0, -1)); act(inverse(a), true) } }
   function help() {
-    if (!asked) { ask(true); say(RULE_TEXT[g!.rule]); return }
+    if (!asked) { ask(true); say(g!.parts[Math.max(0, stage.current?.at() ?? 0)].note); return }
     if (!model) { say('Chọn một món trước, rồi bấm Gợi ý để xem một vị trí.'); return }
     const i = hintCell(level, board, model)
-    if (i === undefined) { say('Các vị trí hợp với món này đã đủ rồi.'); return }
-    stage.current?.bay(Math.floor(i / CAP)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
+    if (i === undefined) { say(g!.extra ? 'Món này không cần tới, cứ để lại trong giỏ.' : 'Các vị trí hợp với món này đã đủ rồi.'); return }
+    stage.current?.bay(partAt(level, i)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
   }
   const plan = useMemo(() => studioPlan(level, board.length), [level, board.length]), table = useBoard(level, board, act, s.seat)
   // Tim của bất kỳ ai chỉ làm Mochi giật tai và ngẩng lên tại chỗ.
@@ -85,7 +85,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   const love = () => { net.love(); play('tap') }
   const total = board.length, count = placed(view.table), checking = s.pending.some((p) => p.op.act.kind === 'check')
   const line = done && !m.result ? 'Bạn về đích rồi! Đợi các bạn nhé.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : g ? 'Xếp theo bảng Mẫu nhé' : 'Bày thế nào cũng được')
-  const mau = useMemo(() => (level ? studioSheet(level, RULE_TEXT[puzzle(level).rule]) : null), [level])
+  const mau = useMemo(() => (level ? studioSheet(level) : null), [level])
   return (
     <main className="studio net" data-mode={m.mode}>
       <header>
@@ -99,7 +99,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
         hint={hint} wait={view.wait} calm={settings.calm} light={light} flat={flat} onFlat={setFlat} onReady={() => setReady(key)} empty={m.result ? <p>Ván đã kết thúc.</p> : undefined}
         line={
           <section className="sayline">
-            <span aria-live="polite"><small>{MODES[m.mode].name}{g && ` · ${g.rule}`} · <strong>{count}/{total}</strong></small><b>{line}</b></span>
+            <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{MODES[m.mode].name}{g && ` · ${g.title}`} · <strong>{count}/{total}</strong></small><b>{line}</b></span>
             {!locked && <button aria-label="Hoàn tác" disabled={!past.length} onClick={undo}>↶</button>}
             {!locked && now?.from != null && <button onClick={() => { act({ kind: 'store', item: now.id, from: now.from! }); hold(null) }}>Cất đi</button>}
             {!locked && !race && !free && now?.from == null && <button onClick={help}>Gợi ý</button>}

@@ -1,11 +1,13 @@
 import { COSMETICS } from '../src/data/cosmetics'
+import { FAIRS } from './fairs'
+import { STAGES } from '../src/data/stages'
 import { baysOf, CAP, LAST, puzzle, SIZES } from '../src/engine/studio'
 import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } from './market'
 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 2
+export const PROTOCOL = 3
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -64,7 +66,8 @@ export type ShopAction = { kind: 'go'; to: Place } | { kind: 'take'; sku: string
 export type Act = Action | { kind: 'check' } | ShopAction
 export interface Op { match: string; round: number; id: string; rev: number; act: Act }
 export type Reason = 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill'
-export interface Grade { right: number; total: number; ok: boolean }
+export type { Grade } from '../src/engine/studio'
+import type { Grade } from '../src/engine/studio'
 export interface OpAck { ok: boolean; reason?: Reason; by?: number; rev: number; grade?: Grade; trip?: Trip; issues?: string[] }
 export type Change = [cell: number, item: number | null, seat: number | null]
 export interface Patch { match: string; round: number; rev: number; changes: Change[]; by: number; op: string }
@@ -101,7 +104,7 @@ export interface ToClient {
 }
 
 /** Các màn vừa cỡ phòng, không cắt bớt món nào. Màn tủ lớn chỉ dành cho cỡ XL trở lên. */
-export const levelsFor = (size: number) => Array.from({ length: LAST }, (_, i) => i + 1).filter((n) => puzzle(n).target.length <= baysOf(size) * CAP)
+export const levelsFor = (size: number) => Array.from({ length: LAST }, (_, i) => i + 1).filter((n) => puzzle(n).lines.length <= baysOf(size))
 export const levelsOf = (mode: Mode, size: number) => (mode === 'market' ? Array.from({ length: MARKET_LEVELS }, (_, i) => i + 1) : levelsFor(size))
 
 let version = ''
@@ -109,7 +112,7 @@ let version = ''
 export function dataVersion() {
   if (version) return version
   let h = 2166136261
-  const text = JSON.stringify([PROTOCOL, CAP, COSMETICS, PRODUCTS, levelsFor(5).map((n) => [puzzle(n).target, puzzle(n).bag, puzzle(n).rule])])
+  const text = JSON.stringify([PROTOCOL, CAP, COSMETICS, PRODUCTS, FAIRS, levelsFor(5).map((n) => [puzzle(n).target, puzzle(n).bag, STAGES[n - 1]])])
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
   return (version = `${PROTOCOL}-${(h >>> 0).toString(36)}`)
 }

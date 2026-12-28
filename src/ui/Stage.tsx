@@ -24,6 +24,8 @@ export function stillHeld(h: Held | null, level: number, board: Board, seat = 0)
 export interface StageApi {
   locate: (i: number) => { x: number; y: number } | null
   bay: (b: number) => void
+  /** Khoang mà bảng mẫu đang nói tới. */
+  at: () => number
   stats: () => ReturnType<World['stats']> | null
 }
 export type Target = Goal | 'bag'
@@ -101,7 +103,7 @@ export function Stage(p: Props) {
     return { x: q.x - o.x + q.width / 2, y: q.y - o.y + q.height / 2 }
   }, [])
   const goBay = useCallback((b: number) => { setBay(b); setAll(false); const r = room(); if (r) r.bay(b); else box.current?.querySelector(`[data-bay="${b}"]`)?.scrollIntoView({ block: 'start' }) }, [])
-  useImperativeHandle(p.api, () => ({ locate, bay: goBay, stats: () => room()?.stats() ?? null }), [locate, goBay])
+  useImperativeHandle(p.api, () => ({ locate, bay: goBay, at: () => focus.bay, stats: () => room()?.stats() ?? null }), [locate, goBay, focus.bay])
 
   const at = useMemo(() => new Map(p.items.map((x) => [x.cell, x])), [p.items])
   function tapItem(id: number) {

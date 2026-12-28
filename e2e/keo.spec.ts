@@ -26,7 +26,7 @@ async function pull(p: Page, f: Awaited<ReturnType<typeof fingers>>, from: Point
 }
 const WAYS: Way[] = ['thang', 'cheo', 'nhanh', 'cham', 'giu']
 
-for (const [name, level, open] of [['giỏ thường, 12 món', 1, false], ['giỏ mở, 12 món', 1, true], ['giỏ thường, 144 món', 106, false], ['giỏ mở, 144 món', 106, true], ['tự do, giỏ mở', 0, true]] as const)
+for (const [name, level, open] of [['giỏ thường, 12 món', 5, false], ['giỏ mở, 12 món', 5, true], ['giỏ thường, 144 món', 106, false], ['giỏ mở, 144 món', 106, true], ['tự do, giỏ mở', 0, true]] as const)
   test(`kéo thẳng món chưa chọn bằng một ngón: ${name}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'dien-thoai'); test.setTimeout(90_000)
     await studio(page, level)
@@ -66,7 +66,7 @@ test('đổi trang 20 lượt không nhấc nhầm món; lấy một món thì c
   await expect(page.getByLabel('Thu giỏ về cỡ thường')).toBeVisible(); await expect.poll(async () => (await cards()).length).toBe(few * 2)
   await page.getByLabel('Thu giỏ về cỡ thường').tap(); await page.waitForTimeout(300); await settle(page)
   // Lấy hết ba bản của món giữa trang: chỗ đó trống, món khác và số trang không đổi.
-  const first = await cards(), mid = first[1]!, page0 = await at()
+  const first = await cards(), many = first.find((m) => m && puzzle(106).bag.filter((x) => x === m).length === 3)!, mid = many, page0 = await at()
   for (let k = 0; k < 3; k++) { const b = (await page.locator(`.goods3 [data-model="${mid}"]`).boundingBox())!; await pull(page, f, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, await spot(page, k), 'thang'); await expect.poll(() => tally(page)).toBe(k + 1) }
   expect(await cards()).toEqual(first.map((m) => (m === mid ? null : m))); expect(await at()).toBe(page0)
 })
@@ -103,22 +103,22 @@ test('mẫu ghim: xếp liền 6 món không mở hộp thoại, theo tầng v�
   }
   expect(await page.evaluate(() => (window as unknown as { mo: number }).mo)).toBe(0)
   if (phone) {
-    await expect(mau.locator('.cap')).toContainText('Mẫu · Nơ · Tầng 2/4')
+    await expect(mau.locator('.cap')).toContainText('Tầng 2')
     await expect(mau.locator('.face')).toHaveCount(6)
     // Ghim tầng 3 rồi đặt ở tầng 1: mẫu vẫn đứng ở tầng 3.
-    await mau.locator('.num').click(); await expect(mau.locator('.cap')).toContainText('Tầng 3/4')
+    await mau.locator('.num').click(); await expect(mau.locator('.cap')).toContainText('Tầng 3')
     await page.locator('.goods3 button').first().click(); const q = await spot(page, 0); await page.mouse.click(q.x, q.y); await expect.poll(() => tally(page)).toBe(7)
-    await expect(mau.locator('.cap')).toContainText('Tầng 3/4')
+    await expect(mau.locator('.cap')).toContainText('Tầng 3')
     await mau.getByLabel('Xem trọn khoang mẫu').click(); await page.waitForTimeout(300)
   }
   await expect(mau.locator('.face')).toHaveCount(24); await expect(mau).toContainText(/đã đặt [67]\/24/)
   // Chọn món không đổi gì trên bảng mẫu.
   const before = await mau.innerHTML(); await page.locator('.goods3 button').nth(1).click(); expect(await mau.innerHTML()).toBe(before)
-  await page.locator('.bays button').nth(3).click(); await expect(mau).toContainText('Mẫu · Dâu')
+  await page.locator('.bays button').nth(3).click(); await expect(mau).toContainText(puzzle(106).parts[3].rule)
   // Toàn cảnh: sáu khoang nhỏ, chạm khoang nào thì tủ và mẫu cùng sang đó.
   await page.getByLabel('Khung nhìn').click(); await page.getByRole('button', { name: 'Toàn cảnh' }).click(); await page.getByLabel('Khung nhìn').click()
   await expect(mau.locator('.minis button')).toHaveCount(6); await mau.getByLabel(/Mẫu khoang Thỏ/).click()
-  await expect(mau).toContainText('Mẫu · Thỏ'); await expect(page.locator('.bays button').nth(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(mau).toContainText(puzzle(106).parts[2].rule); await expect(page.locator('.bays button').nth(2)).toHaveAttribute('aria-pressed', 'true')
   await mau.getByLabel('Thu gọn mẫu').click(); await page.reload(); await canvas(page).waitFor()
   await expect(page.locator('.pinned[data-shut]')).toBeVisible(); await mau.getByRole('button', { name: /^Mẫu/ }).click(); await expect(mau.locator('.face').first()).toBeVisible()
 })

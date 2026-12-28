@@ -1,4 +1,5 @@
-import { readStudio, type Studio } from './studio'
+import { FEAST_ALL, feastReal } from './feast'
+import { LAST, OLD, puzzle, readBoard, readStudio, type Board, type Studio } from './studio'
 import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS, INVITES, type Slot } from '../data/fashion'
 import { LEVEL } from '../data/levels'
@@ -8,12 +9,12 @@ import { DEFAULT_OUTFIT, type Outfit } from './outfit'
 import { cleanPlacement, type Placement } from './rules'
 import type { FreeItem } from './shelf'
 
-/** 2: phòng 3D lưu theo mã bản sao, giữ cả món đang xếp sai. 3: ảnh 3D mở lại được, góc xoay của món và hình dán mặt lưng. Bản cũ được chuyển khi đọc. */
-export const SAVE_VERSION = 3
+/** 2: phòng 3D lưu theo mã bản sao, giữ cả món đang xếp sai. 3: ảnh 3D mở lại được, góc xoay của món và hình dán mặt lưng. 4: đề mới cho mọi màn, ván dở giữ theo mã đề cũ. Bản cũ được chuyển khi đọc. */
+export const SAVE_VERSION = 4
 /** Tăng khi hình khối đổi nhiều, để biết ảnh cũ được chụp bằng bộ mô hình nào. */
 export const ASSETS = 1
 /** Góc máy và tư thế lúc chụp. Tệp ảnh gốc nằm riêng theo mã ảnh, cảnh thì dựng lại từ trạng thái. */
-export interface View3 { scene: 'phong' | 'tu' | 'may'; aim: Aim; turn: number; pose: number; assets: number; room: RoomTheme }
+export interface View3 { scene: 'phong' | 'tu' | 'may'; aim: Aim; turn: number; pose: number; assets: number; room: RoomTheme; /** Buổi tiệc lúc chụp. */ feast?: number[] }
 export interface Sticker { uid: string; kind: StickerKind; x: number; y: number; /** Dán ở mặt lưng tủ. */ back?: boolean }
 export interface Layout {
   id: string; name: string; shelf: ShelfStyle; rows: number; wall: Wall; even: boolean
@@ -26,6 +27,8 @@ export interface SavedOutfit { id: string; name: string; outfit: Outfit; backdro
 export type Photo = { id: string; title: string; at: number; view?: View3 } & (
   | { type: 'shelf'; layout: Layout }
   | { type: 'outfit'; outfit: Outfit; backdrop: Backdrop }
+  /** Tủ của một màn phòng 3D, chụp cùng Mây và Mochi. */
+  | { type: 'man'; level: number; board: Board; outfit: Outfit }
   | { type: 'room'; layout: Layout | null; outfit: Outfit; room: RoomTheme }
 )
 export interface Settings { music: boolean; sfx: boolean; calm: boolean }
@@ -33,6 +36,8 @@ export interface Save {
   studio: Studio
   version: number
   done: number[]
+  /** Màn đi chợ đã qua trên máy này. */
+  fairs: number[]
   invites: string[]
   drafts: Record<string, Placement>
   inviteDrafts: Record<string, Outfit>
@@ -47,7 +52,7 @@ export interface Save {
   settings: Settings
 }
 export const newSave = (calm = false): Save => ({
-  studio: readStudio(null), version: SAVE_VERSION, done: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
+  studio: readStudio(null), version: SAVE_VERSION, done: [], fairs: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
   outfit: { ...DEFAULT_OUTFIT }, backdrop: 'dau', outfits: [], album: [], room: 'dau', settings: { music: true, sfx: true, calm },
 })
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
@@ -72,7 +77,7 @@ function readView(v: unknown): View3 | undefined {
   const o = obj(v), a = obj(o.aim)
   if (typeof o.scene !== 'string' || !Object.hasOwn(SCENES, o.scene)) return undefined
   const n = (k: string, lo: number, hi: number, d: number) => num(a[k], lo, hi, d)
-  return { scene: o.scene as View3['scene'], aim: { yaw: n('yaw', -1e4, 1e4, 0), pitch: n('pitch', 0, 1.57, 0.2), x: n('x', -60, 60, 0), y: n('y', -20, 40, 3), z: n('z', -30, 30, 0), span: n('span', 1, 80, 10) }, turn: num(o.turn, -1e4, 1e4, 0), pose: Math.round(num(o.pose, 0, 2, 0)), assets: Math.round(num(o.assets, 0, 999, 0)), room: key(ROOMS, o.room, 'dau') }
+  return { scene: o.scene as View3['scene'], aim: { yaw: n('yaw', -1e4, 1e4, 0), pitch: n('pitch', 0, 1.57, 0.2), x: n('x', -60, 60, 0), y: n('y', -20, 40, 3), z: n('z', -30, 30, 0), span: n('span', 1, 80, 10) }, turn: num(o.turn, -1e4, 1e4, 0), pose: Math.round(num(o.pose, 0, 2, 0)), assets: Math.round(num(o.assets, 0, 999, 0)), room: key(ROOMS, o.room, 'dau'), ...(Array.isArray(o.feast) ? { feast: o.feast.filter(feastReal).slice(0, FEAST_ALL) } : {}) }
 }
 function readLayout(v: unknown): Layout {
   const o = obj(v)
@@ -92,30 +97,33 @@ export function parseSave(raw: unknown): Save {
   const o = obj(raw)
   if (typeof o.version !== 'number' || !Array.isArray(o.done)) throw new Error('Tệp này không phải bản lưu của game.')
   if (o.version > SAVE_VERSION) throw new Error('Bản lưu này đến từ phiên bản game mới hơn. Bạn tải lại trang rồi thử lại nhé.')
-  if (![1, 2, SAVE_VERSION].includes(o.version)) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
+  if (![1, 2, 3, SAVE_VERSION].includes(o.version)) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
   const base = newSave()
   const drafts: Save['drafts'] = {}
   for (const [id, p] of Object.entries(obj(o.drafts))) {
-    const level = LEVEL.get(Number(id))
-    if (level) drafts[id] = cleanPlacement(level, obj(p) as Placement)
+    // Màn đã đổi đề: ván dở của bản trước chuyển sang mã đề cũ, không đọc vị trí cũ bằng sơ đồ mới.
+    const n = o.version < 4 && LEVEL.has(OLD + Number(id)) ? OLD + Number(id) : Number(id), level = LEVEL.get(n)
+    if (level && !(n > OLD && !Object.keys(obj(p)).length)) drafts[n] = cleanPlacement(level, obj(p) as Placement)
   }
   // Ai chưa từng đổi đồ thì Mây chuyển sang bộ mặc định mới; bộ đã tự phối luôn được giữ.
   const worn = o.outfit ? readOutfit(o.outfit) : base.outfit, plain = o.version < 3 && Object.keys(worn).length === 3 && worn.hair === 'h-dai' && worn.dress === 'd-may' && worn.shoes === 's-bup'
   const layouts = arr(o.layouts).map(readLayout)
   const s = obj(o.settings)
   return {
-    studio: readStudio(o.studio), version: SAVE_VERSION,
-    done: [...new Set(arr(o.done).filter((n): n is number => LEVEL.has(n as number)))],
+    studio: readStudio(o.studio, o.version < 4), version: SAVE_VERSION,
+    done: [...new Set(arr(o.done).filter((n): n is number => LEVEL.has(n as number) && (n as number) < OLD))],
+    fairs: [...new Set(arr(o.fairs).filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 30))],
     invites: [...new Set(arr(o.invites).filter((n): n is string => INVITES.some((i) => i.id === n)))],
     drafts, layouts,
     inviteDrafts: Object.fromEntries(Object.entries(obj(o.inviteDrafts)).filter(([id]) => INVITES.some((i) => i.id === id)).map(([id, v]) => [id, readOutfit(v)])),
-    lastLevel: LEVEL.has(o.lastLevel as number) ? (o.lastLevel as number) : 1,
+    lastLevel: LEVEL.has(o.lastLevel as number) && (o.lastLevel as number) < OLD ? (o.lastLevel as number) : 1,
     favorite: layouts.some((l) => l.id === o.favorite) ? (o.favorite as string) : null,
     outfit: plain ? base.outfit : worn,
     backdrop: key(BACKDROPS, o.backdrop, 'dau'),
     outfits: arr(o.outfits).map(obj).map((x) => ({ id: str(x.id, uid()), name: str(x.name, 'Bộ đồ'), outfit: readOutfit(x.outfit), backdrop: key(BACKDROPS, x.backdrop, 'dau') })),
-    album: arr(o.album).map(obj).filter((p) => p.type === 'shelf' || p.type === 'outfit' || p.type === 'room').map((p): Photo => {
+    album: arr(o.album).map(obj).filter((p) => p.type === 'shelf' || p.type === 'outfit' || p.type === 'room' || (p.type === 'man' && Number.isInteger(p.level) && (p.level as number) >= 1 && (p.level as number) <= LAST)).map((p): Photo => {
       const head = { id: str(p.id, uid()), title: str(p.title, 'Ảnh kỷ niệm'), at: num(p.at, 0, 8e15, 0), ...(readView(p.view) ? { view: readView(p.view) } : {}) }
+      if (p.type === 'man') { const level = p.level as number; return { ...head, type: 'man', level, board: readBoard(level, p.board, puzzle(level).target.length), outfit: readOutfit(p.outfit) } }
       if (p.type === 'room') return { ...head, type: 'room', layout: p.layout ? readLayout(p.layout) : null, outfit: readOutfit(p.outfit), room: key(ROOMS, p.room, 'dau') }
       return p.type === 'shelf' ? { ...head, type: 'shelf', layout: readLayout(p.layout) } : { ...head, type: 'outfit', outfit: readOutfit(p.outfit), backdrop: key(BACKDROPS, p.backdrop, 'dau') }
     }),

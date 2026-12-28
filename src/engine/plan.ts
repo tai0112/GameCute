@@ -1,12 +1,19 @@
 import type { Level } from '../data/levels'
 import type { RoomTheme, ShelfStyle, Wall } from '../data/shelves'
-import { CAP } from './studio'
+import { CAP, OLD, puzzle } from './studio'
+import { compartmentLabel } from './rules'
 import { along, hitBox, type V3 } from './orbit'
 import { surface, TIER as SVG_TIER, X0, INNER, W } from './shelf'
 
 /** Kích thước tủ, đơn vị cảnh. Mỗi khoang rộng BAY, lòng khoang INSIDE, mỗi tầng cao TIER. */
 export const BAY = 6.3, INSIDE = 6, TIER = 1.72, SHELF = 0.16, CHEST = 1.5, CREST = 0.95
 export const FRONT = 0.7, BACK = -0.74
+/** Dáng tủ của từng nơi, khác nhau cả khi bỏ màu. */
+export type Look = 'men' | 'hopqua' | 'quay' | 'hoa' | 'voso' | 'guong' | 'thiennga' | 'vali' | 'phale' | 'dahoi' | 'tiem'
+  | 'gio' | 'sangsom' | 'mocua' | 'hopnhac' | 'thapdau' | 'gocphong' | 'banhquy' | 'quaybanh' | 'taitho' | 'notim' | 'thu' | 'haikhay' | 'cot'
+export const LOOK_OF: Look[] = ['men', 'hopqua', 'quay', 'hoa', 'voso', 'guong', 'thiennga', 'vali', 'phale', 'dahoi', 'tiem']
+/** Tủ của 20 màn Xếp theo mẫu, theo đúng câu chuyện từng màn. */
+export const LEVEL_LOOK: Look[] = ['men', 'thapdau', 'gio', 'sangsom', 'mocua', 'hopnhac', 'guong', 'hopnhac', 'thapdau', 'gocphong', 'banhquy', 'quaybanh', 'banhquy', 'taitho', 'notim', 'mocua', 'thu', 'haikhay', 'cot', 'tiem']
 export interface Plan {
   /** Cùng khóa thì cùng tủ: không dựng lại, và máy quay nhớ góc cũ. */
   key: string
@@ -15,16 +22,33 @@ export interface Plan {
   /** Đặt tự do theo tọa độ liên tục thay vì theo ô. */
   loose?: boolean
   style?: ShelfStyle; wall?: Wall; room?: RoomTheme
+  /** Những món của buổi tiệc đã có trong phòng chính. */
+  feast?: number[]
   /** Bảng màu theo chương của phòng 3D. */
   accent?: number
+  /** Kiểu dáng tủ của địa điểm. */
+  look?: Look
+  /** Thứ tự trong chương, 0–9: số hạt sáng trên gờ tủ. */
+  step?: number
+  /** Khoang có vách giữa, như hộp hai cánh. */
+  split?: boolean[]
   /** Tên ngăn, dùng cho màn chia nhóm. */
   labels?: { tier: number; from: number; to: number; of: number; text: string }[]
 }
 export function studioPlan(level: number, cells: number): Plan {
-  const bays = Math.ceil(cells / CAP)
-  return { key: `studio:${level}:${cells}`, accent: level ? Math.floor((level - 1) / 10) : 0, lines: Array.from({ length: bays }, (_, b) => Array.from({ length: Math.min(4, Math.ceil((cells - b * CAP) / 6)) }, () => 6)) }
+  if (!level) return { key: `studio:0:${cells}`, accent: 0, lines: Array.from({ length: Math.ceil(cells / CAP) }, () => [6, 6, 6, 6]) }
+  const g = puzzle(level)
+  return { key: `studio:${level}`, accent: Math.floor((g.level - 1) / 10), look: LOOK_OF[Math.floor((g.level - 1) / 10)], lines: g.lines, step: (g.level - 1) % 10, split: g.parts.map((p) => p.split) }
 }
-export const levelPlan = (l: Level): Plan => ({ key: `man:${l.id}`, lines: [l.solution.map((r) => r.length)], style: l.shelf, wall: l.id > 10 ? 'kem' : 'dau' })
+export function levelPlan(l: Level): Plan {
+  const labels: NonNullable<Plan['labels']> = []
+  if (l.rule === 'zones') l.solution.forEach((r, tier) => r.forEach((_, col) => {
+    const text = compartmentLabel(l, { id: '', row: tier, col }), last = labels.at(-1)
+    if (last && last.tier === tier && last.text === text) last.to = col
+    else labels.push({ tier, from: col, to: col, of: r.length, text })
+  }))
+  return { key: `man:${l.id}`, labels, lines: [l.solution.map((r) => r.length)], style: l.shelf, look: LEVEL_LOOK[(l.id % OLD) - 1], wall: l.id % OLD > 10 ? 'kem' : 'dau' }
+}
 
 export interface Slot { bay: number; tier: number; x: number; y: number; w: number }
 /** Hình học của một tủ: vị trí từng ô, vật chắn và phép chọn ô theo tia nhìn. */

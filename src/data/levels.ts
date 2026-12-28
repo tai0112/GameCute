@@ -28,8 +28,8 @@ export const CHAPTERS = [
 ]
 
 export const LEVELS: Level[] = [
-  { id: 1, title: 'Bé son về nhà', note: 'Xem ảnh mẫu rồi đưa các bé về đúng chỗ nhé!', shelf: 'keo', rule: 'exact', guide: 'photo',
-    solution: [['son-tho', 'phan-tim', 'nuochoa-no']] },
+  { id: 1, title: 'Khay sữa dâu', note: 'Khay sứ hình hoa có hai hàng. Xếp giống ảnh mẫu nhé, đặt nhầm thì nhấc lại được.', shelf: 'keo', rule: 'exact', guide: 'photo',
+    solution: [['son-tho', 'phan-tim', 'nuochoa-no'], ['mong-la', 'duong-no', 'ke-tim']] },
   { id: 2, title: 'Hai tầng kẹo', note: 'Mình chụp sẵn ảnh kệ rồi. Bạn xếp giống trong ảnh nhé!', shelf: 'keo', rule: 'exact', guide: 'photo',
     solution: [['son-la', 'son-tim'], ['duong-tim', 'duong-no']] },
   { id: 3, title: 'Giỏ đồ của Mây', note: 'Son ở tầng trên, nước hoa ở tầng dưới. Thứ tự nào cũng được!', shelf: 'may', rule: 'zones',
@@ -65,9 +65,9 @@ export const LEVELS: Level[] = [
   { id: 15, title: 'Nơ xinh, tim xinh', note: 'Nắp nơ một tầng, nắp tim một tầng nhé.', shelf: 'may', rule: 'zones',
     zones: [{ label: 'Nắp nơ', match: { topper: 'no' }, cells: [row(0, 4)] }, { label: 'Nắp tim', match: { topper: 'tim' }, cells: [row(1, 4)] }],
     solution: [['son-no', 'phan-no', 'nuochoa-no', 'mascara-no'], ['mong-tim', 'phan-tim', 'nen-tim', 'mat-tim']] },
-  { id: 16, title: 'Giờ mở cửa tiệm', note: 'Khách sắp đến rồi. Bày đủ bốn ngăn giúp Mochi nhé!', shelf: 'banh', rule: 'zones',
-    zones: [{ label: 'Son', match: { kinds: ['son'] }, cells: [[0, 0, 2]] }, { label: 'Kẻ mắt', match: { kinds: ['ke'] }, cells: [[0, 3, 4]] }, { label: 'Nước hoa', match: { kinds: ['nuochoa'] }, cells: [[1, 0, 2]] }, { label: 'Dưỡng da', match: { kinds: ['duong'] }, cells: [[1, 3, 4]] }],
-    solution: [['son-mu', 'son-banh', 'son-sao', 'ke-tho', 'ke-sao'], ['nuochoa-sao', 'nuochoa-banh', 'nuochoa-tho', 'duong-sao', 'duong-tho']] },
+  { id: 16, title: 'Giờ mở cửa tiệm', note: 'Khách sắp đến rồi. Mỗi ngăn một kiểu nắp, nhìn nắp mà bày nhé!', shelf: 'banh', rule: 'zones',
+    zones: [{ label: 'Nắp sao', match: { topper: 'sao' }, cells: [[0, 0, 2]] }, { label: 'Nắp tai thỏ', match: { topper: 'tho' }, cells: [[0, 3, 4]] }, { label: 'Nắp bánh kem', match: { topper: 'banh' }, cells: [[1, 0, 1]] }, { label: 'Nắp lá', match: { topper: 'la' }, cells: [[1, 2, 4]] }],
+    solution: [['ke-sao', 'nuochoa-sao', 'mascara-sao', 'nen-tho', 'phan-tho'], ['duong-banh', 'mat-banh', 'son-la', 'mong-la', 'nuochoa-la']] },
   { id: 17, title: 'Hai lời nhắn', note: 'Mỗi ngăn có hai điều kiện: đúng loại và đúng bộ.', shelf: 'banh', rule: 'zones',
     zones: [{ label: 'Son', match: { kinds: ['son'] }, cells: [[0, 0, 1], [1, 0, 1]] }, { label: 'Nước hoa', match: { kinds: ['nuochoa'] }, cells: [[0, 2, 3], [1, 2, 3]] }, { label: 'Sữa dâu', match: { theme: 'dau' }, cells: [row(0, 4)] }, { label: 'Bánh thỏ', match: { theme: 'banh' }, cells: [row(1, 4)] }],
     solution: [['son-la', 'son-no', 'nuochoa-la', 'nuochoa-am'], ['son-mu', 'son-tron', 'nuochoa-sao', 'nuochoa-tho']] },
@@ -81,4 +81,12 @@ export const LEVELS: Level[] = [
     zones: [{ label: 'Son', match: { kinds: ['son'] }, cells: [[0, 0, 2]] }, { label: 'Sơn móng', match: { kinds: ['mong'] }, cells: [[0, 3, 4]] }, { label: 'Nước hoa', match: { kinds: ['nuochoa'] }, cells: [[1, 0, 1]] }, { label: 'Đồ da', match: { kinds: CARE }, cells: [[1, 2, 4]] }, { label: 'Phấn má', match: { kinds: ['phan'] }, cells: [[2, 0, 1]] }, { label: 'Đồ mắt', match: { kinds: EYE }, cells: [[2, 2, 3]] }, { label: 'Bánh thỏ', match: { theme: 'banh' }, cells: [[0, 0, 2], [2, 0, 1]] }],
     solution: [['son-sao', 'son-tron', 'son-mu', 'mong-tho', 'mong-la'], ['nuochoa-am', 'nuochoa-banh', 'duong-sao', 'nen-banh', 'duong-no'], ['phan-tho', 'phan-banh', 'mat-banh', 'mascara-tho']] },
 ]
-export const LEVEL = new Map(LEVELS.map((l) => [l.id, l]))
+/** Đề bản trước của những màn đã đổi, mã 1000 + số màn. Chỉ dùng để chơi nốt ván đang dở. */
+export const PAST_LEVELS: Level[] = [
+  { id: 1001, title: 'Bé son về nhà', note: 'Xem ảnh mẫu rồi đưa các bé về đúng chỗ nhé!', shelf: 'keo', rule: 'exact', guide: 'photo',
+    solution: [['son-tho', 'phan-tim', 'nuochoa-no']] },
+  { id: 1016, title: 'Giờ mở cửa tiệm', note: 'Khách sắp đến rồi. Bày đủ bốn ngăn giúp Mochi nhé!', shelf: 'banh', rule: 'zones',
+    zones: [{ label: 'Son', match: { kinds: ['son'] }, cells: [[0, 0, 2]] }, { label: 'Kẻ mắt', match: { kinds: ['ke'] }, cells: [[0, 3, 4]] }, { label: 'Nước hoa', match: { kinds: ['nuochoa'] }, cells: [[1, 0, 2]] }, { label: 'Dưỡng da', match: { kinds: ['duong'] }, cells: [[1, 3, 4]] }],
+    solution: [['son-mu', 'son-banh', 'son-sao', 'ke-tho', 'ke-sao'], ['nuochoa-sao', 'nuochoa-banh', 'nuochoa-tho', 'duong-sao', 'duong-tho']] },
+]
+export const LEVEL = new Map([...LEVELS, ...PAST_LEVELS].map((l) => [l.id, l]))

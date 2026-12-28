@@ -6,7 +6,7 @@ import type { Layout, Sticker } from './save'
 import { widthOf, type FreeItem } from './shelf'
 
 /** Tủ đặt tự do của một bố cục. Chưa có bố cục thì là kệ kẹo dâu ba tầng còn trống. */
-export const decorPlan = (l: Pick<Layout, 'shelf' | 'rows' | 'wall'> | null, room: RoomTheme): Plan => ({ key: `kệ:${l ? `${l.shelf}:${l.rows}:${l.wall}` : 'keo:3:kem'}:${room}`, loose: true, style: l?.shelf ?? 'keo', wall: l?.wall ?? 'kem', room, lines: [Array.from({ length: l?.rows ?? 3 }, () => 1)] })
+export const decorPlan = (l: Pick<Layout, 'shelf' | 'rows' | 'wall'> | null, room: RoomTheme, feast: number[] = []): Plan => ({ key: `kệ:${l ? `${l.shelf}:${l.rows}:${l.wall}` : 'keo:3:kem'}:${room}${feast.length ? `:${feast.join('.')}` : ''}`, feast, loose: true, style: l?.shelf ?? 'keo', wall: l?.wall ?? 'kem', room, lines: [Array.from({ length: l?.rows ?? 3 }, () => 1)] })
 // Bản lưu dùng mã chữ, cảnh 3D dùng mã số: một bảng tra chung để cùng món thì luôn cùng số.
 const ids = new Map<string, number>(), names: string[] = []
 export const numOf = (uid: string) => { let n = ids.get(uid); if (n === undefined) { n = names.push(uid) - 1; ids.set(uid, n) } return n }

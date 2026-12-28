@@ -1,0 +1,5 @@
+.booth { position: fixed; inset: 0; display: grid; }
+.booth > .scene3 { position: absolute; inset: 0; }
+.booth > header { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 76px; display: flex; align-items: center; gap: 10px; pointer-events: none; } .booth > header > * { pointer-events: auto; }
+.booth h1 { font-size: 19px; line-height: 1.15; margin: 0; } .booth h1 small { display: block; font-size: 13px; font-weight: 600; }
+.booth > footer { position: absolute; left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; } .booth > footer p { margin: 0; padding: 8px 14px; border-radius: 14px; background: #fffdf8; }

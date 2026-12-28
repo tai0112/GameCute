@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
 import { BADGES, COLORS, isRace } from '../../shared/protocol'
-import { nameOf } from '../engine/studio'
+import { puzzle } from '../engine/studio'
 import type { Net, NetState } from '../net/client'
 import type { Stats as Stats3D } from '../art/three'
 import { play } from '../ui/audio'
@@ -75,7 +75,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
   return (
     <div className="results" role="dialog" aria-label="Kết quả"><div className="card">
       <h2>{title}</h2>
-      {r.mode === 'coop' && <p>{s.match!.level ? `Màn ${s.match!.level} · ${nameOf(s.match!.level)} · ` : ''}{clock(r.time, true)}</p>}
+      {r.mode === 'coop' && <p>{s.match!.level ? `Màn ${s.match!.level} · ${puzzle(s.match!.level).title} · ` : ''}{clock(r.time, true)}</p>}
       <ol>
         {r.ranks.map((x) => (
           <li key={x.seat} data-me={x.seat === s.seat || undefined}>

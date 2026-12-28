@@ -6,12 +6,14 @@ import { clamp, deg, hitBall, hitBox, nearest, Orbit, type Aim, type V3 } from '
 import { BACK, BAY, CREST, Frame, INSIDE, SHELF, TIER, type Plan } from '../engine/plan'
 import { DOLL_CAPS, flare, makeDoll } from './doll'
 import { gl, shoot } from './gl'
-import { ACCENT, buildHall, chestOf, floorOf, buildSet, drawFrame, drawLining, SKY, type Hall } from './hall'
+import { ACCENT, buildHall, chestOf, floorOf, buildSet, drawDoors, drawFrame, drawLining, SKY, type Hall } from './hall'
 import { CAT_CAPS, makeMochi } from './mochi'
 import { GEOS, SHAPES, shapeOf, STICKER_SHAPES, type Geo } from './models'
 import { bake, mat } from './rig'
 import { Pile, Soft, type Fx } from './three'
 
+/** Thời gian mở tủ, mili giây. */
+const OPENING = 620
 export interface Spot { x: number; y: number; z: number; s: number; r: number }
 export interface Item { id: number; model: string; cell: number; at?: Spot }
 export type Mode = 'phong' | 'tu' | 'meo' | 'may'
@@ -71,6 +73,7 @@ function createWorld() {
   let cat = new Cat({ spots: { tham: { x: 0, z: 0, y: 0, lie: false } }, hub: { x: 0, z: 0 }, bounds: { x0: -1, x1: 1, z0: -1, z1: 1 }, posts: [] })
   const things = new Map<number, Thing>(), sparks: { x: number; y: number; z: number; vx: number; vy: number; t: number; tim?: boolean }[] = []
   let view: Show | null = null, dirty = true, worn = '', prev = 0, used = 0, epoch = '', seen = '', planKey = '', drawn = false
+  let doors: ReturnType<typeof drawDoors> = null, opened = 0
   let bay = 0, all = false, fitted = true, before: { yaw: number; pitch: number } | null = null, told = ''
   let hand: Thing | null = null, press: number | null = null, handAt = { x: 0, y: 0, lift: 0, out: false }, over: { spot: Spot; goal: Goal } | null = null, look: Thing | null = null, spin = 0, tip = 0
   let tool: Tool = 'tay', wand: V3 | null = null, comb: V3 | null = null
@@ -81,11 +84,11 @@ function createWorld() {
   // ───── Tủ và phòng
   function build(plan: Plan) {
     for (const p of new Set([body, still, low])) p?.dispose()
-    lining?.dispose(); shade?.dispose(); hall?.dispose()
+    lining?.dispose(); shade?.dispose(); hall?.dispose(); doors?.dispose()
     frame = new Frame(plan); planKey = plan.key
     const chest = chestOf(frame)
     bottom = floorOf(frame)
-    body = bake(kit, closet, (put) => drawFrame(put, frame, chest)); lining = drawLining(closet, frame)
+    body = bake(kit, closet, (put) => drawFrame(put, frame, chest)); lining = drawLining(closet, frame); doors = drawDoors(kit, closet, frame); opened = 0
     hall = buildHall(kit, scene, frame, bottom)
     still = low = shade = null; room = 0; stock(plan.loose ? 40 : frame.slots.length)
     const old = cat; cat = new Cat(hall.ground); cat.tidy = old.tidy; cat.stroke = 0
@@ -342,6 +345,13 @@ function createWorld() {
     hall.hide(!roomy()); closet.visible = closetK > 0.5
     set?.show(v.mode === 'may', orbit.now.yaw)
 
+    // Mở tủ một lần khi vào màn. Không chờ: trong lúc mở vẫn chạm và kéo được.
+    if (doors) {
+      if (!opened) opened = now
+      const k = v.calm || v.whole ? 1 : Math.min(1, (now - opened) / OPENING)
+      doors.set(k)
+      if (k < 1) run = true; else { doors.dispose(); doors = null }
+    }
     for (const x of things.values()) if (step(x, now, v.calm)) run = true
     const { list, px } = visibleBays(), detail = px > 24 || low === still, key = list.join() + detail
     if (key !== seen) { seen = key; dirty = true }
@@ -577,7 +587,12 @@ function createWorld() {
     ball(px: number, py: number) { const { o, d } = orbit.ray(px, py), k = (bottom + 0.26 - o[1]) / Math.min(-0.05, d[1]), b = cat.ball, w = cat.world.bounds; b.held = true; b.vx = b.vz = 0; b.x = clamp(o[0] + d[0] * k, w.x0, w.x1); b.z = clamp(o[2] + d[2] * k, w.z0, w.z1); wake() },
     roll(vx: number, vz: number) { const b = cat.ball, v = Math.hypot(vx, vz), k = v > 6 ? 6 / v : 1; b.held = false; b.vx = vx * k; b.vz = vz * k; wake() },
     cheer() { cat.cheer(); const p = mochi.point('tran'); sparks.push({ x: p[0], y: p[1] + 0.35, z: p[2], vx: 0, vy: 0.9, t: performance.now(), tim: true }); wake() },
-    party() { cat.party(); wake() },
+    /** Mừng xong màn: Mochi nhảy lên và mỗi khoang bung sao trên nóc. */
+    party() {
+      cat.party()
+      if (!view?.calm) for (let b = 0; b < frame.bays; b++) for (let i = 0; i < 6; i++) sparks.push({ x: frame.bayX(b) + (i - 2.5) * 0.9, y: frame.top + 0.3, z: 0.8, vx: (i - 2.5) * 0.5, vy: 1.6 + (i % 2) * 0.6, t: performance.now() + i * 40, tim: i % 3 === 0 })
+      wake()
+    },
     goTo(s: Place) { cat.goTo(s); wake() },
     catPoint: (z: Zone, s?: number) => orbit.project(mochi.point(z, s)),
     faceTo,
@@ -596,7 +611,7 @@ function createWorld() {
     stats: () => ({ ...pace.stats(renderer), things: things.size, moving: [...things.values()].filter((t) => t.move !== 'still').length, living: living.dropped, still: still?.dropped ?? 0 }),
     peek: (id: number) => { const t = things.get(id); return t && { cell: t.cell, move: t.move, x: t.now.x, y: t.now.y, z: t.now.z, s: t.now.s, r: t.now.r } },
     flare: (y: number) => flare(view!.outfit, y),
-    dispose() { for (const p of new Set([body, still, low, busy, living])) p?.dispose(); for (const s of [lining, shade, touch, under]) s?.dispose(); hall?.dispose(); set?.dispose() },
+    dispose() { for (const p of new Set([body, still, low, busy, living])) p?.dispose(); for (const s of [lining, shade, touch, under]) s?.dispose(); doors?.dispose(); hall?.dispose(); set?.dispose() },
   }
   return api
 }

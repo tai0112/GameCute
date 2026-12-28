@@ -1,24 +1,26 @@
 import * as T from 'three'
+import { drawFeast } from './feast'
 import { ROOMS, SHELVES, WALLS } from '../data/shelves'
 import type { World as Ground } from '../engine/cat'
 import type { V3 } from '../engine/orbit'
 import { BAY, CHEST, CREST, Frame, SHELF, TIER, type Plan } from '../engine/plan'
 import type { Geo } from './models'
-import { mat, Rig, type Caps, type Put } from './rig'
+import { STYLES, styleOf } from './looks'
+import { bake as bakeOn, mat, Rig, type Caps, type Put } from './rig'
 import { Pile, Soft, type Kit } from './three'
 
-export const ACCENT = ['#ffe3e4', '#eee4ff', '#ffecd6', '#ffdbe7', '#d9f3ee', '#ffd9e4', '#dfecfb', '#ffeccb', '#e6e0ff', '#eadcf6', '#ffe6ee']
+export const ACCENT = ['#ffe3e4', '#eee4ff', '#ffecd6', '#ffdbe7', '#d9f3ee', '#ffd9e4', '#dfecfb', '#ffeccb', '#e6e0ff', '#c9b6e6', '#ffe6ee']
 const CREAM = '#fff0de', GOLD = '#f2b957', ROSE = '#ff8cae', LINING = '#fff6ec', WOOD = '#e2b48c'
 const light = (hex: string, k: number) => '#' + new T.Color(hex).lerp(new T.Color('#ffffff'), k).getHexString()
 
 /** Vỏ tủ đủ sáu mặt: lưng có ván và khung, hông có ô gỗ, đáy có chân. */
 export function drawFrame(put: Put, f: Frame, chest: number) {
-  const { bays, rows, width, top, plan } = f, s = plan.style ? SHELVES[plan.style] : null, body = s ? light(s.frame, 0.35) : CREAM, back = s?.back ?? LINING, trim = s ? s.frame : '#ffdfe5', soft = s ? light(s.lip, 0.45) : '#ffeff0', mid = (top - SHELF) / 2
+  const { bays, rows, width, top, plan } = f, look = styleOf(plan), s = plan.style && !look ? SHELVES[plan.style] : null, body = look?.body ?? (s ? light(s.frame, 0.35) : CREAM), back = look?.back ?? s?.back ?? LINING, trim = look?.trim ?? (s ? s.frame : '#ffdfe5'), soft = look?.soft ?? (s ? light(s.lip, 0.45) : '#ffeff0'), mid = (top - SHELF) / 2, thin = look?.slim ? 0.6 : 1
   put('slab', body, 0, mid, -0.64, width, top + SHELF, 0.2); put('slab', back, 0, mid, -0.51, width - 0.3, top, 0.08, 'matte')
   for (let b = 0; b <= bays; b++) {
-    const x = (b - bays / 2) * BAY, edge = b === 0 || b === bays, w = edge ? 0.3 : 0.18
-    put('slab', body, x, mid, -0.04, w, top + 0.1, 1.2); put('tube', body, x, mid, 0.52, edge ? 0.34 : 0.22, top + 0.3, 0.3); put('box', GOLD, x, mid, 0.67, 0.05, top - 0.1, 0.03, 'metal')
-    if (edge) { const q = b ? 1 : -1; for (let r = 0; r < rows; r++) { put('box', soft, x + q * 0.15, r * TIER + TIER / 2 - 0.1, -0.04, 0.05, TIER - 0.36, 0.86); put('heart', trim, x + q * 0.19, r * TIER + TIER / 2 - 0.1, -0.04, 0.36, 0.36, 0.06, 'gloss', 0, Math.PI / 2) } }
+    const x = (b - bays / 2) * BAY, edge = b === 0 || b === bays, w = (edge ? 0.3 : 0.18) * thin
+    put('slab', body, x, mid, -0.04, w, top + 0.1, 1.2); put('tube', body, x, mid, 0.52, (edge ? 0.34 : 0.22) * thin, top + 0.3, 0.3 * thin); put('box', GOLD, x, mid, 0.67, 0.05, top - 0.1, 0.03, 'metal')
+    if (edge) { const q = b ? 1 : -1; for (let r = 0; r < rows; r++) { put('box', soft, x + q * 0.15, r * TIER + TIER / 2 - 0.1, -0.04, 0.05, TIER - 0.36, 0.86); put('heart', trim, x + q * 0.19, r * TIER + TIER / 2 - 0.1, -0.04, 0.36, 0.36, 0.06, 'gloss', 0, Math.PI / 2) } look?.side?.(put, q, x, top, rows) }
   }
   for (let b = 0; b < bays; b++) {
     const x = f.bayX(b), open = plan.lines[b].length
@@ -32,15 +34,29 @@ export function drawFrame(put: Put, f: Frame, chest: number) {
       if (t >= open) for (const q of [-1, 1]) { put('box', '#fff0ea', x + q * 1.5, y + 0.78, 0.42, 2.86, 1.42, 0.12); put('box', '#ffe0e6', x + q * 1.5, y + 0.78, 0.49, 2.4, 1, 0.04); put('heart', GOLD, x + q * 0.28, y + 0.78, 0.56, 0.2, 0.2, 0.12, 'metal') }
     }
     for (const l of b === 0 ? (plan.labels ?? []) : []) if (l.from > 0) put('slab', body, x + (l.from / l.of - 0.5) * 6, f.floor(l.tier) + (TIER - SHELF) / 2, 0.02, 0.09, TIER - SHELF, 1.2)
+    // Vách giữa của hộp hai cánh, thấp hơn món để không che.
+    if (plan.split?.[b]) for (let t = 0; t < open; t++) if (plan.lines[b][t] % 2 === 0) put('slab', trim, x, f.floor(t) + 0.42, 0.05, 0.1, 0.84, 1.15)
     for (let k = 0; k < chest; k++) {
       const y = -SHELF - CHEST * (k + 0.5), n = k % 2 ? 2 : 3, w = (BAY - 0.24) / n
       put('slab', k % 2 && !s ? '#ffe9d4' : body, x, y, -0.02, BAY - 0.04, CHEST + 0.02, 1.36)
-      for (let i = 0; i < n; i++) { const at = x + (i - (n - 1) / 2) * w; put('box', trim, at, y + 0.02, 0.68, w - 0.14, CHEST - 0.34, 0.08); put('box', soft, at, y + 0.02, 0.72, w - 0.42, CHEST - 0.62, 0.05); put(k % 2 ? 'heart' : 'ball', GOLD, at, y + 0.02, 0.8, 0.22, 0.22, 0.16, 'metal') }
+      const foot = look?.foot
+      if (foot === 'vai') for (let i = 0; i < 10; i++) put('pill', i % 2 ? trim : soft, x + (i - 4.5) * 0.6, y + 0.02, 0.6, 0.62, CHEST - 0.16, 0.34, 'matte')
+      else if (foot === 'tron') for (let i = 0; i < 4; i++) { put('ball', trim, x + (i - 1.5) * 1.46, y, 0.6, 1.42, CHEST - 0.24, 0.3); put('ball', soft, x + (i - 1.5) * 1.46, y, 0.68, 1.12, CHEST - 0.52, 0.24); put('ball', GOLD, x + (i - 1.5) * 1.46, y, 0.82, 0.18, 0.18, 0.12, 'metal') }
+      else if (foot === 'dan') { for (let i = 0; i < 12; i++) for (let r = 0; r < 3; r++) put('pill', (i + r) % 2 ? trim : soft, x + (i - 5.5) * 0.5, y + (r - 1) * 0.42, 0.66, 0.42, 0.56, 0.16, 'matte', 0, 0, Math.PI / 2) }
+      else if (foot === 'kinh') for (let i = 0; i < 2; i++) { const at = x + (i - 0.5) * 3; put('box', GOLD, at, y + 0.02, 0.66, 2.86, CHEST - 0.24, 0.08, 'metal'); put('box', soft, at, y + 0.02, 0.7, 2.7, CHEST - 0.4, 0.08, 'glass'); put('star', trim, at, y + 0.02, 0.76, 0.6, 0.6, 0.08) }
+      else for (let i = 0; i < n; i++) { const at = x + (i - (n - 1) / 2) * w; put('box', trim, at, y + 0.02, 0.68, w - 0.14, CHEST - 0.34, 0.08); put('box', soft, at, y + 0.02, 0.72, w - 0.42, CHEST - 0.62, 0.05); put(k % 2 ? 'heart' : 'ball', GOLD, at, y + 0.02, 0.8, 0.22, 0.22, 0.16, 'metal') }
       put('box', soft, x, y, -0.71, BAY - 0.5, CHEST - 0.3, 0.05); put('box', GOLD, x, y + CHEST / 2 - 0.06, 0.68, BAY - 0.1, 0.05, 0.05, 'metal')
     }
     const base = -SHELF - CHEST * chest
     for (const q of [-1, 1]) for (const z of [-0.5, 0.46]) put('ball', GOLD, x + q * (BAY / 2 - 0.3), base - 0.1, z, 0.34, 0.24, 0.34, 'metal')
     put('box', body, x, top + 0.2, -0.05, BAY + 0.02, 0.24, 1.3); put('box', GOLD, x, top + 0.3, 0.6, BAY - 0.04, 0.05, 0.05, 'metal')
+    if (look) {
+      if (look.scallop) for (let i = 0; i < 9; i++) for (const z of [0.4, -0.5]) put('ball', i % 2 ? trim : body, x + (i - 4) * 0.7, top + 0.02, z, 0.78, z > 0 ? 0.5 : 0.42, z > 0 ? 0.72 : 0.5)
+      look.crest(put, x, top, b, bays)
+      // Mười hạt trên gờ tủ: mỗi màn trong chương thắp thêm một hạt.
+      if (plan.step !== undefined) for (let i = 0; i < 10; i++) put('ball', i <= plan.step ? '#ffb52e' : '#fffaf2', x + (i - 4.5) * 0.56, top + 0.08, 0.7, i <= plan.step ? 0.2 : 0.13, i <= plan.step ? 0.2 : 0.13, 0.13, i <= plan.step ? 'metal' : 'gloss')
+      continue
+    }
     // Mái và vật trang trí trên nóc theo kiểu kệ, làm cả hai mặt.
     for (let i = 0; i < 9; i++) for (const z of [0.4, -0.5]) put('ball', i % 2 ? (s ? s.frame : '#ffe3ea') : body, x + (i - 4) * 0.7, top + 0.02, z, 0.78, z > 0 ? 0.5 : 0.42, z > 0 ? 0.72 : 0.5)
     const style = plan.style ?? 'keo'
@@ -54,10 +70,45 @@ export function drawFrame(put: Put, f: Frame, chest: number) {
 export function drawLining(scene: T.Object3D, f: Frame) {
   const d = new Soft(scene, f.bays * f.rows + f.slots.length + 2, 0)
   d.begin()
-  f.plan.lines.forEach((l, b) => l.forEach((_, t) => d.add('light', mat(f.bayX(b), f.floor(t) + TIER - SHELF - 0.62, -0.46, BAY - 0.3, 1.24, 1), '#ffe2a8', 0.75)))
+  f.plan.lines.forEach((l, b) => l.forEach((_, t) => d.add('light', mat(f.bayX(b), f.floor(t) + TIER - SHELF - 0.62, -0.46, BAY - 0.3, 1.24, 1), f.plan.look ? STYLES[f.plan.look].lamp : '#ffe2a8', 0.75)))
   if (!f.plan.loose) for (const s of f.slots) d.add('ring', mat(s.x, s.y + 0.012, 0.02, Math.min(1, s.w) * 0.86, 0.72, 1, -Math.PI / 2), '#e3a9b8', 0.32)
   d.end()
   return d
+}
+
+/** Cánh cửa của từng khoang, chỉ hiện trong nửa giây lúc mở màn. */
+export function drawDoors(kit: Kit, parent: T.Object3D, f: Frame) {
+  const look = styleOf(f.plan)
+  if (!look) return null
+  const root = new T.Group(), leaves: { g: T.Group; q: number }[] = []; parent.add(root)
+  const piles = f.plan.lines.flatMap((l, b) => {
+    const h = l.length * TIER, y0 = f.top - h, kind = look.open, w = BAY - 0.3
+    return (kind === 'canh' || kind === 'rem' ? [-1, 1] : [0]).map((q) => {
+      const g = new T.Group(), half = q ? w / 2 : w; leaves.push({ g, q }); root.add(g)
+      // Gốc của cánh là bản lề: mép ngoài, mép trên hoặc mép dưới.
+      g.position.set(f.bayX(b) + q * (w / 2), kind === 'keo' ? y0 : f.top, 0.78)
+      const cx = -q * half / 2, cy = (kind === 'keo' ? 1 : -1) * h / 2
+      return bakeOn(kit, g, (put) => {
+        put('slab', look.body, cx, cy, 0, half, h, 0.12)
+        if (kind === 'cuon' || kind === 'rem') for (let i = 0; i < 6; i++) { if (kind === 'rem') put('pill', i % 2 ? look.trim : look.soft, cx + (i - 2.5) * (half / 6), cy, 0.08, half / 6, h, 0.2, 'matte'); else put('box', i % 2 ? look.trim : look.soft, cx, cy + (i - 2.5) * (h / 6), 0.08, half - 0.1, h / 6 - 0.05, 0.08) }
+        else { put('box', look.soft, cx, cy, 0.08, half - 0.5, h - 0.5, 0.06); put('heart', look.trim, cx, cy, 0.14, 0.9, 0.9, 0.12); put('ball', look.metal, q ? -q * (half - 0.25) : 0, cy + (q ? 0 : h * 0.3), 0.16, 0.26, 0.26, 0.2, 'metal') }
+      })
+    })
+  })
+  return {
+    /** k từ 0 (đóng) tới 1 (mở hẳn, biến mất). */
+    set(k: number) {
+      root.visible = k < 1
+      for (const { g, q } of leaves) {
+        const e = 1 - (1 - k) ** 3, left = Math.max(0.001, 1 - e)
+        if (look.open === 'canh') { g.rotation.y = q * e * 1.9; g.scale.setScalar(k > 0.7 ? Math.max(0.001, (1 - k) / 0.3) : 1) }
+        else if (look.open === 'rem') g.scale.x = left
+        else if (look.open === 'nap') { g.rotation.x = -e * 1.5; g.scale.y = left }
+        else g.scale.y = left
+      }
+    },
+    dispose() { for (const p of piles) p.dispose(); parent.remove(root) },
+  }
 }
 
 export interface Prop { name: string; joint: T.Group; k: number; lo: V3; hi: V3 }
@@ -79,7 +130,7 @@ export const floorOf = (f: Frame) => -SHELF - CHEST * chestOf(f) - 0.2
 /** Phòng búp bê không mái. Mỗi bức tường và món nội thất có khớp riêng ở sàn nên thứ nào chắn mắt thì hạ xuống. */
 export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number): Hall {
   const hw = f.width / 2, x0 = -(hw + 3.7), x1 = hw + 2.7, z0 = -0.9, z1 = 8.4, high = Math.max(8.4, f.top - bottom + CREST + 0.7), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, y = bottom
-  const room = ROOMS[f.plan.room ?? 'dau'], wall = f.plan.accent !== undefined ? { bg: ACCENT[f.plan.accent % ACCENT.length], dot: '#ffffff' } : f.plan.wall ? WALLS[f.plan.wall] : { bg: room.wall, dot: room.dot }, geo: Geo = f.plan.wall === 'dau' ? 'heart' : f.plan.wall === 'tim' ? 'star' : 'ball'
+  const room = ROOMS[f.plan.room ?? 'dau'], wall = f.plan.accent !== undefined ? { bg: ACCENT[f.plan.accent % ACCENT.length], dot: '#ffffff' } : f.plan.wall ? WALLS[f.plan.wall] : { bg: room.wall, dot: room.dot }, geo: Geo = f.plan.look ? STYLES[f.plan.look].wall : f.plan.wall === 'dau' ? 'heart' : f.plan.wall === 'tim' ? 'star' : 'ball'
   const rig = new Rig(), group = new T.Group(); group.position.y = y; scene.add(group); group.updateMatrixWorld(); group.add(rig.root)
   const on = (j: T.Object3D): Put => (g, c, x, yy, z, w, h, d, fin = 'gloss', rx = 0, ry = 0, rz = 0) => rig.add(j, g, c, x, yy, z, w, h, d, fin, rx, ry, rz)
   const L = -hw, R = hw
@@ -87,7 +138,7 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
     const g = rig.joint(rig.root, cx, 0, cz), put = on(g); g.rotation.y = nx ? (nx > 0 ? -Math.PI / 2 : Math.PI / 2) : nz > 0 ? Math.PI : 0
     put('slab', wall.bg, 0, high / 2, -0.14, len + 0.28, high, 0.26, 'matte'); put('box', '#fffaf4', 0, 0.28, 0.04, len, 0.56, 0.12); put('box', '#fffaf4', 0, high + 0.06, -0.14, len + 0.4, 0.16, 0.4); put('box', '#fffaf4', 0, 2.1, 0.03, len, 0.1, 0.08)
     const n = Math.floor(len / 1.5)
-    if (geo === 'ball' && f.plan.accent !== undefined) for (let i = 0; i <= n; i++) put('box', wall.dot, (i - n / 2) * 1.5, high / 2 + 1, 0.0, 0.42, high - 2.2, 0.03, 'matte')
+    if (geo === 'ball' && f.plan.accent !== undefined && f.plan.accent % 2 === 0) for (let i = 0; i <= n; i++) put('box', wall.dot, (i - n / 2) * 1.5, high / 2 + 1, 0.0, 0.42, high - 2.2, 0.03, 'matte')
     else for (let i = 0; i <= n; i++) for (let k = 0; k < 4; k++) put(geo === 'ball' ? 'bead' : geo, wall.dot, (i - n / 2 + (k % 2) * 0.5) * 1.5 - 0.2, 2.9 + k * 1.45, 0, 0.3, 0.3, 0.05, 'matte')
     if (side === 0) {
       // Cửa sổ ngay trên ổ của Mochi.
@@ -132,6 +183,7 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
   prop('gio', R + 1.6, 7.3, 0, 1.5, 1.2, 1.5, 1.6, (put) => { put('cone', '#e8c08e', 0, 0.42, 0, 1.4, 0.84, 1.4, 'matte', Math.PI); put('torus', '#c99b66', 0, 0.82, 0, 1.42, 0.16, 1.42, 'matte'); put('ball', '#a8e5d3', -0.25, 0.95, 0, 0.5, 0.5, 0.5); put('ball', '#ffcf7a', 0.25, 0.98, 0.15, 0.44, 0.44, 0.44); put('star', '#ff9dbb', 0, 1.05, -0.28, 0.5, 0.5, 0.2) })
   tags.tu = [0, y + 0.9, 0.9]
   const doll = { x: L - 1.35, z: 3.5, yaw: 0.35 }
+  const party = f.plan.feast?.length ? drawFeast(f.plan.feast, { L, R, x0, x1, z0, z1, high }, on(walls[0].joint), on(walls[2].joint), floor) : []
   const need: Caps = {}; for (const p of rig.pieces) need[p.geo] = (need[p.geo] ?? 0) + 1
   const pile = new Pile(kit, scene, need), glow = new Soft(scene, 12, 0)
   glow.begin()
@@ -142,7 +194,7 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
   // Mèo sống trong hệ tọa độ có sàn ở 0.
   const ground: Ground = {
     spots: { ghe: { x: chair.x + 0.12, z: chair.z + 0.05, y: 0.7, lie: true }, o: { x: nest.x, z: nest.z, y: 0.1, lie: true }, tham: { x: 1, z: 4.7, y: 0.06, lie: false }, nang: { x: R + 0.1, z: 3, y: 0.03, lie: true } }, hub: { x: 0.2, z: 5 },
-    bounds: { x0: x0 + 0.9, x1: x1 - 0.7, z0: 1.7, z1: z1 - 0.8 }, posts: [{ x: doll.x, z: doll.z, r: 1.25 }, { x: R + 1.4, z: 4.7, r: 1.35 }, { x: chair.x, z: chair.z, r: 1.45 }, { x: R + 1.6, z: 7.3, r: 1.1 }, { x: x0 + 0.6, z: 3.1, r: 1 }],
+    bounds: { x0: x0 + 0.9, x1: x1 - 0.7, z0: 1.7, z1: z1 - 0.8 }, posts: [{ x: doll.x, z: doll.z, r: 1.25 }, { x: R + 1.4, z: 4.7, r: 1.35 }, { x: chair.x, z: chair.z, r: 1.45 }, { x: R + 1.6, z: 7.3, r: 1.1 }, { x: x0 + 0.6, z: 3.1, r: 1 }, ...party],
   }
   const hall: Hall = {
     walls, props, ground, box: { x0, x1, z0, z1 }, doll, tags,
