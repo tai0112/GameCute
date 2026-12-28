@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { PlanShot } from '../art/pictures'
 import type { Item } from '../art/world'
 import { levelPlan } from '../engine/plan'
+import { LAST } from '../engine/studio'
 import { CasePicture } from '../art/Case'
 import { Views, ViewSwitch } from '../ui/Views'
 import { CHAPTERS, LEVELS, type Level } from '../data/levels'
@@ -38,7 +39,7 @@ export function Levels() {
           <div><Views calm={settings.calm} plane={() => <CasePicture plan={plan} items={items} title={`Tủ của màn ${sel}`} />} solid={(ready, fail) => <Scene base="tu" plain label={`Tủ của màn ${sel} trong 3D, kéo để xoay`} calm={settings.calm} onReady={ready} onFail={fail} show={{ plan, items, epoch: `chon:${sel}`, still: true, whole: true }} />} /></div>
           <div className="row"><Btn label="‹" disabled={sel <= 1} onClick={() => pick(sel - 1)} /><b>Màn {sel} · {level.title}{ok && ' ✓'}</b><Btn label="›" disabled={sel >= next} onClick={() => pick(sel + 1)} /><Btn icon="play" kind="main" label={ok ? 'Chơi lại' : 'Chơi'} onClick={() => go(`man/${sel}`)} /></div>
         </section>
-        <Btn kind="soft" label="110 màn Studio · Phòng 3D" onClick={() => go('studio')} />
+        <Btn kind="soft" label={`${LAST} màn Studio · Phòng 3D`} onClick={() => go('studio')} />
         {CHAPTERS.map((c, i) => (
           <section key={c.name}>
             <h2>Chương {i + 1}: {c.name}</h2><p>{c.desc}</p>

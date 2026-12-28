@@ -62,9 +62,9 @@ for (const level of [1, 5, 14, 100, 101, 106]) test(`màn ${level}: không lộ 
   expect((await peek(page, (await board(page, level))[wrong]!))!.move).toBe('still')
   await page.getByRole('button', { name: 'Kiểm tra' }).click()
   await expect(say(page)).toHaveText(`Đúng ${start} món, còn ${n - start} món sai hoặc thiếu.`)
-  // Gợi ý: lần đầu chỉ nói quy tắc, lần hai chỉ một vị trí trong hai giây.
+  // Gợi ý: lần đầu mở bảng luật, lần hai chỉ một vị trí trong hai giây.
   await page.getByRole('button', { name: 'Gợi ý' }).click()
-  await expect(say(page)).toContainText(g.parts[0].note)
+  await expect(page.getByRole('dialog')).toContainText(g.parts[0].note); await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click()
   const other = modelOf(level, g.bag.findIndex((_, i) => i !== id && !g.start.includes(i)))
   await (await turnTo(page, other)).click()
   await page.getByRole('button', { name: 'Gợi ý' }).click()

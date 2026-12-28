@@ -24,7 +24,7 @@ describe('tranh 2D', () => {
   })
   test('đủ 130 tủ của màn mẫu và màn phòng vẽ được, đúng số ô', () => {
     for (const l of LEVELS) { const p = levelPlan(l); sound(draftCase(p), `màn ${l.id}`); expect(new Frame(p).slots).toHaveLength(l.solution.flat().length) }
-    for (const k of n(110)) sound(draftCase(studioPlan(k, 0)), `màn phòng ${k}`)
+    for (const k of n(230)) sound(draftCase(studioPlan(k, 0)), `màn phòng ${k}`)
   })
   test('đủ 53 món thời trang và ba bộ, mỗi món một hình riêng', () => {
     const all = FASHION.map((f) => renderToStaticMarkup(createElement(FashionIcon, { id: f.id }))); expect(all).toHaveLength(53); all.forEach((s, i) => sound(s, FASHION[i].id)); expect(new Set(all).size).toBe(53)
@@ -41,7 +41,7 @@ test('30 màn chợ: bản vẽ chung có đủ từng món hàng ở đúng khu
   }
 })
 test('phòng tiệc 2D: mỗi màn thêm đúng một món, ở cả hai khổ phòng', () => {
-  const all = feastOf({ done: n(20), fairs: n(30), studio: { stars: n(110) } }), at: Spots = { w: 400, h: 690, floor: 455, rug: [208, 640, 120, 30], table: [330, 588], gifts: [262, 672], pack: 0.72, mirror: [93, 150, 72, 84], balls: [[168, 86], [374, 316]], roses: [150, 270], stars: [150, 392, 26] }
+  const all = feastOf({ done: n(20), fairs: n(30), studio: { stars: n(230) } }), at: Spots = { w: 400, h: 690, floor: 455, rug: [208, 640, 120, 30], table: [330, 588], gifts: [262, 672], pack: 0.72, prizes: [66, 288, 25], mirror: [93, 150, 72, 84], balls: [[168, 86], [374, 316]], roses: [150, 270], stars: [150, 392, 26] }
   const draw = (has: number[]) => renderToStaticMarkup(createElement('svg', null, createElement(FeastWall, { has, at }), createElement(FeastFloor, { has, at }))), none = draw([]).length, full = draw(all); sound(full, 'tiệc')
   for (const c of all) { expect(draw([c]).length, `món ${c}`).toBeGreaterThan(none + 40); expect(draw(all.filter((x) => x !== c)).length, `món ${c}`).toBeLessThan(full.length) }
 })

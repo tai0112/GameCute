@@ -27,9 +27,9 @@ Khi phát triển, chạy `npm run build:server && npm run lan:start` ở một 
 
 ## Nội dung hiện có
 
-20 màn xếp theo mẫu (2 chương), 110 thử thách phòng 3D, 30 màn đi chợ, 48 mẫu mỹ phẩm, 53 món thời trang, 3 bộ dáng phối sẵn cho Mây, 5 thư mời, 4 kiểu kệ và 2 chủ đề phòng. Kế hoạch đầy đủ ở `docs/ke-hoach.md`.
+20 màn xếp theo mẫu (2 chương), 230 thử thách phòng 3D, 30 màn đi chợ, 48 mẫu mỹ phẩm, 53 món thời trang, 3 bộ dáng phối sẵn cho Mây, 5 thư mời, 4 kiểu kệ và 2 chủ đề phòng. Kế hoạch đầy đủ ở `docs/ke-hoach.md`.
 
-Danh sách đủ 160 màn và ảnh thu nhỏ: [docs/160-MAN.md](docs/160-MAN.md).
+Danh sách màn và ảnh thu nhỏ: [160 màn đầu](docs/160-MAN.md) và [120 màn nâng cao, 111–230](docs/120-MAN-NANG-CAO.md).
 
 Mọi màn chơi được bằng tranh 2D hoặc cảnh 3D, đổi ngay giữa ván bằng nút `2D | 3D`: [docs/2D-3D.md](docs/2D-3D.md).
 
@@ -87,7 +87,7 @@ Nút ⤢ có đủ các lệnh trên cho người không dùng cử chỉ, kèm 
 
 Ảnh trước và sau: [phòng, tủ và tủ đồ](docs/anh/canh-truoc-sau.jpg), [đi chợ](docs/anh/cho-truoc-sau.jpg), [Mây nhìn bốn phía](docs/anh/may-bon-phia.jpg). Số đo và bảng kiểm từng cảnh ở [docs/CANH-3D.md](docs/CANH-3D.md), kéo thả và mẫu ghim ở [docs/KEO-VA-MAU.md](docs/KEO-VA-MAU.md).
 
-Mở Phòng 3D từ trang chủ hoặc danh sách màn. Có 100 thử thách từ 12 đến 72 món, thêm 10 màn tủ lớn tùy chọn: 101–105 có 96 món, 106–110 có 144 món.
+Mở Phòng 3D từ trang chủ hoặc danh sách màn. Có 100 thử thách từ 12 đến 72 món, thêm 10 màn tủ lớn tùy chọn: 101–105 có 96 món, 106–110 có 144 món. Sau đó là 120 màn nâng cao, 111–230, chia 12 chương từ Khó tới Chuyên gia.
 
 **Chơi thế nào**
 

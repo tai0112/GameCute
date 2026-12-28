@@ -482,3 +482,21 @@ test('đua xếp kệ trộn hai chế độ: đổi hình sát giờ kết thú
   await expect(b.locator('.results')).toBeVisible(); await expect(a.locator('.results')).toBeVisible(); await expect(b.locator('.results')).toContainText('Mây'); await expect(b.locator('.results')).toContainText('1 món đúng')
   expect(ears[0].seen.out.filter((x) => x !== 'time')).toHaveLength(n)
 })
+
+test('màn nâng cao trong phòng: hai máy một 2D một 3D cùng xếp màn 126 tới khi thắng, danh sách màn theo cỡ phòng', async ({ browser }) => {
+  test.setTimeout(150_000)
+  const a = await player(browser), b = await player(browser, 'ipadNgang')
+  await join(b, await create(a, 'Mây'), 'Xa'); await pic(b, '3D'); await pic(a, '2D')
+  await a.getByRole('button', { name: MODE.coop }).click()
+  const list = () => a.locator('.picks select').last().locator('option').evaluateAll((l) => l.map((o) => +(o as HTMLOptionElement).value).filter(Boolean))
+  expect((await list()).includes(126)).toBe(false); expect((await list()).includes(111)).toBe(true)
+  await a.getByLabel('Cỡ phòng').selectOption('2'); await expect.poll(async () => (await list()).includes(126)).toBe(true); expect((await list()).includes(230)).toBe(false)
+  await start([a, b], 'coop', { size: 2, level: 126 })
+  // Cả hai máy đọc cùng một bản luật.
+  const rules = async (p: Page) => { await p.locator('.pinned .rulesButton').click(); const t = await p.getByRole('dialog').locator('.studioSample').allTextContents(); await p.keyboard.press('Escape'); return t.map((x) => x.replace(/ · đã đặt.*?\d+\/\d+/, '')).sort() }
+  expect(await rules(a)).toEqual(await rules(b))
+  await grid(a); await grid(b)
+  const s = solution(126); for (const [k, x] of s.entries()) { const p = k % 2 ? b : a; if (x.i >= 0) { await p.locator('.bays button').nth(x.i < puzzle(126).parts[0].n ? 0 : 1).click(); await put(p, x) } }
+  await expect(b.locator('.sayline small')).toContainText(`${s.length}/${s.length}`); await check(a)
+  for (const p of [a, b]) await expect(p.locator('.results')).toBeVisible({ timeout: 15_000 })
+})

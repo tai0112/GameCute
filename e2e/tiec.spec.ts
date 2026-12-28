@@ -59,8 +59,8 @@ test('hoàn thành màn thì phòng tiệc thêm một món, chụp được ả
   await expect(say(page)).toContainText('Phòng tiệc của Mây có thêm một ngọn nến'); await expect(page.locator('.tally')).toHaveText(`${puzzle(100).target.length}/${puzzle(100).target.length}`)
   await page.getByRole('button', { name: 'Chụp ảnh' }).click(); await canvas(page).waitFor(); await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Chụp', exact: true }).click(); await page.getByRole('button', { name: 'Cất vào album' }).click()
-  await page.getByRole('button', { name: 'Đóng' }).click(); await page.getByRole('button', { name: 'Quay lại màn' }).click(); await expect(page.getByRole('button', { name: 'Về màn 1' })).toBeVisible()
-  await page.goto('/#/'); await expect(page.locator('.logo')).toContainText('3/160'); await canvas(page).waitFor()
+  await page.getByRole('button', { name: 'Đóng' }).click(); await page.getByRole('button', { name: 'Quay lại màn' }).click(); await expect(page.getByRole('button', { name: 'Màn tiếp theo' })).toBeVisible()
+  await page.goto('/#/'); await expect(page.locator('.logo')).toContainText('3/172'); await canvas(page).waitFor()
   await page.goto('/#/album'); await page.locator('.cards button').first().click(); await page.getByRole('button', { name: 'Xem lại trong 3D' }).click(); await canvas(page).waitFor()
 })
 

@@ -154,7 +154,7 @@ describe('đua 90 giây', () => {
     expect(m.result!.ranks.map((r) => [r.seat, r.count])).toEqual(expect.arrayContaining([[1, 8 + extra], [0, 8]]))
   })
   it('chỉ chọn đề vừa cỡ phòng, bằng điểm đồng hạng', () => {
-    expect([1, 2, 3, 4, 5].map((s) => levelsFor(s).length)).toEqual([64, 90, 100, 105, 110])
+    expect([1, 2, 3, 4, 5].map((s) => levelsFor(s).length)).toEqual([118, 173, 200, 215, 230])
     const { room, g } = setup(2, { mode: 'blitz', level: 0 })
     expect(room.match!.levels.every((n) => puzzle(n).target.length <= 24)).toBe(true)
     g.t += BLITZ_LIMIT; room.tick(g.t)

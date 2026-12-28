@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COSMETIC } from '../data/cosmetics'
-import { BAY_NAMES, blank, CAP, cellsOf, grade, hintCell, LAST, MAX, modelOf, nameOf, OLD, partAt, puzzle, SIZES, baysOf, type Board } from '../engine/studio'
+import { about, BAY_NAMES, blank, CAP, cellsOf, grade, hintCell, LAST, MAX, modelOf, nameOf, OLD, partAt, puzzle, SIZES, baysOf, type Board } from '../engine/studio'
 import type { Action } from '../../shared/protocol'
 import { apply, inverse, judge } from '../../shared/table'
 import { getSave, go, update, useSave } from '../ui/store'
 import { HowTo, Sample } from '../ui/guide'
 import { Booth } from '../ui/Booth'
 import { unfold } from '../ui/common'
-import { feastName } from '../engine/feast'
+import { prizeLine } from '../engine/feast'
+import { Chapters } from '../ui/Chapters'
 import { More } from '../ui/More'
 import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
 import { ViewSwitch } from '../ui/Views'
 import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
-import { CHAPTER_STORY } from '../data/stages'
+import { CHAPTERS, chapterOf, TIER_NAMES } from '../data/chapters'
 import { play } from '../ui/audio'
 import './studio.css'
 
@@ -23,7 +24,7 @@ export default function Studio() {
   const { studio: s, settings } = useSave()
   const save = (patch: Partial<typeof s>) => update((all) => ({ studio: { ...all.studio, ...patch } }))
   const [free, setFree] = useState(false)
-  const [sheet, setSheet] = useState<'sample' | 'howto' | null>(() => (seen() || s.stars.length ? null : 'howto'))
+  const [sheet, setSheet] = useState<'sample' | 'howto' | 'chapters' | null>(() => (seen() || s.stars.length ? null : 'howto'))
   const [msg, say] = useState(''), [held, hold] = useState<Held | null>(null)
   const [past, setPast] = useState<Action[]>([]), [round, again] = useState(0)
   const [asked, ask] = useState<number | null>(null), [hint, point] = useState<number | null>(null)
@@ -82,9 +83,9 @@ export default function Studio() {
   /** Chơi lại luôn dùng đề mới. Sao đã có vẫn giữ. */
   function fresh() { const { [level]: _, ...drafts } = s.drafts, { [level]: __, ...parts } = s.parts; save({ drafts, parts, sealed: s.sealed.filter((n) => n !== level) }); again(round + 1) }
   const table = useBoard(level, board, act)
-  const title = done ? `Tủ xinh quá! Phòng tiệc của Mây có thêm một ${feastName(100 + g!.level)}.` : msg || (model ? `${COSMETIC.get(model)!.name}${g?.label(model) && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : free ? (count ? 'Bày thế nào cũng được' : 'Kéo thẳng món lên kệ') : count === g!.start.filter((x) => x !== null).length ? (level > OLD ? 'Kéo thẳng món lên kệ' : g!.level % 10 === 1 ? CHAPTER_STORY[Math.floor((g!.level - 1) / 10)] : g!.parts[0].note) : g!.extra ? `Xếp theo bảng Mẫu. Giỏ có ${g!.extra} món dư.` : 'Xếp theo bảng Mẫu nhé')
+  const title = done ? `Tủ xinh quá! ${prizeLine(g!.level, s.stars)}` : msg || (model ? `${COSMETIC.get(model)!.name}${g?.label(model) && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : free ? (count ? 'Bày thế nào cũng được' : 'Kéo thẳng món lên kệ') : count === g!.start.filter((x) => x !== null).length ? (level > OLD ? 'Kéo thẳng món lên kệ' : g!.guide ? g!.guide.goal : g!.level % 10 === 1 ? chapterOf(g!.level).story : g!.parts[0].note) : g!.extra ? `Xếp theo bảng Mẫu. Giỏ có ${g!.extra} món dư.` : 'Xếp theo bảng Mẫu nhé')
   const sheet3 = useMemo(() => (level ? studioSheet(level) : null), [level])
-  const next = () => save({ level: s.level === MAX || s.level === LAST ? 1 : s.level + 1 })
+  const next = () => save({ level: s.level === LAST ? 1 : s.level + 1 })
   if (shooting && done) return <Booth level={level} board={board} onClose={() => shoot(false)} />
   return (
     <main className="studio solo">
@@ -94,8 +95,8 @@ export default function Studio() {
           <select aria-label="Cỡ phòng" value={s.size} onChange={(e) => save({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select>
         ) : (
           <select aria-label="Chọn màn" value={s.level} onChange={(e) => save({ level: +e.target.value })}>
-            {[...Array.from({ length: 10 }, (_, c) => [nameOf(c * 10 + 1), c * 10 + 1, c * 10 + 10]), ['Tủ lớn, tùy chọn', MAX + 1, LAST]].map(([name, a, b]) => (
-              <optgroup key={name} label={name as string}>{Array.from({ length: +b - +a + 1 }, (_, j) => +a + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {puzzle(n).title}{n > MAX ? ` · ${puzzle(n).target.length} món` : ''}</option>)}</optgroup>
+            {CHAPTERS.map((c) => (
+              <optgroup key={c.from} label={c.tier === 'dau' ? c.name : `${c.name} · ${TIER_NAMES[c.tier]}`}>{Array.from({ length: 10 }, (_, j) => c.from + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {about(n).title}{n > MAX ? ` · ${about(n).cells} món` : ''}</option>)}</optgroup>
             ))}
           </select>
         )}
@@ -103,13 +104,14 @@ export default function Studio() {
         <ViewSwitch />
         <More>
           <div className="seg2"><button aria-pressed={!free} onClick={() => setFree(false)}>Thử thách</button><button aria-pressed={free} onClick={() => setFree(true)}>Tự do</button></div>
+          {!free && <button onClick={() => setSheet('chapters')}>Chọn chương</button>}
           <button onClick={() => setSheet('howto')}>Cách xếp</button>
           {level > OLD && <button onClick={fresh}>Đổi sang đề mới</button>}
           <span className="hearts" aria-label={`Mochi đã tặng ${s.hearts} tim`}>♥ {s.hearts}</span>
         </More>
       </header>
       <Stage
-        api={stage} plan={plan} {...table} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={done}
+        api={stage} plan={plan} {...table} ok={!free && level ? s.parts[level] : undefined} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={done}
         sample={sheet3 ? (v) => <Pinned sheet={sheet3} v={v} id={`${level}`} onBig={() => setSheet('sample')} ok={done ? undefined : s.parts[level]} /> : undefined}
         hint={hint} calm={settings.calm}
         line={
@@ -125,11 +127,12 @@ export default function Studio() {
           <footer className="after">
             <button onClick={fresh}>Chơi lại</button>
             {<button onClick={() => shoot(true)}>Chụp ảnh</button>}
-            <button aria-pressed="true" onClick={next}>{s.level === MAX || s.level === LAST ? 'Về màn 1' : 'Màn tiếp theo'}</button>
+            <button aria-pressed="true" onClick={next}>{s.level === LAST ? 'Về màn 1' : 'Màn tiếp theo'}</button>
           </footer>
         ) : undefined}
       />
-      {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} onClose={() => setSheet(null)} />}
+      {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} ok={s.parts[level]} onGo={(b) => stage.current?.bay(b)} onClose={() => setSheet(null)} />}
+      {sheet === 'chapters' && <Chapters level={s.level} stars={s.stars} onPick={(n) => { save({ level: n }); setSheet(null) }} onClose={() => setSheet(null)} />}
       {sheet === 'howto' && <HowTo onClose={() => { setSheet(null); try { localStorage.setItem(SEEN, '1') } catch { /* Lần sau hiện lại cũng không sao. */ } }} />}
     </main>
   )

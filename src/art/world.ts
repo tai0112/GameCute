@@ -3,7 +3,7 @@ import type { Backdrop } from '../engine/save'
 import { Cat, type Spot as Place, type Tool, type Touch, type Zone } from '../engine/cat'
 import type { Outfit } from '../engine/outfit'
 import { clamp, deg, hitBall, hitBox, nearest, Orbit, type Aim, type V3 } from '../engine/orbit'
-import { fitShelf, paired as pairedOn } from '../engine/fit'
+import { fitShelf, paired as pairedOn, tierY } from '../engine/fit'
 import { BACK, BAY, Frame, INSIDE, TIER, type Plan } from '../engine/plan'
 import { DOLL_CAPS, flare, makeDoll } from './doll'
 import { gl, shoot } from './gl'
@@ -118,6 +118,8 @@ export function createWorld() {
   // ───── Máy quay
   const aspect = () => orbit.W / orbit.H
   const paired = () => pairedOn(frame, orbit.W, orbit.H)
+  /** Tầng đang được đưa vào khung khi tủ cao hơn khung. */
+  let row = 0
   /** Khung vừa khít cho từng kiểu xem, giữ nguyên góc đang nhìn. */
   function fit(mode: Mode): Aim {
     const a = aspect(), g = orbit.goal, keep = { yaw: g.yaw, pitch: g.pitch }
@@ -137,7 +139,7 @@ export function createWorld() {
     if (k !== told) { told = k; on.view?.(v) }
   }
   const go = (a: Partial<Aim>) => { orbit.fly(a); tell(); wake() }
-  function refit() { limits(view!.mode); go(fit(view!.mode)); fitted = true; tell() }
+  function refit() { row = 0; limits(view!.mode); go(fit(view!.mode)); fitted = true; tell() }
   const slotKey = (m: Mode, key = planKey) => (m === 'tu' ? 'tu:' + key : m)
   /** Màn dọc còn thừa chiều cao thì nghiêng xuống chút để thấy thảm và Mochi. */
   const front = () => ({ yaw: 0, pitch: frame && !all && fit('tu').span - (frame.top + 1.9) > 2.4 ? 0.3 : FRONT_PITCH })
@@ -433,7 +435,7 @@ export function createWorld() {
       orbit.W = w; orbit.H = h
       if (!view) return
       limits(view.mode)
-      if (fitted || first) { const a = fit(view.mode); orbit.fly(a); if (first) orbit.snap(); else { orbit.now.span = orbit.goal.span; orbit.now.x = orbit.goal.x; orbit.now.y = orbit.goal.y; orbit.now.z = orbit.goal.z } } else { orbit.goal.span = clamp(orbit.goal.span, orbit.near, orbit.far); clampAim() }
+      if (fitted || first) { const a = fit(view.mode); if (row && view.mode === 'tu' && !all) a.y = tierY(frame, a, row); orbit.fly(a); if (first) orbit.snap(); else { orbit.now.span = orbit.goal.span; orbit.now.x = orbit.goal.x; orbit.now.y = orbit.goal.y; orbit.now.z = orbit.goal.z } } else { orbit.goal.span = clamp(orbit.goal.span, orbit.near, orbit.far); clampAim() }
       tell()
     },
     show(v: Show) {
@@ -541,6 +543,8 @@ export function createWorld() {
     aim(a: Partial<Aim>, snap = false) { fitted = false; orbit.fly(a); if (snap) orbit.snap(); tell(); wake() },
     where: () => ({ ...orbit.goal }),
     bay(b: number) { all = false; bay = clamp(b, 0, frame.bays - 1); if (fitted) refit(); else { go({ x: frame.bayX(bay), z: 0 }) } },
+    /** Đưa một tầng của khoang đang xem vào khung, khi tủ cao hơn khung. */
+    tier(t: number) { if (all || view?.mode !== 'tu') return; row = t; const f = fit('tu'), g = fitted ? f : { ...f, span: orbit.goal.span }; go({ y: tierY(frame, g, t) }) },
     /** Sang khoang kế bên khi giữ món ở mép. Trả về false nếu đã hết khoang. */
     next(dir: number) { const way = Math.cos(orbit.now.yaw) < 0 ? -dir : dir, b = paired() && fitted ? bay - (bay % 2) + way * 2 : bay + way; if (b < 0 || b >= frame.bays) return false; api.bay(b); return true },
     project: (p: V3) => orbit.project(p),

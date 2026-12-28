@@ -5,7 +5,7 @@ import { styleOf } from '../art/looks'
 import { shapeOf } from '../art/models'
 import type { Goal, Item, Spot } from '../art/world'
 import { WALLS } from '../data/shelves'
-import { fitShelf, paired } from '../engine/fit'
+import { fitShelf, paired, reach, tierY } from '../engine/fit'
 import { clamp } from '../engine/orbit'
 import { BAY, Frame, SHELF, TIER, type Plan } from '../engine/plan'
 import { play } from './audio'
@@ -28,6 +28,8 @@ export interface Board {
   info: () => { bay: number; all: boolean; back: boolean }
   next: (dir: number) => boolean
   bay: (b: number) => void
+  /** Đưa một tầng của khoang đang xem vào khung, khi tủ cao hơn khung. */
+  tier: (t: number) => void
   overview: () => void
   scale: () => number
   locate: (i: number) => { x: number; y: number } | null
@@ -72,7 +74,7 @@ export function Plane(p: Props) {
   const live = useRef(p); live.current = p
   const [, bump] = useReducer((n: number) => n + 1, 0), [back, setBack] = useState(false), [open, setOpen] = useState(false), [bare, setBare] = useState(false), [opening] = useState(p.open), [near, setNear] = useState(false), [look, setLook] = useState<{ id: number; model: string; name: string; back: boolean; big: number; bagAt?: () => { x: number; y: number } } | null>(null)
   const f = useMemo(() => new Frame(p.plan), [p.plan]), bottom = floorOf(f)
-  const me = useRef({ W: 1, H: 1, x: 0, y: 0, span: 10, bay: p.at.bay, all: p.at.all, fitted: true, things: new Map<number, Thing>(), epoch: '', key: '', hand: null as Thing | null, handAt: { x: 0, y: 0, lift: 0, out: false }, press: null as number | null, raf: 0, fly: null as null | { x: number; y: number; span: number; t0: number; from: { x: number; y: number; span: number } }, back: false }).current
+  const me = useRef({ W: 1, H: 1, x: 0, y: 0, span: 10, bay: p.at.bay, all: p.at.all, fitted: true, /** Tầng đang được đưa vào khung khi tủ cao hơn khung. */ tier: 0, things: new Map<number, Thing>(), epoch: '', key: '', hand: null as Thing | null, handAt: { x: 0, y: 0, lift: 0, out: false }, press: null as number | null, raf: 0, fly: null as null | { x: number; y: number; span: number; t0: number; from: { x: number; y: number; span: number } }, back: false }).current
   me.back = back
 
   // Mochi ngồi trên thảm trước tủ, nhìn theo món vừa đặt. Chỉ thở và chớp mắt nên vẽ thưa cho nhẹ máy.
@@ -93,7 +95,7 @@ export function Plane(p: Props) {
     if (snap) { me.fly = null; Object.assign(me, to); paint(); return }
     me.fly = { ...to, t0: performance.now(), from: { x: me.x, y: me.y, span: me.span } }; wake()
   }
-  const refit = (snap?: boolean) => { me.fitted = true; go(fit(), snap); tell() }
+  const refit = (snap?: boolean) => { me.fitted = true; me.tier = 0; go(fit(), snap); tell() }
   const bayHere = () => { if (!me.all) { const b = clamp(f.bayAt(me.x * flip()), 0, f.bays - 1); if (b !== me.bay) { me.bay = b; tell() } } }
   const goBay = (b: number) => { me.all = false; me.bay = clamp(b, 0, f.bays - 1); if (me.fitted) refit(); else { go({ x: f.bayX(me.bay) * flip(), y: me.y, span: me.span }); tell() } }
   function pan(dx: number, dy: number) { me.fly = null; me.x -= dx / k(); me.y += dy / k(); me.fitted = false; clampView(); bayHere(); paint() }
@@ -108,7 +110,9 @@ export function Plane(p: Props) {
     const g = fit()
     if (f.bays < 2 || me.all || Math.abs(me.span / g.span - 1) > 0.12) return
     const two = paired(f, me.W, me.H), at = f.bayAt((me.x - vx * 0.18 / k()) * flip())
-    me.bay = clamp(two ? at - (at % 2) : at, 0, f.bays - 1); refit()
+    me.bay = clamp(two ? at - (at % 2) : at, 0, f.bays - 1)
+    // Vuốt dọc để xem tầng dưới thì ở lại đó, không bị kéo về trên cùng.
+    const to = fit(), [low, high] = reach(to); me.fitted = true; go({ ...to, y: clamp(me.y, low, high) }); me.tier = low < high ? Math.round(((high - clamp(me.y, low, high)) / (high - low)) * (f.rows - 1)) : 0; tell()
   }
 
   // ───── Món đồ
@@ -200,10 +204,10 @@ export function Plane(p: Props) {
 
   // Bộ đo và bánh xe chuột gắn một lần, nên luôn gọi bản mới nhất của các hàm này sau khi đổi tủ.
   const spotAt = (i: number) => { const c = f.slots[i]; return c ? toPx(c.x, c.y + 0.55) : null }
-  const fresh = useRef({ fit, clampView, zoom, show, spotAt, toPx }); fresh.current = { fit, clampView, zoom, show, spotAt, toPx }
+  const fresh = useRef({ f, fit, clampView, zoom, show, spotAt, toPx }); fresh.current = { f, fit, clampView, zoom, show, spotAt, toPx }
   // Đo khung trước khi vẽ lần đầu để không nhảy cỡ.
   useLayoutEffect(() => {
-    const el = host.current!, size = (first: boolean) => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h || (!first && w === me.W && h === me.H)) return; me.W = w; me.H = h; if (me.fitted) go(fresh.current.fit(), true); else { fresh.current.clampView(); paint() } }
+    const el = host.current!, size = (first: boolean) => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h || (!first && w === me.W && h === me.H)) return; me.W = w; me.H = h; if (me.fitted) { const g = fresh.current.fit(); go(me.tier && !me.all ? { ...g, y: tierY(fresh.current.f, g, me.tier) } : g, true) } else { fresh.current.clampView(); paint() } }
     const old = memo2.get(p.plan.key)
     size(true)
     // Trở lại đúng khung cũ nếu vẫn đang xem khoang ấy.
@@ -273,7 +277,7 @@ export function Plane(p: Props) {
     inspect(id, model, name, bagAt) { play('lift'); setLook({ id, model, name, back: false, big: 1, bagAt }) },
     info: () => ({ bay: me.bay, all: me.all, back: me.back }),
     next(dir) { const way = me.back ? -dir : dir, b = paired(f, me.W, me.H) && me.fitted ? me.bay - (me.bay % 2) + way * 2 : me.bay + way; if (b < 0 || b >= f.bays) return false; goBay(b); return true },
-    bay: goBay, overview() { me.all = !me.all; refit() }, scale: k,
+    bay: goBay, tier(t) { if (me.all) return; me.tier = t; const g = me.fitted ? fit() : { x: me.x, y: fit().y, span: me.span }; go({ ...g, y: tierY(f, g, t) }) }, overview() { me.all = !me.all; refit() }, scale: k,
     locate: spotAt,
     spotOf: (id) => { const t = me.things.get(id); return t ? toPx(t.now.x, t.now.y + (shapeOf(t.model).h * t.now.s) / 2) : null },
     cheer() { cat.current.cheer(); sparkle(MAT.x, bottom + 1.6, 2, true) },

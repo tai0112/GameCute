@@ -37,7 +37,7 @@ export interface StageApi {
 }
 export type Target = Goal | 'bag'
 /** Những gì bảng mẫu cần biết để bám theo tủ. */
-export interface SampleView { bays: { from: number; n: number; lines: number[]; full: number }[]; bay: number; all: boolean; tier: number; go: (bay: number) => void }
+export interface SampleView { bays: { from: number; n: number; lines: number[]; full: number }[]; bay: number; all: boolean; tier: number; go: (bay: number) => void; /** Đưa một tầng của khoang đang xem vào khung. */ see: (tier: number) => void }
 export interface Good { id: number; model: string; name: string; n?: number; tag?: ReactNode }
 interface Props {
   api?: Ref<StageApi>
@@ -59,6 +59,8 @@ interface Props {
   onReady?: () => void
   pins?: Pin[]
   children?: ReactNode; line: ReactNode; empty?: ReactNode; foot?: ReactNode; shelfTop?: ReactNode
+  /** Khoang đã kiểm tra đúng trọn vẹn. */
+  ok?: number[]
   /** Bảng mẫu ghim cạnh tủ. */
   sample?: (v: SampleView) => ReactNode
 }
@@ -224,11 +226,13 @@ export function Stage(p: Props) {
 
   let start = 0
   const bays = plan.lines.map((l) => { const n = l.reduce((a, b) => a + b, 0), from = start; start += n; return { from, n, lines: l, full: p.items.filter((x) => x.cell >= from && x.cell < from + n).length } })
+  // Khoang kế tiếp chưa xong: ưu tiên khoang còn ô trống, đi vòng từ khoang đang xem.
+  const ahead = bays.map((_, k) => (bay + 1 + k) % bays.length).filter((k) => !p.ok?.includes(k)), todo = ahead.find((k) => k !== bay && bays[k].full < bays[k].n) ?? ahead.find((k) => k !== bay)
   const heldModel = p.held ? p.modelOf(p.held.id) : null
   const down = (e: RPE, id: number) => { const x = live.current.items.find((q) => q.id === id); if (!x) return false; if (!p.locked) room()?.press(id); follow(e, { id, from: x.cell }, () => tapItem(id)); return true }
   return (
     <>
-      {p.sample?.({ bays, bay: Math.min(focus.bay, bays.length - 1), all: all && !flat, tier: focus.tier, go: (b) => { setFocus({ bay: b, tier: 0 }); goBay(b) } })}
+      {p.sample?.({ bays, bay: Math.min(focus.bay, bays.length - 1), all: all && !flat, tier: focus.tier, go: (b) => { setFocus({ bay: b, tier: 0 }); goBay(b) }, see: (t) => room()?.tier(t) })}
       <div className="studioStage" ref={box} data-carry={carried ? true : undefined}>
         <Layered l={l} draw={(pic) => pic === 'luoi' ? <>
           {p.grid ?? <div className="flat">
@@ -273,7 +277,8 @@ export function Stage(p: Props) {
       </div>
       {bays.length > 1 && (
         <nav className="bays" aria-label="Các khoang">
-          {bays.map((b, k) => <button key={k} aria-label={`Khoang ${BAY_NAMES[k]}, đã xếp ${b.full} trên ${b.n}`} aria-pressed={bay === k && !all} onClick={() => goBay(k)}><b>{BAY_NAMES[k]}</b><small>{b.full}/{b.n}</small></button>)}
+          {bays.map((b, k) => <button key={k} aria-label={`Khoang ${BAY_NAMES[k]}, đã xếp ${b.full} trên ${b.n}`} aria-pressed={bay === k && !all} onClick={() => goBay(k)}><b>{BAY_NAMES[k]}</b><small>{p.ok?.includes(k) ? '✓ xong' : `${b.full}/${b.n}`}</small></button>)}
+          {bays.length > 3 && !p.locked && todo !== undefined && <button className="todo" aria-label={`Tới khoang chưa xong: ${BAY_NAMES[todo]}`} onClick={() => { goBay(todo); const b = bays[todo]; let i = b.from; const t = b.lines.findIndex((n) => { const lack = Array.from({ length: n }, (_, k) => i + k).some((c) => !at.has(c)); i += n; return lack }); if (t > 0) { setFocus({ bay: todo, tier: t }); room()?.tier(t) } }}><b>Chưa xong</b><small>{BAY_NAMES[todo]} ›</small></button>}
         </nav>
       )}
       {p.line}

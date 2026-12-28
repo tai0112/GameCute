@@ -4,7 +4,7 @@ import {
   type Action, type Badge, type Config, type MatchView, type Op, type OpAck, type Grade, type Phase, type Progress, type ShopAction, type Rank, type Result, type RoomView, type ToClient,
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
-import { puzzle } from '../src/engine/studio'
+import { PAST, puzzle } from '../src/engine/studio'
 import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
@@ -163,10 +163,11 @@ export class Room {
     this.purge()
     const { mode, size, level } = this.config
     const pool = levelsOf(mode, size)
-    const first = mode === 'free' ? 0 : level || pool[randomInt(pool.length)]
+    // Bốc thăm chỉ lấy màn thường; màn nâng cao thì chủ phòng phải tự chọn.
+    const plain = pool.filter((n) => n <= PAST), first = mode === 'free' ? 0 : level || plain[randomInt(plain.length)]
     const levels = [first]
     if (mode === 'blitz') {
-      const rest = pool.filter((n) => n !== first)
+      const rest = (first > PAST ? pool.filter((n) => n > PAST) : plain).filter((n) => n !== first)
       while (rest.length) levels.push(rest.splice(randomInt(rest.length), 1)[0])
     }
     const race = isRace(mode), market = mode === 'market'

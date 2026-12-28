@@ -1,11 +1,14 @@
 import { COSMETICS, COSMETIC, KIND_NAMES, THEME_NAMES, TONES } from '../data/cosmetics'
+import { chapterOf } from '../data/chapters'
 import { STAGES } from '../data/stages'
 import { dice, fill, layout, marks, shuffle, SIZE_NAMES, sizeOf, spare, TOPPER_NAMES, type Spec, type Trait } from './design'
 
 export const CAP = 24
-/** 100 màn gốc, rồi 10 màn chuyên đề tủ lớn tùy chọn. */
+/** 100 màn gốc, 10 màn tủ lớn tùy chọn, rồi 120 màn nâng cao 111–230. */
 export const MAX = 100
-export const LAST = 110
+/** Màn cuối từng có đề thế hệ đầu. Mã đề cũ chỉ có nghĩa tới đây. */
+export const PAST = 110
+export const LAST = 230
 /** Các cỡ phòng, tính bằng số khoang; mỗi khoang 4 tầng × 6 vị trí. */
 export const SIZES = [
   { name: 'Nhỏ', bays: 1 },
@@ -26,26 +29,17 @@ export type Studio = {
   stars: number[]
   /** Màn đã bấm Kiểm tra và đúng trọn vẹn với bản nháp đang giữ. */
   sealed: number[]
-  /** Khóa là mã đề: 1–110 là đề mới, 1001–1110 là ván dở của bản đề cũ. */
+  /** Khóa là mã đề: 1–230 là đề hiện hành, 1001–1110 là ván dở của bản đề cũ. */
   drafts: Record<number, Board>
   /** Khoang đã bấm Kiểm tra và đúng, theo mã đề. Đổi món trong khoang thì bỏ dấu. */
   parts: Record<number, number[]>
   hearts: number
 }
-export const titles = [
-  'Kem đào',
-  'Kẹo bông',
-  'Trà sữa',
-  'Mưa hoa',
-  'Biển ngọc',
-  'Vườn hồng',
-  'Hồ thiên nga',
-  'Trăng mật',
-  'Pha lê',
-  'Dạ hội',
-  'Tủ lớn',
-]
-export const nameOf = (n: number) => titles[Math.floor((n - 1) / 10)]
+export const nameOf = (n: number) => chapterOf(n).name
+/** Tên, số khoang và số vị trí của một màn, đọc từ bố cục mà không cần giải đề. */
+export const about = (n: number) => brief[n] ??= sum(n)
+const sum = (n: number) => { const d = STAGES[n - 1], l = layout(d); return { title: d.title, goal: d.goal ?? d.bays.map((b) => b.note).join(' '), bays: d.bays.length, cells: l.cells.length, given: l.cells.filter((c) => c.given).length, extra: d.extra ?? 0 } }
+const brief: ReturnType<typeof sum>[] = []
 /** Đề thế hệ đầu, xáo ngẫu nhiên. Chỉ còn dùng để chơi nốt ván đang dở từ trước. */
 export function challenge(n: number) {
   let seed = 751 * n
@@ -101,7 +95,7 @@ export const RULE_TEXT: Record<string, string> = {
   'Theo bộ': 'Mỗi vị trí cần một món cùng bộ với ảnh mẫu: Sữa dâu hoặc Bánh thỏ.',
   'Loại và màu': 'Mỗi vị trí cần một món cùng loại và cùng màu với ảnh mẫu.',
 }
-export interface Part { from: number; n: number; rule: string; note: string; split: boolean }
+export interface Part { from: number; n: number; rule: string; note: string; split: boolean; name?: string; mark?: boolean }
 export interface Puzzle {
   id: number; level: number; title: string; rule: string
   /** Một cách xếp đúng, dùng để kiểm thử và chọn ô cho Gợi ý. Không hiện cho người chơi. */
@@ -113,6 +107,8 @@ export interface Puzzle {
   cells: Spec[] | null
   /** Số món dư được để lại trong giỏ. */
   extra: number
+  /** Ghi chú có cấu trúc của màn nâng cao. */
+  guide: { goal: string; start: string; example: string } | null
   fits: (i: number, model: string) => boolean
   label: (model: string) => string
   right: (put: (string | null)[]) => boolean[]
@@ -120,18 +116,18 @@ export interface Puzzle {
 function vintage(id: number): Puzzle {
   const level = id - OLD, g = challenge(level), n = g.target.length, parts: Part[] = [], lines: number[][] = []
   for (let from = 0; from < n; from += CAP) { const k = Math.min(CAP, n - from); parts.push({ from, n: k, rule: g.rule, note: RULE_TEXT[g.rule], split: false }); lines.push(Array.from({ length: Math.ceil(k / 6) }, () => 6)) }
-  return { id, level, title: nameOf(level), ...g, lines, parts, start: Array<null>(n).fill(null), cells: null, extra: 0, right: (put) => put.map((m, i) => !!m && g.fits(i, m)) }
+  return { id, level, title: nameOf(level), ...g, lines, parts, start: Array<null>(n).fill(null), cells: null, extra: 0, guide: null, right: (put) => put.map((m, i) => !!m && g.fits(i, m)) }
 }
 const say = (model: string, t: Trait) => { const m = COSMETIC.get(model)!; return t === 'tone' ? TONES[m.tone].name : t === 'kind' ? KIND_NAMES[m.kind] : t === 'theme' ? THEME_NAMES[m.theme] : t === 'topper' ? `Nắp ${TOPPER_NAMES[m.topper].toLowerCase()}` : `Cỡ ${SIZE_NAMES[sizeOf(m)].toLowerCase()}` }
 function make(id: number): Puzzle {
-  const d = STAGES[id - 1], l = layout(d), seed = id * 13 + (d.salt ?? 0), target = fill(l, seed), bag = shuffle([...target, ...spare(l, target, d.extra ?? 0, seed)], dice(seed * 101 + 7))
+  const d = STAGES[id - 1], l = layout(d), seed = id * 13 + (d.salt ?? 0), target = fill(l, seed, !!d.goal), bag = shuffle([...target, ...spare(l, target, d.extra ?? 0, seed, d.tempt)], dice(seed * 101 + 7))
   const used = new Set<Trait>([...l.cells.flatMap((c) => c.clues.map((x) => x.on)), ...l.links.flatMap((k) => (k.t === 'pool' ? k.need.flat().map((x) => x.on) : 'on' in k ? [k.on] : (['co'] as Trait[])))])
   const start: Board = target.map(() => null), took = new Set<number>()
   l.cells.forEach((c, i) => { if (c.given) { const item = bag.findIndex((m, k) => m === target[i] && !took.has(k)); took.add(item); start[i] = item } })
   let from = 0
-  const parts = d.bays.map((b, k): Part => { const n = l.lines[k].reduce((a, x) => a + x, 0), p = { from, n, rule: b.rule, note: b.note, split: !!b.split }; from += n; return p })
+  const parts = d.bays.map((b, k): Part => { const n = l.lines[k].reduce((a, x) => a + x, 0), p = { from, n, rule: b.rule, note: b.note, split: !!b.split, name: b.name, mark: b.mark }; from += n; return p })
   return {
-    id, level: id, title: d.title, rule: parts.length > 1 ? `${parts.length} khoang, mỗi khoang một luật` : parts[0].rule, target, bag, lines: l.lines, parts, start, cells: l.cells, extra: d.extra ?? 0,
+    id, level: id, title: d.title, rule: parts.length > 1 ? `${parts.length} khoang, mỗi khoang một luật` : parts[0].rule, target, bag, lines: l.lines, parts, start, cells: l.cells, extra: d.extra ?? 0, guide: d.goal ? { goal: d.goal, start: d.start!, example: d.example! } : null,
     fits: (i, m) => target[i] === m, label: (m) => [...used].slice(0, 3).map((t) => say(m, t)).join(' · '), right: (put) => marks(l, target, put),
   }
 }
@@ -204,7 +200,7 @@ export function readBoard(level: number, raw: unknown, len: number): Board {
 export function readStudio(raw: unknown, past = false): Studio {
   const s = (raw ?? {}) as Partial<Studio>
   const valid = (v: number) => Number.isInteger(v) && v >= 1 && v <= LAST
-  const real = (v: number) => valid(v) || valid(v - OLD), as = (n: number) => (past && valid(n) ? OLD + n : n)
+  const old = (v: number) => valid(v) && v <= PAST, real = (v: number) => valid(v) || old(v - OLD), as = (n: number) => (past && old(n) ? OLD + n : n)
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(valid))] : [])
   const drafts: Studio['drafts'] = {}
   for (const [key, value] of Object.entries(s.drafts ?? {})) if (real(+key) && Array.isArray(value) && (!past || value.some((x) => x !== null))) drafts[as(+key)] = readBoard(as(+key), value, puzzle(as(+key)).target.length)
