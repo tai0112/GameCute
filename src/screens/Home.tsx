@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LEVELS } from '../data/levels'
-import { ROOMS, type RoomTheme } from '../data/shelves'
+import { ROOMS, WALLS, type RoomTheme } from '../data/shelves'
 import { parseSave, newSave, type Layout } from '../engine/save'
 import { FEAST_ALL, feastOf } from '../engine/feast'
 import { syncMusic } from '../ui/audio'
@@ -47,7 +47,7 @@ export function Home() {
 function Room2({ feast, shelf, onMochi }: { feast: number[]; shelf: Layout | null; onMochi: () => void }) {
   const s = useSave(), box = useRef<HTMLDivElement>(null), [wide, set] = useState(() => innerWidth > innerHeight), p = wide ? PLANS.wide : PLANS.tall
   useLayoutEffect(() => { const el = box.current!, f = () => set(el.clientWidth > el.clientHeight), ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect() }, [])
-  return <div className="room2" ref={box} data-wide={wide || undefined} style={{ '--wall': ROOMS[s.room].wall, '--floor': ROOMS[s.room].floor } as React.CSSProperties}><svg className="room" viewBox={`0 0 ${p.w} ${p.h}`}><RoomContents plan={p} room={s.room} shelf={shelf} outfit={s.outfit} feast={feast} calm={s.settings.calm} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album'), mochi: onMochi }} /></svg></div>
+  return <div className="room2" ref={box} data-wide={wide || undefined} style={{ '--wall': shelf ? WALLS[shelf.wall].bg : ROOMS[s.room].wall, '--floor': ROOMS[s.room].floor } as React.CSSProperties}><svg className="room" viewBox={`0 0 ${p.w} ${p.h}`}><RoomContents plan={p} room={s.room} shelf={shelf} outfit={s.outfit} feast={feast} calm={s.settings.calm} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album'), mochi: onMochi }} /></svg></div>
 }
 
 function Settings({ onClose }: { onClose: () => void }) {

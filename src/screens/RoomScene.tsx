@@ -54,7 +54,7 @@ export function RoomContents({ plan, room, shelf, outfit, actions, feast, calm }
   const tags: [string, number, number, (() => void) | undefined][] = [['Xếp theo mẫu', mid(plan.mirror, 76), plan.mirror[1] + 160 * plan.mirror[2], actions?.levels], ['Tự trang trí', mid(plan.shelf, 180), sy + shelfHeight(3) * ss + 12, actions?.decor], ['Thay đồ', mid(plan.wardrobe, 70), plan.wardrobe[1] + 252 * plan.wardrobe[2], actions?.dress], ['Mochi', plan.chair[0] + 56 * plan.chair[2], plan.chair[1] + 108 * plan.chair[2], actions?.mochi], ['Album', mid(plan.table, 70), plan.table[1] + 112 * plan.table[2], actions?.album]]
   return (
     <>
-      <RoomShell theme={room} w={plan.w} h={plan.h} floor={plan.floor} />
+      <RoomShell theme={room} wall={feast ? shelf?.wall : undefined} w={plan.w} h={plan.h} floor={plan.floor} />
       {plan.window && <g transform={at(plan.window)}><Window /></g>}
       {feast && <FeastWall has={feast} at={fun} />}
       <ellipse cx={plan.rug[0]} cy={plan.rug[1]} rx={plan.rug[2]} ry={plan.rug[3]} fill={ROOMS[room].rug} {...line} />

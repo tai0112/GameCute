@@ -341,12 +341,16 @@ export function Plane(p: Props) {
 
   const seen = new Map(p.items.map((x) => [x.id, x.model])), all: { id: number; model: string }[] = [...p.items]
   for (const t of me.things.values()) if (!seen.has(t.id)) all.push(t)
-  const style = styleOf(p.plan), tint = p.plan.accent !== undefined ? ACCENT[p.plan.accent % ACCENT.length] : p.plan.wall ? WALLS[p.plan.wall].bg : '#fff1ea', bg = blend(tint, '#ffffff', 0.3), id = 'n' + p.plan.key.replace(/\W/g, '')
+  const style = styleOf(p.plan), wallpaper = p.plan.wall ? WALLS[p.plan.wall] : undefined
+  const tint = p.plan.accent !== undefined ? ACCENT[p.plan.accent % ACCENT.length] : wallpaper?.bg ?? '#fff1ea'
+  const customWall = p.plan.loose && wallpaper
+  const bg = customWall ? customWall.bg : blend(tint, '#ffffff', 0.3), dot = customWall ? customWall.dot : tint
+  const id = 'n' + p.plan.key.replace(/\W/g, '')
   return (
     <div className="scene2" ref={host} data-bare={bare || undefined} data-near={near || undefined} data-look={look ? true : undefined} style={{ background: bg }}>
       <svg ref={svg} className="plane" role="application" tabIndex={0} aria-label="Tủ mỹ phẩm vẽ 2D. Kéo nền để xem khoang khác, chụm hai ngón hoặc phím cộng trừ để phóng, số 0 để vừa khung."
         onPointerDown={down} onKeyDown={(e) => { const s = 60; if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(0.8); else if (e.key === '0') { me.all = false; refit() } else if (e.key === 'ArrowLeft') pan(s, 0); else if (e.key === 'ArrowRight') pan(-s, 0); else if (e.key === 'ArrowUp') pan(0, s); else if (e.key === 'ArrowDown') pan(0, -s); else return; e.preventDefault() }}>
-        <defs><pattern id={id} width="1.6" height="1.6" patternUnits="userSpaceOnUse"><path d={style?.wall === 'star' ? 'M.4 .28l.05.1.11.01-.08.08.02.11-.1-.05-.1.05.02-.11-.08-.08.11-.01z' : style?.wall === 'heart' || p.plan.wall === 'dau' ? 'M.4 .56c-.2-.13-.16-.26-.08-.26.05 0 .08.05.08.05s.03-.05.08-.05c.08 0 .12.13-.08.26z' : 'M.32 .4a.08.08 0 1 0 .16 0a.08.08 0 1 0-.16 0'} fill={tint} /><circle cx="1.2" cy="1.2" r=".06" fill={tint} /></pattern></defs>
+        <defs><pattern id={id} width="1.6" height="1.6" patternUnits="userSpaceOnUse"><path d={(style?.wall === 'star' || p.plan.wall === 'tim') ? 'M.4 .28l.05.1.11.01-.08.08.02.11-.1-.05-.1.05.02-.11-.08-.08.11-.01z' : style?.wall === 'heart' || p.plan.wall === 'dau' ? 'M.4 .56c-.2-.13-.16-.26-.08-.26.05 0 .08.05.08.05s.03-.05.08-.05c.08 0 .12.13-.08.26z' : 'M.32 .4a.08.08 0 1 0 .16 0a.08.08 0 1 0-.16 0'} fill={dot} /><circle cx="1.2" cy="1.2" r=".06" fill={dot} /></pattern></defs>
         <g ref={stage}>
           <rect x="-90" y="-60" width="180" height={60 - bottom} fill={`url(#${id})`} />
           <rect x="-90" y={-bottom - 0.5} width="180" height="80" fill={blend('#f3d3b4', '#ffffff', 0.35)} /><rect x="-90" y={-bottom - 0.62} width="180" height=".22" fill="#fffaf2" stroke="#6B3F58" strokeWidth=".025" />
