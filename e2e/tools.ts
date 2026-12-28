@@ -47,7 +47,8 @@ export async function page(p: Page, model: string) {
   return l
 }
 export const middle = async (p: Page, model: string) => { const l = await page(p, model), b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
-export const grid = async (p: Page) => { await p.getByLabel('Khung nhìn').click(); await p.getByRole('button', { name: 'Lưới', exact: true }).click(); await expect(p.locator('.flat')).toBeVisible() }
+/** Bật lưới trợ năng. Lưới được nhớ trên máy, nên đang bật rồi thì thôi. */
+export const grid = async (p: Page) => { await expect(p.locator('.layer[data-at=top]').first()).toBeVisible(); if (await p.locator('.flat').isVisible()) return; const b = p.getByRole('button', { name: 'Lưới', exact: true }); if (!(await p.getByRole('button', { name: 'Trợ năng' }).isVisible())) await p.getByLabel('Khung nhìn').click(); if (!(await b.isVisible())) await p.getByRole('button', { name: 'Trợ năng' }).click(); await b.click(); await expect(p.locator('.flat')).toBeVisible() }
 /** Bản lưu đang có trên máy, đọc cả bản chờ ghi. */
 export const saved = <T,>(p: Page) => p.evaluate(async () => {
   const old = localStorage.getItem('bbisummer-princes-pending')
@@ -55,3 +56,8 @@ export const saved = <T,>(p: Page) => p.evaluate(async () => {
   const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('bbisummer-princes'); r.onsuccess = () => ok(r.result) })
   return new Promise((ok) => { const r = db.transaction('save').objectStore('save').get('main'); r.onsuccess = () => { db.close(); ok(r.result) } })
 }) as Promise<T>
+
+/** Chọn 2D hoặc 3D ở thanh trên và chờ cảnh mới lên hẳn. */
+export async function look(p: Page, v: '2D' | '3D') { await p.locator('.view23').first().getByRole('button', { name: v }).click(); await expect(p.locator(`.layer[data-pic="${v.toLowerCase()}"][data-at=top]`).first()).toBeVisible({ timeout: 20_000 }); await expect(p.locator('.layer:is([data-at=trail], [data-at=next])')).toHaveCount(0) }
+/** Đường vào thử tranh 2D: vị trí và món đang đứng, đọc từ chính cảnh đang hiện. */
+export const inPlane = <T,>(p: Page, code: string) => p.locator('svg.plane').evaluate((c, code) => new Function('w', `return (${code})`)((c as unknown as { plane: unknown }).plane) as T, code) as Promise<T>

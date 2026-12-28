@@ -56,7 +56,7 @@ Xếp sai vẫn đặt được và sửa được. **Kiểm tra** chỉ báo t�
 4. Đọc kỹ tên và quy cách: sữa dâu 180 ml khác sữa dâu 250 ml. Lấy sai vẫn bị tính tiền nhưng không tăng tiến độ.
 5. Bấm **Về quầy**, đi tới nơi rồi bấm **Thanh toán**. Sai thì game nói lý do và giữ nguyên giỏ để sửa.
 
-Tới quầy trước mà giỏ chưa đúng thì không giữ được chỗ. Mỗi ván hàng được xáo lại trong từng khu. Có 30 màn: 1–10 Chợ nhỏ, 11–20 Chợ phố, 21–30 Siêu thị. Nút **Lưới** đổi sang bản không cần 3D, thời gian đi vẫn như nhau.
+Tới quầy trước mà giỏ chưa đúng thì không giữ được chỗ. Mỗi ván hàng được xáo lại trong từng khu. Có 30 màn: 1–10 Chợ nhỏ, 11–20 Chợ phố, 21–30 Siêu thị. Nút **2D | 3D** đổi giữa bản đồ vẽ và cảnh 3D của riêng máy đó; **Trợ năng → Lưới** chỉ còn các nút chọn khu, thời gian đi vẫn như nhau.
 
 Mất mạng hoặc khóa máy thì ghế được giữ 30 giây, còn đồng hồ thi đấu vẫn chạy. Quá 30 giây là rời ván; nếu đó là chủ phòng thì quyền chuyển cho bạn đã kết nối lâu nhất.
 

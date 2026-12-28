@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { puzzle } from '../src/engine/studio'
-import { at, canvas, settle, where, more, page as turnTo } from './tools'
+import { at, grid, canvas, settle, where, more, page as turnTo } from './tools'
 
 test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất rồi nhập bản lưu', async ({ page }) => {
   await page.goto('/')
@@ -21,7 +21,7 @@ test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất r�
   expect(await where(page)).toEqual(view)
   await more(page, 'Tự do')
   await page.getByLabel('Cỡ phòng').selectOption('3')
-  if (!(await page.locator('.flat').isVisible())) { await page.getByLabel('Khung nhìn').click(); await page.getByText('Lưới', { exact: true }).click() }
+  if (!(await page.locator('.flat').isVisible())) { await grid(page) }
   await page.locator('.goods3 button').first().click()
   await page.getByLabel('Ô 72', { exact: true }).click()
   await page.getByLabel('Cỡ phòng').selectOption('1')

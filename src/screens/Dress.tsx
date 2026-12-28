@@ -11,6 +11,7 @@ import { Btn, Dialog, Icon, keepPhoto, PhotoDialog, RewardList, snapNow, useSnap
 import { decorItems, decorPlan } from '../engine/decor'
 import { useTaste } from '../ui/Pinned'
 import { Scene } from '../ui/Scene'
+import { Views, ViewSwitch } from '../ui/Views'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
 
 const sorted = (o: Outfit) => Object.entries(o).filter((x) => x[1]).sort()
@@ -33,19 +34,19 @@ export function Dress({ invite }: { invite?: Invite }) {
     // Có đồ mượn thì trả lại sau buổi tiệc và Mây mặc lại bộ cũ.
     const mine = Object.values(outfit).every((id) => owned.fashion.has(id))
     update((v) => { const { [invite.id]: _, ...inviteDrafts } = v.inviteDrafts; return { inviteDrafts, invites: first ? [...v.invites, invite.id] : v.invites, outfit: mine ? outfit : v.outfit } })
-    if (first) keepPhoto({ type: 'outfit', title: invite.title, outfit, backdrop: s.backdrop }, flat ? undefined : snapNow('may'))
+    if (first) keepPhoto({ type: 'outfit', title: invite.title, outfit, backdrop: s.backdrop }, snapNow('may'))
     setShown(outfit); play('win'); setWin({ first })
   }
-  const [flat, setFlat] = useState(false), [snap, take] = useSnap('may'), shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, plan = useMemo(() => decorPlan(shelf, s.room), [shelf, s.room]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
+  const [snap, take] = useSnap('may'), shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, plan = useMemo(() => decorPlan(shelf, s.room), [shelf, s.room]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
   const [shown, setShown] = useState<Outfit>(outfit)
   return (
     <main className={`page dress ${invite ? 'invited' : ''}`}>
-      <header className="bar"><Btn icon="back" label={invite ? 'Các thư mời' : 'Về phòng'} bare onClick={() => go(invite ? 'thu-moi' : '')} /><h1>{invite ? invite.title : 'Tủ đồ của Mây'}</h1>{!invite && <Btn label="Thư mời" kind="soft" onClick={() => go('thu-moi')} />}</header>
+      <header className="bar"><Btn icon="back" label={invite ? 'Các thư mời' : 'Về phòng'} bare onClick={() => go(invite ? 'thu-moi' : '')} /><h1>{invite ? invite.title : 'Tủ đồ của Mây'}</h1>{!invite && <Btn label="Thư mời" kind="soft" onClick={() => go('thu-moi')} />}<ViewSwitch /></header>
       <div className="model">
-        {flat ? <PrincessPicture outfit={outfit} backdrop={s.backdrop} /> : <Scene base="may" plain label="Công chúa Mây 3D. Kéo trên người để xoay Mây, kéo nền để xoay cảnh." calm={s.settings.calm} onFail={() => setFlat(true)} show={{ plan, items, epoch: `nha:${shelf?.id}`, outfit, pose: 0, set: s.backdrop }} />}
+        <Views calm={s.settings.calm} plane={() => <PrincessPicture outfit={outfit} backdrop={s.backdrop} />} solid={(ready, fail) => <Scene base="may" plain label="Công chúa Mây 3D. Kéo trên người để xoay Mây, kéo nền để xoay cảnh." calm={s.settings.calm} onReady={ready} onFail={fail} show={{ plan, items, epoch: `nha:${shelf?.id}`, outfit, pose: 0, set: s.backdrop }} />} />
         {invite && <div className="wishpin" data-shut={taste.shut || undefined}><button type="button" aria-expanded={!taste.shut} onClick={() => setTaste({ shut: !taste.shut })}>Yêu cầu · {invite.conditions.filter((c) => meets(outfit, c)).length}/{invite.conditions.length}</button>{!taste.shut && <ul>{invite.conditions.map((c) => { const ok = meets(outfit, c); return <li key={c.text} className={ok ? 'ok' : ''}><i>{ok && <Icon name="check" />}</i>{c.text}<span className="sr">{ok ? ', đã đạt' : ', chưa đạt'}</span></li> })}</ul>}</div>}
         <div className="side">
-          <Btn icon="camera" label="Chụp ảnh" bare onClick={() => { if (!flat) take(); setOpen('photo') }} />
+          <Btn icon="camera" label="Chụp ảnh" bare onClick={() => { take(); setOpen('photo') }} />
           <Btn icon="photo" label="Đổi phông" bare onClick={() => setOpen('back')} />
           {!invite && <Btn icon="heart" label="Bộ đã lưu" bare onClick={() => setOpen('saved')} />}
         </div>
@@ -58,7 +59,7 @@ export function Dress({ invite }: { invite?: Invite }) {
           {missing > 0 && <p className="empty">Còn {missing} món đang chờ trong các gói quà.</p>}
         </div>}
       </div>
-      {open === 'photo' && <PhotoDialog snap={flat ? undefined : snap} shot={{ type: 'outfit', title: invite?.title ?? 'Bộ đồ của Mây', outfit, backdrop: s.backdrop }} onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'outfit', title: invite?.title ?? 'Bộ đồ của Mây', outfit, backdrop: s.backdrop }} onClose={() => setOpen(null)} />}
       {open === 'back' && <Dialog title="Đổi phông" onClose={() => setOpen(null)}><div className="choices">{(Object.keys(BACKDROPS) as Backdrop[]).map((b) => <button type="button" key={b} aria-pressed={s.backdrop === b} onClick={() => update({ backdrop: b })}><DollShot outfit={outfit} backdrop={b} />{BACKDROPS[b].name}</button>)}</div></Dialog>}
       {open === 'saved' && (
         <Dialog title="Bộ đã lưu" onClose={() => setOpen(null)} wide>
@@ -80,10 +81,10 @@ export function Dress({ invite }: { invite?: Invite }) {
 
 const NONE: never[] = []
 export function Invites() {
-  const s = useSave(), { invites } = s, plan = useMemo(() => decorPlan(null, s.room), [s.room]), [flat, setFlat] = useState(false)
+  const s = useSave(), { invites } = s, plan = useMemo(() => decorPlan(null, s.room), [s.room])
   return (
-    <main className="page"><header className="bar"><Btn icon="back" label="Tủ đồ" bare onClick={() => go('tu-do')} /><h1>Thư mời</h1><span className="count">{invites.length}/{INVITES.length}</span></header>
-      <div className="scroll"><section className="preview" aria-label="Mây đang chờ"><div>{flat ? <PrincessPicture outfit={s.outfit} backdrop={s.backdrop} /> : <Scene base="may" plain label="Mây trong 3D, kéo để xoay" calm={s.settings.calm} onFail={() => setFlat(true)} show={{ plan, items: NONE, epoch: 'thu-moi', outfit: s.outfit, pose: 2, set: s.backdrop }} />}</div></section>
+    <main className="page"><header className="bar"><Btn icon="back" label="Tủ đồ" bare onClick={() => go('tu-do')} /><h1>Thư mời</h1><span className="count">{invites.length}/{INVITES.length}</span><ViewSwitch /></header>
+      <div className="scroll"><section className="preview" aria-label="Mây đang chờ"><div><Views calm={s.settings.calm} plane={() => <PrincessPicture outfit={s.outfit} backdrop={s.backdrop} />} solid={(ready, fail) => <Scene base="may" plain label="Mây trong 3D, kéo để xoay" calm={s.settings.calm} onReady={ready} onFail={fail} show={{ plan, items: NONE, epoch: 'thu-moi', outfit: s.outfit, pose: 2, set: s.backdrop }} />} /></div></section>
         <p>Mỗi thư mời cho mượn đủ đồ. Phối thế nào cũng được, miễn đủ điều kiện.</p>
         <ul className="invites">{INVITES.map((i) => <li key={i.id}><button type="button" onClick={() => go(`thu-moi/${i.id}`)}><DollShot outfit={s.inviteDrafts[i.id] ?? s.outfit} backdrop={s.backdrop} /><b>{i.title}</b><span>{i.note}</span>{invites.includes(i.id) && <i><Icon name="check" /><span className="sr">Đã xong</span></i>}</button></li>)}</ul></div>
     </main>

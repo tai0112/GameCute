@@ -1,5 +1,5 @@
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
-import { page as turnTo } from './tools'
+import { grid, page as turnTo } from './tools'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
 import { ZONES, type ZoneId } from '../shared/market'
@@ -45,7 +45,6 @@ async function start(pages: Page[], mode: Mode, { size = 1, level = 1 } = {}) {
   await playing(pages)
 }
 const playing = (pages: Page[]) => Promise.all(pages.map(async (p) => { await expect(p.locator('.studio.net')).toBeVisible(); await expect(p.locator('.results')).toHaveCount(0); await expect(p.locator('.count3')).toHaveCount(0, { timeout: 25_000 }) }))
-const grid = async (p: Page) => { await p.getByLabel('Khung nhìn').click(); await p.getByRole('button', { name: 'Lưới', exact: true }).click() }
 const check = (p: Page) => p.getByRole('button', { name: 'Kiểm tra' }).click()
 const count = (p: Page, t: string) => expect(p.locator('.sayline strong')).toHaveText(t)
 const good = (p: Page, id: string) => p.locator('.goods3').getByRole('button', { name: COSMETIC.get(id)!.name, exact: true })
@@ -190,7 +189,7 @@ test('đua 90 giây: Kiểm tra đúng thì sang kệ mới, giữ điểm; tả
   await a.reload()
   await expect(a.locator('.rivals li').first()).toContainText('8')
   await expect(a.locator('.sayline small')).toContainText(/\d+\/\d+/)
-  await expect(a.locator('canvas')).toBeVisible()
+  await expect(a.locator('.flat')).toBeVisible()
 })
 
 test('Wi-Fi chậm rồi đứt: hiện món ngay, nối lại không đặt trùng, hai máy giống nhau', async ({ browser, baseURL }) => {
@@ -230,7 +229,7 @@ test('xoay máy, mất WebGL, chủ phòng rời: vẫn ở nguyên trong ván',
   await expect(b.getByRole('button', { name: /Khoang Tim/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(good(b, s[0].id)).toHaveAttribute('aria-pressed', 'true')
   await b.locator('canvas').evaluate((c) => { (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext() })
-  await expect(b.locator('.flat')).toBeVisible({ timeout: 6000 })
+  await expect(b.locator('.scene2')).toBeVisible({ timeout: 6000 }); await grid(b)
   // Món đã chọn trước khi mất cảnh 3D vẫn còn trên tay.
   await b.locator(`.flat [data-i="${s[0].i}"]`).click()
   await expect(a.locator('.sayline small')).toContainText('1/')
@@ -346,7 +345,7 @@ test('đi chợ: đứt mạng giữa đường, sửa giỏ lúc chờ, lưới
     const a = await player(browser), b = await player(browser, 'iphone', '/', true)
     await join(b, await create(a, 'Mây'), 'Xa', net.url)
     await start([a, b], 'market', { level: 25 })
-    await b.getByRole('button', { name: 'Lưới', exact: true }).click()
+    await b.getByRole('button', { name: 'Trợ năng' }).click(); await b.getByRole('button', { name: 'Lưới', exact: true }).click()
     const need = (await wanted(b))[0]
     await to(b, need.zone)
     net.cut()
@@ -413,4 +412,73 @@ test('đi chợ: hai máy nhìn hai góc ngược nhau vẫn cùng ván; chạm 
   expect(await fair<number>(a, 'm.stats().dropped')).toBe(0)
   await pay(b); await b.getByRole('button', { name: 'Thanh toán' }).click()
   await expect(b.getByText('Bạn thắng rồi!')).toBeVisible(); await expect(a.getByText('Bông thắng ván này')).toBeVisible()
+})
+
+// ───── Mỗi máy tự chọn 2D hoặc 3D, cùng một ván
+const pic = async (p: Page, v: '2D' | '3D') => { await p.locator('.view23').first().getByRole('button', { name: v }).click(); await expect(p.locator(`.layer[data-pic="${v.toLowerCase()}"][data-at=top]`).first()).toBeVisible({ timeout: 20_000 }) }
+/** Nghe mọi gói gửi đi để biết đổi hình có làm gửi lại lệnh nào không. */
+function tap(p: Page) {
+  const seen = { sockets: 0, out: [] as string[] }
+  p.on('websocket', (w) => { seen.sockets++; w.on('framesent', (f) => { const t = String(f.payload), m = /^42\d*\["([^"]+)"/.exec(t); if (m) seen.out.push(m[1] === 'time' ? 'time' : t.slice(0, 160)) }) })
+  return { seen, of: (k: string) => seen.out.filter((x) => x.includes(`["${k}"`)).length }
+}
+const place2 = async (p: Page, i: number) => { const q = await p.locator('svg.plane').evaluate((c, i) => (c as unknown as { plane: { locate: (i: number) => { x: number; y: number } } }).plane.locate(i), i), r = (await p.locator('svg.plane').boundingBox())!; await p.mouse.click(q.x + r.x, q.y + r.y) }
+
+test('đi chợ bốn người trộn 2D và 3D: đổi lúc đang đi, lúc chờ thanh toán; không gửi lại lệnh, kết quả giống nhau', async ({ browser, baseURL }) => {
+  test.setTimeout(Math.max(90_000, test.info().timeout))
+  const net = await wifi(lanPort(baseURL), 150)
+  try {
+    const a = await player(browser, 'iphone'), b = await player(browser, 'ipadNgang'), c = await player(browser, 'ipad', '/', true), d = await player(browser, 'iphoneNgang'), pages = [a, b, c, d], ears = pages.map(tap)
+    const code = await create(a, 'Mây'); await join(b, code, 'Bông'); await join(c, code, 'Xa', net.url); await join(d, code, 'Dâu')
+    await pic(a, '2D'); await pic(c, '2D')
+    await start(pages, 'market', { level: 15 })
+    await expect(a.locator('.fair2')).toBeVisible(); await expect(b.locator('canvas')).toBeVisible()
+    const lists = await Promise.all(pages.map(wanted)); for (const l of lists) expect(l).toEqual(lists[0])
+    const sockets = ears.map((e) => e.seen.sockets), loaded = ears.map((e) => e.of('loaded'))
+    // Đang đi giữa đường thì đổi hình: vẫn tới nơi đúng giờ, không phải đi lại.
+    await a.getByRole('button', { name: 'Về quầy' }).click(); await expect(a.locator('.steps')).toBeVisible(); const go = ears[0].seen.out.filter((x) => x !== 'time').length
+    await pic(a, '3D'); await pic(a, '2D'); await expect(a.getByRole('button', { name: 'Thanh toán' })).toBeVisible({ timeout: 8000 }); expect(ears[0].seen.out.filter((x) => x !== 'time')).toHaveLength(go)
+    // Máy chậm lấy đủ đồ, bấm thanh toán rồi đổi hình ngay lúc chờ xác nhận.
+    await shopFor(c, lists[2]); await expect(c.locator('.wallet')).toContainText('Còn 0 đ'); await pic(c, '3D'); await expect(c.locator('.wallet')).toContainText('Còn 0 đ')
+    await pay(c); const n = ears[2].seen.out.filter((x) => x !== 'time').length
+    // Bấm liền trong cùng một nhịp để chắc chắn lệnh còn đang bay khi đổi hình.
+    await c.evaluate(() => { [...document.querySelectorAll('button')].find((x) => x.textContent!.includes('Thanh toán'))!.click(); document.querySelector<HTMLElement>('.view23 button')!.click() })
+    await expect(c.locator('.layer[data-pic="2d"][data-at=top]')).toBeVisible()
+    await expect(c.getByText('Bạn thắng rồi!')).toBeVisible()
+    expect(ears[2].seen.out.filter((x) => x !== 'time'), 'chỉ một lệnh thanh toán').toHaveLength(n + 1)
+    for (const p of [a, b, d]) await expect(p.getByText('Xa thắng ván này')).toBeVisible()
+    expect(ears.map((e) => e.seen.sockets)).toEqual(sockets); expect(ears.map((e) => e.of('loaded'))).toEqual(loaded); expect(loaded).toEqual([1, 1, 1, 1])
+  } finally { net.close() }
+})
+
+test('kệ chung trộn hai chế độ: đổi hình khi lệnh đang chờ, khi đứt mạng và khi nối lại, mỗi lệnh chỉ thành một lần', async ({ browser, baseURL }) => {
+  const net = await wifi(lanPort(baseURL), 120)
+  try {
+    const a = await player(browser), b = await player(browser, 'iphone', '/', true)
+    await join(b, await create(a, 'Mây'), 'Xa', net.url); await pic(b, '3D')
+    await start([a, b], 'coop'); await pic(b, '2D')
+    const s = solution(1), say = (p: Page) => p.locator('.sayline small')
+    await (await turnTo(b, s[0].id)).click(); await b.waitForTimeout(400); await place2(b, s[0].i); await pic(b, '3D')
+    for (const p of [a, b]) await expect(say(p)).toContainText('1/8')
+    await pic(b, '2D'); net.cut(); await expect(b.locator('.netline')).toBeVisible()
+    await (await turnTo(b, s[1].id)).click(); await place2(b, s[1].i); await pic(b, '3D'); await pic(b, '2D')
+    net.heal(); await expect(b.locator('.netline')).toBeHidden({ timeout: 12_000 })
+    for (const p of [a, b]) await expect(say(p)).toContainText('2/8')
+    await grid(a); await grid(b); await expect(b.locator('.flat [data-wait]')).toHaveCount(0); expect(await board(b)).toEqual(await board(a))
+    // Tải lại trang ở 2D: đúng ghế, đúng đồ, đúng chế độ.
+    await pic(b, '2D'); await b.reload(); await expect(b.locator('svg.plane')).toBeVisible({ timeout: 15_000 }); await expect(say(b)).toContainText('2/8')
+  } finally { net.close() }
+})
+
+test('đua xếp kệ trộn hai chế độ: đổi hình sát giờ kết thúc, điểm và thứ hạng do máy chủ quyết', async ({ browser }) => {
+  test.setTimeout(Math.max(90_000, test.info().timeout))
+  const a = await player(browser), b = await player(browser, 'ipad'), ears = [tap(b)]
+  await join(b, await create(a, 'Mây'), 'Bông'); await pic(b, '2D'); await start([a, b], 'race')
+  const s = solution(1); await (await turnTo(b, s[0].id)).click(); await b.waitForTimeout(300); await place2(b, s[0].i); await expect(b.locator('.sayline small')).toContainText('1/8')
+  await grid(a); for (const x of s) await put(a, x)
+  await check(a); await expect(a.locator('.results, .sayline').first()).toBeVisible(); const n = ears[0].seen.out.filter((x) => x !== 'time').length
+  // 15 giây cuối: đổi liên tục tới khi hết giờ.
+  for (let i = 0; !(await b.locator('.results').count()) && i < 40; i++) { await b.locator('.view23 button').nth(i % 2).click({ timeout: 1500 }).catch(() => {}); await b.waitForTimeout(500) }
+  await expect(b.locator('.results')).toBeVisible(); await expect(a.locator('.results')).toBeVisible(); await expect(b.locator('.results')).toContainText('Mây'); await expect(b.locator('.results')).toContainText('1 món đúng')
+  expect(ears[0].seen.out.filter((x) => x !== 'time')).toHaveLength(n)
 })

@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import qrcode from 'qrcode-generator'
 import { BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, puzzle, SEATS, type Badge, type Mode } from '../../shared/protocol'
 import { encodeLook, readLook } from '../../shared/look'
-import { createParty } from '../art/party'
+import { createParty } from '../art/lazy'
 import { DollShot } from '../art/pictures'
+import { Princess } from '../art/Princess'
+import { Views, ViewSwitch } from '../ui/Views'
 import { LOOKS } from '../data/fashion'
 import { baysOf, CAP, SIZES } from '../engine/studio'
 import { fairOf, tierName, tierOf } from '../../shared/market'
@@ -37,7 +39,7 @@ function useBase(lan: Lan | null | undefined) {
   return { base: local() ? (best ? `http://${best.ip}:${lan!.port}` : '') : location.origin, ip: best?.ip, list, choose }
 }
 type Base = ReturnType<typeof useBase>
-const Bar = ({ title, back }: { title: string; back: () => void }) => <header className="bar"><Btn icon="back" label="Quay lại" bare onClick={back} /><h1>{title}</h1></header>
+const Bar = ({ title, back }: { title: string; back: () => void }) => <header className="bar"><Btn icon="back" label="Quay lại" bare onClick={back} /><h1>{title}</h1><ViewSwitch /></header>
 const Address = ({ url }: { url: string }) => <output className="address" aria-label="Địa chỉ để mở trên máy khác">{url}</output>
 
 export default function Online({ page, code }: { page: string; code?: string }) {
@@ -101,24 +103,28 @@ function LookPicker({ onPick }: { onPick?: (look: string) => void }) {
       <button type="button" key={l.id} data-look={l.id} aria-pressed={now === l.id} onClick={() => { set(l.id); try { localStorage.setItem(LOOK_KEY, l.id) } catch { /* Chỉ mất lựa chọn khi tải lại. */ } onPick?.(lookOf(l.id)) }}><DollShot outfit={l.outfit} backdrop="dau" /><span>{l.name}</span></button>))}</div>
   )
 }
-/** Cả nhóm đứng cạnh nhau bằng dáng 3D; máy không có WebGL thì danh sách bên dưới vẫn đủ thông tin. */
+/** Cả nhóm đứng cạnh nhau, theo chế độ hình của riêng máy này. */
 function Party({ s }: { s: NetState }) {
-  const box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createParty> | null>(null), [off, setOff] = useState(false), { settings } = useSave(), { seats } = s.room!
+  const { settings } = useSave(), { seats } = s.room!
+  return <div className="party"><Views calm={settings.calm} solid={(ready, fail) => <Party3 s={s} ready={ready} fail={fail} />} plane={() => (
+    <div className="party2d" role="img" aria-label="Các bạn trong phòng">{seats.map((x) => <figure key={x.seat} data-ready={x.ready || undefined} data-off={!x.online || undefined}><svg viewBox="0 0 240 372"><ellipse cx="120" cy="358" rx="66" ry="11" fill={COLORS[x.seat].hex} opacity=".5" /><Princess outfit={readLook(x.look)} /></svg><figcaption style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.name}</figcaption></figure>)}</div>)} /></div>
+}
+function Party3({ s, ready, fail }: { s: NetState; ready: () => void; fail: () => void }) {
+  const box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createParty> | null>(null), { settings } = useSave(), { seats } = s.room!
   useLayoutEffect(() => {
-    if (off) return
     let drop = () => {}
     try {
-      const p = createParty(box.current!, (x, y) => { [...(tags.current?.children ?? [])].forEach((el) => { (el as HTMLElement).style.transform = `translate(-50%,0) translate(${x[Number((el as HTMLElement).dataset.seat)].toFixed(1)}px,${y.toFixed(1)}px)` }) }, () => setOff(true))
-      stage.current = p; p.canvas.setAttribute('role', 'img'); p.canvas.setAttribute('aria-label', 'Các bạn trong phòng. Kéo ngang để xoay cả nhóm.')
+      const p = createParty(box.current!, (x, y) => { [...(tags.current?.children ?? [])].forEach((el) => { (el as HTMLElement).style.transform = `translate(-50%,0) translate(${x[Number((el as HTMLElement).dataset.seat)].toFixed(1)}px,${y.toFixed(1)}px)` }) }, fail)
+      stage.current = p; ready(); p.canvas.setAttribute('role', 'img'); p.canvas.setAttribute('aria-label', 'Các bạn trong phòng. Kéo ngang để xoay cả nhóm.')
       // Kéo ngang để xoay; kéo dọc vẫn cuộn trang như thường.
       const move = (e: PointerEvent) => { if (e.buttons) { p.orbit.turn(e.movementX, 0); p.wake() } }, up = () => { p.orbit.let(true); p.wake() }
       p.canvas.addEventListener('pointermove', move); addEventListener('pointerup', up)
       drop = () => { p.canvas.removeEventListener('pointermove', move); removeEventListener('pointerup', up); p.dispose(); stage.current = null }
-    } catch { setOff(true) }
+    } catch { fail() }
     return () => drop()
-  }, [off])
+  }, [])
   useLayoutEffect(() => { stage.current?.set(seats.map((x) => ({ seat: x.seat, look: x.look ?? '', outfit: readLook(x.look), color: COLORS[x.seat].hex, ready: x.ready, online: x.online })), settings.calm) })
-  return off ? null : <div className="party" ref={box}><div ref={tags}>{seats.map((x) => <b key={x.seat} data-seat={x.seat} style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.name}</b>)}</div></div>
+  return <div className="party3" ref={box}><div ref={tags}>{seats.map((x) => <b key={x.seat} data-seat={x.seat} style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.name}</b>)}</div></div>
 }
 function Session({ code, base }: { code: string; base: Base }) {
   const [net] = useState(() => new Net())

@@ -11,6 +11,7 @@ import { uid, type Layout } from '../engine/save'
 import { INNER, placeFree, spread, surface, widthOf, X0 } from '../engine/shelf'
 import { play } from '../ui/audio'
 import { Btn, Confirm, Dialog, PhotoDialog, useSnap } from '../ui/common'
+import { ViewSwitch } from '../ui/Views'
 import { Stage, Thumb, type Good, type Held, type Target } from '../ui/Stage'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
 import './studio.css'
@@ -34,7 +35,7 @@ function Decor({ layout }: { layout: Layout }) {
   const [past, setPast] = useState<Layout[]>([])
   const [future, setFuture] = useState<Layout[]>([])
   const [held, hold] = useState<Held | null>(null), [turn, nextTurn] = useState(uid)
-  const [msg, setMsg] = useState(''), [flat, setFlat] = useState(false), [snap, take] = useSnap('tu')
+  const [msg, setMsg] = useState(''), [snap, take] = useSnap('tu')
   const [tab, setTab] = useState<'item' | 'sticker'>('item')
   const [filter, setFilter] = useState({ kind: '', tone: '', theme: '' })
   const [open, setOpen] = useState<'look' | 'list' | 'clear' | 'photo' | null>(null)
@@ -97,8 +98,9 @@ function Decor({ layout }: { layout: Layout }) {
         <Btn icon="back" label="Về phòng" bare onClick={() => go('')} />
         <input className="name" aria-label="Tên kệ" value={layout.name} maxLength={40} onChange={(e) => write({ ...layout, name: e.target.value })} />
         <Btn icon="undo" label="Hoàn tác" bare disabled={!past.length} onClick={undo} /><Btn icon="redo" label="Làm lại" bare disabled={!future.length} onClick={redo} />
+        <ViewSwitch />
       </header>
-      <Stage plan={plan} items={items} goods={goods} epoch={`ke:${layout.id}`} held={held} onHeld={hold} modelOf={modelOf} nameOf={nameOf} send={send} snap={(n, model, to) => landing(n, model, to)?.spot ?? null} calm={save.settings.calm} flat={flat} onFlat={setFlat}
+      <Stage plan={plan} items={items} goods={goods} epoch={`ke:${layout.id}`} held={held} onHeld={hold} modelOf={modelOf} nameOf={nameOf} send={send} snap={(n, model, to) => landing(n, model, to)?.spot ?? null} calm={save.settings.calm}
         empty={<p className="empty">Chưa có món nào hợp bộ lọc này.</p>}
         grid={<div className="flat">{Array.from({ length: layout.rows }, (_, t) => <section key={t} className="flatTier"><h3>Tầng {t + 1}</h3>{layout.items.filter((i) => i.tier === t).sort((a, b) => a.u - b.u).map((i) => face(items.find((x) => x.id === numOf(i.uid))!))}<button disabled={!held} onClick={() => fill(t)} aria-label={`Đặt vào tầng ${t + 1}`}>+</button></section>)}<section className="flatTier"><h3>Hình dán</h3>{layout.stickers.map((s) => face(items.find((x) => x.id === numOf(s.uid))!))}</section></div>}
         shelfTop={
@@ -118,7 +120,7 @@ function Decor({ layout }: { layout: Layout }) {
         }>
         <div className="corner decorTools">
           <Btn icon="heart" label={save.favorite === layout.id ? 'Đang ở phòng chính' : 'Bày ở phòng chính'} bare pressed={save.favorite === layout.id} onClick={() => update({ favorite: layout.id })} />
-          <Btn icon="camera" label="Chụp" bare onClick={() => { if (!flat) take(); setOpen('photo') }} />
+          <Btn icon="camera" label="Chụp" bare onClick={() => { take(); setOpen('photo') }} />
           <Btn icon="copy" label={`Các kệ (${save.layouts.length})`} bare onClick={() => setOpen('list')} />
           <Btn icon="trash" label="Dọn kệ" bare disabled={!layout.items.length && !layout.stickers.length} onClick={() => setOpen('clear')} />
           <Btn label="Kệ và tường" onClick={() => setOpen('look')} />
@@ -126,7 +128,7 @@ function Decor({ layout }: { layout: Layout }) {
         </div>
       </Stage>
 
-      {open === 'photo' && <PhotoDialog snap={flat ? undefined : snap} shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
       {open === 'clear' && <Confirm title="Dọn cả kệ?" text="Mọi món đồ và hình trang trí sẽ được cất đi. Bạn vẫn có thể bấm Hoàn tác." yes="Dọn kệ" onYes={() => { commit({ items: [], stickers: [] }); hold(null) }} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Dialog title="Kệ và tường" onClose={() => setOpen(null)}>

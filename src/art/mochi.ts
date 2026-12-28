@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { PATCHES, type Cat, type Touch } from '../engine/cat'
+import { faceZone, PATCHES, type Cat, type Touch } from '../engine/cat'
 import { clamp, type V3 } from '../engine/orbit'
 import type { Pile, Soft } from './three'
 import { limb, mat, Rig } from './rig'
@@ -13,17 +13,6 @@ const KEYS = {
 export const CAT_CAPS = { ball: 46, bead: 34, pill: 18, slab: 8, tube: 4, tip: 26 }
 
 /** Phần vẽ của Mochi. Dáng lấy từ `Cat`; chân luôn nối từ thân xuống đúng mặt đỡ nên không trượt hay lơ lửng. */
-const FACE: [Touch['zone'], number, number][] = [['tran', 0, 0.62], ['ma-trai', 0.68, -0.1], ['ma-phai', -0.68, -0.1], ['cam', 0, -0.62]]
-/**
- * Vùng mặt gần điểm chạm nhất, theo tọa độ đầu mèo đã chuẩn hóa.
- * Đầu cử động ngay dưới tay nên vùng đang vuốt được giữ tới khi tay sang hẳn vùng khác.
- */
-export function faceZone(x: number, y: number, z: number, prev?: Touch['zone']): Touch['zone'] {
-  if (z < -0.25) return 'tran'
-  let zone: Touch['zone'] = 'tran', least = Infinity
-  for (const [k, u, v] of FACE) { const d = Math.hypot(x - u, y - v) - (k === prev ? 0.42 : 0); if (d < least) { least = d; zone = k } }
-  return zone
-}
 export function makeMochi() {
   const rig = new Rig(), root = rig.root, head = rig.joint(root, 0, 1.2, 0.2), earL = rig.joint(head, 0.34, 0.3, 0), earR = rig.joint(head, -0.34, 0.3, 0), eyes = rig.joint(head, 0, 0, 0), jaw = rig.joint(head, 0, -0.19, 0.4)
   const add = rig.add.bind(rig)

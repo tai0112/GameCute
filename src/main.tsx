@@ -17,6 +17,7 @@ import { Home } from './screens/Home'
 import { Levels } from './screens/Levels'
 import { Play } from './screens/Play'
 import { initAudio } from './ui/audio'
+import { openView } from './ui/view'
 import { loadSave, useRoute, useSave } from './ui/store'
 
 const Studio = lazy(() => import('./screens/Studio'))
@@ -36,4 +37,4 @@ function App() {
     default: return <Home />
   }
 }
-void loadSave().then(() => { initAudio(); createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>) })
+void Promise.all([loadSave(), openView()]).then(() => { initAudio(); createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>) })

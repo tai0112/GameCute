@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CosmeticIcon } from '../art/Cosmetic'
 import { PlanShot, ShelfShot, WearShot } from '../art/pictures'
 import { PrincessPicture } from '../art/Princess'
+import { CasePicture } from '../art/Case'
 import { ShelfPicture } from '../art/Shelf'
 import { useThumbs } from '../art/thumbs'
-import { world, type Item } from '../art/world'
+import { world } from '../art/lazy'
+import type { Item } from '../art/world'
 import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS } from '../data/fashion'
 import type { Reward } from '../data/rewards'
@@ -17,6 +19,7 @@ import { RoomPicture } from '../screens/RoomScene'
 import { play } from './audio'
 import { dataPng, savePng } from './files'
 import { Scene } from './Scene'
+import { getView } from './view'
 import { getImage, getSave, putImage, update } from './store'
 
 const ICONS = {
@@ -65,15 +68,17 @@ export function PhotoArt({ photo, image }: { photo: Photo; image?: string }) {
   useEffect(() => { if (image || !photo.view) return; let live = true; void getImage(photo.id).then((v) => { if (live) set(v) }); return () => { live = false } }, [photo.id, photo.view, image])
   if (src) return <img className="photo3" src={src} alt={photo.title} />
   if (src === undefined) return <img className="photo3" alt={photo.title} />
+  if (photo.type === 'shelf' && photo.tranh) return <CasePicture plan={decorPlan(photo.layout, 'dau')} items={decorItems(photo.layout)} title={photo.title} />
   if (photo.type === 'shelf') return photo.view ? <ShelfShot big layout={photo.layout} /> : <ShelfPicture layout={photo.layout} title={photo.title} />
-  if (photo.type === 'man') { const s = standing(photo.level, photo.board); return <PlanShot plan={s.plan} items={s.items} alt={photo.title} spare={<span />} /> }
+  if (photo.type === 'man') { const s = standing(photo.level, photo.board); return photo.tranh ? <CasePicture plan={s.plan} items={s.items} title={photo.title} beside={photo.outfit} /> : <PlanShot plan={s.plan} items={s.items} alt={photo.title} /> }
   if (photo.type === 'outfit') return <PrincessPicture outfit={photo.outfit} backdrop={photo.backdrop} />
-  return <RoomPicture room={photo.room} shelf={photo.layout} outfit={photo.outfit} />
+  return <RoomPicture room={photo.room} shelf={photo.layout} outfit={photo.outfit} feast={photo.tranh ? photo.feast ?? [] : undefined} />
 }
 export type Shot = Photo extends infer P ? (P extends Photo ? Omit<P, 'id' | 'at' | 'view'> : never) : never
 export interface Snap { image: string; view: View3 }
 /** Chụp đúng góc đang thấy và nhớ đủ để mở lại cảnh. Máy không có 3D thì trả về undefined. */
 export function snapNow(scene: View3['scene'], pose = 0, feast?: number[]): Snap | undefined {
+  if (getView().pic !== '3d') return undefined
   try {
     const w = world(), tall = w.orbit.W < w.orbit.H, r = (n: number) => Math.round(n * 1e4) / 1e4, a = w.where()
     return { image: w.photo(tall && scene !== 'phong' ? 900 : 1200, tall && scene !== 'phong' ? 1125 : 960).toDataURL('image/jpeg', 0.92), view: { scene, aim: { yaw: r(a.yaw), pitch: r(a.pitch), x: r(a.x), y: r(a.y), z: r(a.z), span: r(a.span) }, turn: r(w.turned), pose, assets: ASSETS, room: getSave().room, ...(scene === 'phong' && feast ? { feast } : {}) } }
@@ -83,7 +88,7 @@ export function useSnap(scene: View3['scene'], pose = 0, feast?: number[]) { con
 export function keepPhoto(shot: Shot, snap?: Snap) {
   const id = uid()
   if (snap) putImage(id, snap.image)
-  update((s) => ({ album: [{ ...shot, ...(snap ? { view: snap.view } : {}), id, at: Date.now() } as Photo, ...s.album] }))
+  update((s) => ({ album: [{ ...shot, ...(snap ? { view: snap.view } : { tranh: true }), id, at: Date.now() } as Photo, ...s.album] }))
 }
 /** Tủ của một màn phòng 3D với những món đang đứng trên đó. */
 export const standing = (level: number, board: Board) => ({ plan: studioPlan(level, 0), items: board.flatMap((id, cell): Item[] => (id === null ? [] : [{ id, model: modelOf(level, id), cell }])) })
@@ -97,7 +102,7 @@ function Reopen({ photo, onFail }: { photo: Photo; onFail: () => void }) {
 export function PhotoDialog({ shot, onClose, saved, onDelete, snap }: { shot: Shot | Photo; onClose: () => void; saved?: boolean; onDelete?: () => void; snap?: Snap }) {
   const box = useRef<HTMLDivElement>(null)
   const [kept, setKept] = useState(!!saved), [note, setNote] = useState(''), [live, setLive] = useState(false)
-  const photo = (saved ? shot : { ...shot, id: '', at: 0 }) as Photo
+  const photo = (saved ? shot : { ...shot, id: '', at: 0, ...(snap ? {} : { tranh: true }) }) as Photo
   const png = async () => {
     try { const img = box.current!.querySelector<HTMLImageElement>('img:not(.thumb)'), svg = box.current!.querySelector('svg'); if (img?.src) await dataPng(img.src, 'bbisummer-princes'); else await savePng(svg!, 'bbisummer-princes') } catch { setNote('Chưa tạo được ảnh. Bạn thử lại nhé.') }
   }

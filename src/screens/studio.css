@@ -16,10 +16,10 @@
 .studioStage:has(.flat) :is(.corner, .viewTools) { position: absolute; }
 .studio .bays { overflow-x: auto; justify-content: safe center; gap: 4px; padding-block: 3px; scrollbar-width: none; } .bays button { flex: 1 1 0; max-width: 92px; padding: 1px 4px; line-height: 1.15; } .bays b, .bays small { display: block; } .bays small { font-size: 11px; font-weight: 700; }
 /* Toàn màn hình tủ: ẩn thanh trên ngay trong trang, không cần trình duyệt hỗ trợ. */
-.studio:has(.scene3[data-bare]) > header { display: none; } .studio:has(.scene3[data-bare]) .corner { display: none; }
+.studio:has(:is(.scene3, .scene2)[data-bare]) > header { display: none; } .studio:has(:is(.scene3, .scene2)[data-bare]) .corner { display: none; }
 /* Nhìn gần Mochi hoặc soi món: nhường trọn màn hình cho cảnh. */
-.studio:has(.scene3:is([data-near], [data-look])) > :is(.bays, .sayline, footer) { display: none; }
-.studio:has(.scene3[data-bare]) .studioStage { padding-top: env(safe-area-inset-top); }
+.studio:has(:is(.scene3, .scene2):is([data-near], [data-look])) > :is(.bays, .sayline, footer) { display: none; }
+.studio:has(:is(.scene3, .scene2)[data-bare]) .studioStage { padding-top: env(safe-area-inset-top); }
 
 .studio .sayline { justify-content: flex-start; min-height: 52px; padding-inline: 12px; text-align: left; } .sayline > span { flex: 1; min-width: 0; } .sayline button { flex: none; white-space: nowrap; }
 .sayline small { display: block; font-size: 12px; } .sayline strong { white-space: nowrap; } .sayline b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.22; font-size: 14px; }
@@ -89,7 +89,7 @@
 .pinned[data-shut] { padding: 2px 6px; } .studio .pinned[data-shut] > button { width: auto; padding: 0 14px; font-size: 14px; }
 .peek { position: absolute; z-index: 5; left: 50%; top: calc(100% - 6px); transform: translateX(-50%); display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 2px solid #eab4bd; border-radius: 20px; background: #fffdf8; box-shadow: 0 8px 26px #6b3f5844; width: max-content; max-width: min(300px, 92vw); } .pinned .peek .face { grid-row: 1 / 3; } .pinned .peek .pic { width: 124px; max-width: none; height: 124px; } .pinned .peek .thumb { height: 120px !important; } .peek .pic > i { font-size: 60px; } .studio .peek button { justify-self: start; }
 .minis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .studio .minis button { padding: 3px; min-width: 0; font-size: 12px; } .minis span { display: block; } .minis .line { gap: 1px; } .studio .pinned .minis .face { min-height: 0; border-radius: 3px; } .minis .face .pic { height: 13px; border-radius: 3px; } .minis .face .thumb { height: 13px !important; } .minis .face .pic > i { font-size: 8px; line-height: 13px; }
-.studio:has(.scene3:is([data-bare], [data-near], [data-look])) > .pinned { display: none; }
+.studio:has(:is(.scene3, .scene2):is([data-bare], [data-near], [data-look])) > .pinned { display: none; }
 @media (min-width: 560px) and (min-aspect-ratio: 1/1) { .studio .pinned { border-bottom: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; overflow: visible; } .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .studio .pinned[data-shut] > button { width: 44px; flex: 1; padding: 0; writing-mode: vertical-rl; } .peek { top: 52px; } .minis .face .pic { height: 17px; } .minis .face .thumb { height: 17px !important; } }
 /* Điện thoại dọc thấp: gọn các thanh để tủ bốn tầng vẫn lọt trọn khung. */
 @media (max-height: 700px) and (max-aspect-ratio: 1/1) {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { LEVELS } from '../src/data/levels'
 import { pieces } from '../src/engine/rules'
-import { at, canvas, carry, face, grid, inWorld, middle, saved, settle, spot, watch, page as turnTo } from './tools'
+import { at, canvas, carry, face, grid, look, inWorld, middle, saved, settle, spot, watch, page as turnTo } from './tools'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => {
@@ -20,7 +20,7 @@ const shelf = (page: Page) => page.locator('.flat [data-i]').evaluateAll((l) => 
 /** Mở màn và chờ tủ đứng yên. */
 async function open(page: Page, id: number) { await page.goto(`/#/man/${id}`); await canvas(page).waitFor(); await expect.poll(() => inWorld<boolean>(page, 'w.ready() && !!w.locate(0)')).toBe(true); await settle(page) }
 async function tapSolve(page: Page, id: number) {
-  await page.goto('/#/man'); await page.goto(`/#/man/${id}`); await canvas(page).waitFor()
+  await page.goto('/#/man'); await page.goto(`/#/man/${id}`); await expect(page.locator('.goods3 button').first()).toBeVisible()
   await grid(page)
   let i = 0
   for (const row of LEVELS[id - 1].solution) for (const model of row) { await (await turnTo(page, model)).click(); await page.locator(`.flat [data-i="${i++}"]`).click() }
@@ -85,7 +85,7 @@ test('màn 03 xếp sai chỉ báo số, gợi ý hai bước tự tắt, hoán 
   await tile(3).click(); await tile(2).click()
   // Đổi giữa lưới và 3D không làm mất gì.
   const before = await shelf(page)
-  await page.getByRole('button', { name: 'Xem 3D' }).click(); await canvas(page).waitFor(); await count(page, '6/6'); await grid(page)
+  await look(page, '3D'); await canvas(page).waitFor(); await count(page, '6/6'); await grid(page)
   expect(await shelf(page)).toEqual(before)
   await check(page)
   await page.getByRole('button', { name: 'Mang sang góc trang trí' }).click()

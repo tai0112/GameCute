@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import type { Action } from '../../shared/protocol'
-import { world, type Goal, type Item, type Show, type World } from '../art/world'
-import { CosmeticIcon } from '../art/Cosmetic'
+import { world } from '../art/lazy'
+import type { Goal, Item, Show, World } from '../art/world'
 import { useThumbs } from '../art/thumbs'
 import { COSMETIC } from '../data/cosmetics'
 import type { Plan } from '../engine/plan'
 import { BAY_NAMES, copyOf, modelOf, remaining, type Board } from '../engine/studio'
 import { play } from './audio'
 import { Basket } from './Basket'
+import { Plane, type Board as Flat } from './Plane'
 import { Scene, type Pin, type SceneApi } from './Scene'
+import { GridTool, Layered, useLayers } from './Views'
+import { draftItem } from '../art/draft'
+import { shapeOf } from '../art/models'
+import { failed, useView } from './view'
 
 /** Món đang cầm: from là ô trên kệ (tủ tự do luôn là 0), null nếu còn trong giỏ. */
 export interface Held { id: number; from: number | null }
@@ -27,6 +32,8 @@ export interface StageApi {
   /** Khoang mà bảng mẫu đang nói tới. */
   at: () => number
   stats: () => ReturnType<World['stats']> | null
+  /** Mừng hoàn thành, và phản ứng nhỏ của Mochi. */
+  party: () => void; cheer: () => void
 }
 export type Target = Goal | 'bag'
 /** Những gì bảng mẫu cần biết để bám theo tủ. */
@@ -47,7 +54,6 @@ interface Props {
   locked?: boolean; still?: boolean
   hint?: number | null; wait?: number[]
   calm: boolean; light?: boolean
-  flat: boolean; onFlat: (v: boolean) => void
   /** Lưới riêng cho tủ đặt tự do. */
   grid?: ReactNode
   onReady?: () => void
@@ -58,17 +64,25 @@ interface Props {
 }
 export const Thumb = ({ model, size = 0.77 }: { model: string; size?: number }) => {
   const pics = useThumbs(), src = pics?.get(model)
-  return src ? <img className="thumb" src={src} alt="" draggable={false} style={{ width: 84 * size, height: 84 * size }} /> : COSMETIC.has(model) ? <CosmeticIcon model={model} size={size} /> : null
+  return src ? <img className="thumb" src={src} alt="" draggable={false} style={{ width: 84 * size, height: 84 * size }} /> : <DraftIcon model={model} size={84 * size} />
 }
+/** Hình vẽ 2D của một món, cùng khung với ảnh chụp mô hình. */
+export const DraftIcon = memo(({ model, size }: { model: string; size: number }) => {
+  if (!COSMETIC.has(model) && !model.startsWith('st:')) return null
+  const s = shapeOf(model), k = Math.max(s.h, s.w) * 1.12
+  return <svg className="thumb" viewBox={`${-k / 2} ${-(s.h + k) / 2} ${k} ${k}`} style={{ width: size, height: size }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: draftItem(model) }} />
+})
 /** Món nổi trên ngón tay bao nhiêu, giữ mép bao lâu thì sang khoang, và đi bao xa thì coi là kéo. */
 const LIFT = 46, EDGE = 400, START = 7
 
-/** Tủ 3D, lưới dự phòng và giỏ, dùng chung một bộ điều khiển kéo thả. Không biết gì về luật, bản lưu hay mạng. */
+const NONE: number[] = []
+/** Tủ 3D hoặc 2D, lưới trợ năng và giỏ, dùng chung một bộ điều khiển kéo thả. Không biết gì về luật, bản lưu hay mạng. */
 export function Stage(p: Props) {
-  const { flat, plan } = p
+  const { plan } = p, { pic } = useView(), l = useLayers(p.calm, true), flat = l.top === 'luoi', topRef = useRef(l.top), plane = useRef<Flat>(null), begun = useRef(false), solid = useRef<{ bay: number; all: boolean } | null>(null)
+  topRef.current = l.top
   const box = useRef<HTMLDivElement>(null), basket = useRef<HTMLElement>(null), ghost = useRef<HTMLDivElement>(null), scene = useRef<SceneApi>(null)
   const live = useRef(p), stop = useRef(() => {}), dragged = useRef(false)
-  const [bay, setBay] = useState(0), [all, setAll] = useState(false), [focus, setFocus] = useState({ bay: 0, tier: 0 }), [note, setNote] = useState(''), [carried, carry] = useState<string | null>(null), [fromBag, setFromBag] = useState(false)
+  const [bay, setBay] = useState(0), [all, setAll] = useState(false), [focus, setFocus] = useState({ bay: 0, tier: 0 }), [note, setNote] = useState(''), [carried, carry] = useState<string | null>(null), [fromBag, setFromBag] = useState(false), [solo, setSolo] = useState(false)
   live.current = p
   // Mẫu theo khoang vừa xem hoặc vừa chạm; đang cầm món trên tay thì đứng yên để không nhảy dòng.
   const lastBay = useRef(0)
@@ -81,7 +95,8 @@ export function Stage(p: Props) {
     if (ok && typeof to === 'number') { let i = to; plan.lines.some((l, b) => l.some((n, t) => { if (i < n) { setFocus({ bay: b, tier: t }); return true } i -= n; return false })) }
     return ok
   }
-  const canvas = () => box.current?.querySelector<HTMLCanvasElement>('.scene3 canvas') ?? null, room = () => (canvas() ? world() : null)
+  // Bộ kéo thả nói chuyện với cảnh đang ở trên cùng: 3D, tranh 2D, hoặc không có gì khi xem lưới.
+  const canvas = (): Element | null => (topRef.current === '3d' ? box.current?.querySelector('.scene3 canvas') ?? null : topRef.current === '2d' ? plane.current?.el() ?? null : null), room = () => (!canvas() ? null : topRef.current === '3d' ? world() : plane.current)
 
   const inside = (el: Element | null, x: number, y: number) => { const r = el?.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom }
   const bagAt = useCallback((model: string) => {
@@ -89,10 +104,12 @@ export function Stage(p: Props) {
     if (!r || !o) return { x: innerWidth / 2, y: innerHeight }
     return { x: Math.min(o.right - 20, Math.max(o.left + 20, r.x + r.width / 2)), y: Math.min(o.bottom - 20, Math.max(o.top + 20, r.y + r.height / 2)) }
   }, [])
-  useEffect(() => { if (flat) live.current.onReady?.() }, [flat])
+  // Đổi chế độ giữa lúc kéo: trả món về chỗ cũ trước, không gửi lệnh nào. Món đã chạm chọn thì vẫn giữ.
+  useLayoutEffect(() => { stop.current(); setSolo(false) }, [pic, l.top])
+  useEffect(() => { if (l.top !== '3d') { begun.current = true; live.current.onReady?.() } }, [l.top])
   useEffect(() => () => stop.current(), [])
   // Khoang đang xem do máy quay quyết định; đọc lại mỗi khi máy quay báo đổi.
-  useEffect(() => { if (flat || plan.lines.length < 2) return; const t = setInterval(() => { const w = room()?.info(); if (w) { setBay(w.bay); setAll(w.all) } }, 200); return () => clearInterval(t) }, [flat, plan])
+  useEffect(() => { if (flat || plan.lines.length < 2) return; const t = setInterval(() => { const w = room()?.info(); if (w) { setBay(w.bay); setAll(w.all) } }, 200); return () => clearInterval(t) }, [flat, plan, l.top])
 
   const locate = useCallback((i: number) => {
     const r = room()
@@ -103,7 +120,9 @@ export function Stage(p: Props) {
     return { x: q.x - o.x + q.width / 2, y: q.y - o.y + q.height / 2 }
   }, [])
   const goBay = useCallback((b: number) => { setBay(b); setAll(false); const r = room(); if (r) r.bay(b); else box.current?.querySelector(`[data-bay="${b}"]`)?.scrollIntoView({ block: 'start' }) }, [])
-  useImperativeHandle(p.api, () => ({ locate, bay: goBay, at: () => focus.bay, stats: () => room()?.stats() ?? null }), [locate, goBay, focus.bay])
+  // Khoang mà 3D đang xem lúc rời đi, để biết ở 2D có đổi khoang hay không.
+  useEffect(() => { if (l.top === '3d') solid.current = { bay, all } }, [l.top, bay, all])
+  useImperativeHandle(p.api, () => ({ locate, bay: goBay, at: () => focus.bay, stats: () => (topRef.current === '3d' && canvas() ? world().stats() : null), party: () => room()?.party(), cheer: () => { if (topRef.current === '3d' && canvas()) world().cheer() } }), [locate, goBay, focus.bay])
 
   const at = useMemo(() => new Map(p.items.map((x) => [x.cell, x])), [p.items])
   function tapItem(id: number) {
@@ -182,7 +201,7 @@ export function Stage(p: Props) {
       play('back')
       const c = canvas()
       // Thả trong khung tủ mà không trúng ô thì nói ngắn vì sao món quay về.
-      if (h2 && drop && to === null && r && c && inside(c, drop.clientX, drop.clientY - lift)) setNote(r.info().back ? 'Xoay về mặt trước rồi thả nhé.' : 'Thả món lên một chỗ trên kệ nhé.')
+      if (h2 && drop && to === null && r && c && inside(c, drop.clientX, drop.clientY - lift)) setNote(r.info().back ? (topRef.current === '3d' ? 'Xoay về mặt trước rồi thả nhé.' : 'Lật về mặt trước rồi thả nhé.') : 'Thả món lên một chỗ trên kệ nhé.')
     }
     const up = (m: PointerEvent) => { if (m.pointerId === id) end(m) }, cancel = (m: PointerEvent) => { if (m.pointerId === id) end(null) }
     // Ngón thứ hai, xoay máy, chuyển ứng dụng hoặc bấm Esc giữa lúc kéo thì trả món về chỗ cũ.
@@ -195,13 +214,12 @@ export function Stage(p: Props) {
   let start = 0
   const bays = plan.lines.map((l) => { const n = l.reduce((a, b) => a + b, 0), from = start; start += n; return { from, n, lines: l, full: p.items.filter((x) => x.cell >= from && x.cell < from + n).length } })
   const heldModel = p.held ? p.modelOf(p.held.id) : null
-  const flatButton = <button onClick={() => p.onFlat(!flat)}>{flat ? 'Xem 3D' : 'Lưới'}</button>
+  const down = (e: RPE, id: number) => { const x = live.current.items.find((q) => q.id === id); if (!x) return false; if (!p.locked) room()?.press(id); follow(e, { id, from: x.cell }, () => tapItem(id)); return true }
   return (
     <>
       {p.sample?.({ bays, bay: Math.min(focus.bay, bays.length - 1), all: all && !flat, tier: focus.tier, go: (b) => { setFocus({ bay: b, tier: 0 }); goBay(b) } })}
       <div className="studioStage" ref={box} data-carry={carried ? true : undefined}>
-        {flat ? <>
-          {p.children}
+        <Layered l={l} draw={(pic) => pic === 'luoi' ? <>
           {p.grid ?? <div className="flat">
             {bays.map((b, k) => {
               let i = b.from
@@ -226,16 +244,20 @@ export function Stage(p: Props) {
               )
             })}
           </div>}
-          <div className="viewTools">{flatButton}</div>
-        </> : (
-          <Scene api={scene} base="tu" label="Tủ mỹ phẩm 3D và mèo Mochi. Phím mũi tên để xoay, cộng và trừ để phóng, số 0 để vừa khung." calm={p.calm} pins={p.pins} tools={flatButton}
-            show={{ plan, items: p.items, epoch: p.epoch, held: p.held?.from != null ? p.held.id : null, hint: p.hint ?? null, wait: p.wait ?? [], light: !!p.light, still: !!p.still, bagAt, snap: p.snap }}
-            onReady={p.onReady} onFail={() => p.onFlat(true)} onCancel={() => stop.current()}
-            onItem={(e, id) => { const x = live.current.items.find((q) => q.id === id); if (!x) return false; if (!p.locked) world().press(id); follow(e, { id, from: x.cell }, () => tapItem(id)); return true }}
-            onTap={(h) => { if (h?.t === 'cell') tapPlace(h.i); else if (h?.t === 'tu') tapPlace({ x: h.x, y: h.y, back: false }) }}>
-            {p.children}
-          </Scene>
-        )}
+          <div className="viewTools"><GridTool /></div>
+        </> : pic === '2d' ? (
+          <Plane api={plane} plan={plan} items={p.items} epoch={p.epoch} held={p.held?.from != null ? p.held.id : null} hint={p.hint ?? null} wait={p.wait ?? NONE} calm={p.calm} still={p.still} at={{ bay, all }} open={!begun.current} bagAt={bagAt} snap={p.snap}
+            onItem={down} onCancel={() => stop.current()} onView={(v) => { setBay(v.bay); setAll(v.all) }} onSolo={setSolo} tools={<GridTool />}
+            onTap={(h) => { if (h?.t === 'cell') tapPlace(h.i); else if (h?.t === 'tu') tapPlace({ x: h.x, y: h.y, back: h.back }) }} />
+        ) : (
+          <Scene api={scene} base="tu" label="Tủ mỹ phẩm 3D và mèo Mochi. Phím mũi tên để xoay, cộng và trừ để phóng, số 0 để vừa khung." calm={p.calm} pins={p.pins} tools={<GridTool />} onSolo={setSolo}
+            // Chỉ đưa máy quay sang khoang khác khi người chơi đã đổi khoang lúc ở 2D.
+            resume={!begun.current ? undefined : solid.current && solid.current.bay === bay && solid.current.all === all ? null : { bay, all }}
+            show={{ plan, items: p.items, epoch: p.epoch, held: p.held?.from != null ? p.held.id : null, hint: p.hint ?? null, wait: p.wait ?? NONE, light: !!p.light, still: !!p.still, bagAt, snap: p.snap }}
+            onReady={() => { begun.current = true; l.ready(); live.current.onReady?.() }} onFail={failed} onCancel={() => stop.current()} onItem={down}
+            onTap={(h) => { if (h?.t === 'cell') tapPlace(h.i); else if (h?.t === 'tu') tapPlace({ x: h.x, y: h.y, back: false }) }} />
+        )} />
+        {!solo && p.children}
         {note && <p className="dropNote" role="status">{note}</p>}
       </div>
       {bays.length > 1 && (
@@ -250,7 +272,7 @@ export function Stage(p: Props) {
           // Chạm đã xử lý lúc nhấc tay: giữ lâu rồi nhả thì điện thoại không phát click. Ở đây chỉ còn bàn phím và trình đọc màn hình.
           onTap={(e, g) => { if (!e.detail) tapGood(g) }}
           onBlank={() => { if (p.held?.from != null && p.send(p.held, 'bag')) p.onHeld(null) }}
-          onLook={p.held && !flat ? () => { const h = p.held!, m = p.modelOf(h.id), r = canvas()?.getBoundingClientRect(), q = room()?.spotOf(h.id), from = h.from !== null && q && r ? { x: q.x + r.x, y: q.y + r.y } : bagAt(m); p.onHeld(null); scene.current?.inspect(h.id, m, p.nameOf(h.id), from, () => bagAt(m)) } : undefined} />
+          onLook={p.held && !flat ? () => { const h = p.held!, m = p.modelOf(h.id), r = canvas()?.getBoundingClientRect(), q = room()?.spotOf(h.id), from = h.from !== null && q && r ? { x: q.x + r.x, y: q.y + r.y } : bagAt(m); p.onHeld(null); if (topRef.current === '3d') scene.current?.inspect(h.id, m, p.nameOf(h.id), from, () => bagAt(m)); else plane.current?.inspect(h.id, m, p.nameOf(h.id), () => bagAt(m)) } : undefined} />
       )}
       <div hidden className="floatingItem" ref={ghost}>{carried && <Thumb model={carried} size={1} />}</div>
     </>

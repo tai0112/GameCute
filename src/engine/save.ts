@@ -24,12 +24,12 @@ export interface Layout {
 }
 export type Backdrop = 'dau' | 'tim' | 'baoha' | 'dem'
 export interface SavedOutfit { id: string; name: string; outfit: Outfit; backdrop: Backdrop }
-export type Photo = { id: string; title: string; at: number; view?: View3 } & (
+export type Photo = { id: string; title: string; at: number; view?: View3; /** Chụp ở chế độ 2D mới; ảnh cũ không có dấu này nên giữ nguyên cách vẽ cũ. */ tranh?: true } & (
   | { type: 'shelf'; layout: Layout }
   | { type: 'outfit'; outfit: Outfit; backdrop: Backdrop }
   /** Tủ của một màn phòng 3D, chụp cùng Mây và Mochi. */
   | { type: 'man'; level: number; board: Board; outfit: Outfit }
-  | { type: 'room'; layout: Layout | null; outfit: Outfit; room: RoomTheme }
+  | { type: 'room'; layout: Layout | null; outfit: Outfit; room: RoomTheme; feast?: number[] }
 )
 export interface Settings { music: boolean; sfx: boolean; calm: boolean }
 export interface Save {
@@ -122,9 +122,9 @@ export function parseSave(raw: unknown): Save {
     backdrop: key(BACKDROPS, o.backdrop, 'dau'),
     outfits: arr(o.outfits).map(obj).map((x) => ({ id: str(x.id, uid()), name: str(x.name, 'Bộ đồ'), outfit: readOutfit(x.outfit), backdrop: key(BACKDROPS, x.backdrop, 'dau') })),
     album: arr(o.album).map(obj).filter((p) => p.type === 'shelf' || p.type === 'outfit' || p.type === 'room' || (p.type === 'man' && Number.isInteger(p.level) && (p.level as number) >= 1 && (p.level as number) <= LAST)).map((p): Photo => {
-      const head = { id: str(p.id, uid()), title: str(p.title, 'Ảnh kỷ niệm'), at: num(p.at, 0, 8e15, 0), ...(readView(p.view) ? { view: readView(p.view) } : {}) }
+      const head = { id: str(p.id, uid()), title: str(p.title, 'Ảnh kỷ niệm'), at: num(p.at, 0, 8e15, 0), ...(readView(p.view) ? { view: readView(p.view) } : {}), ...(p.tranh === true ? { tranh: true as const } : {}) }
       if (p.type === 'man') { const level = p.level as number; return { ...head, type: 'man', level, board: readBoard(level, p.board, puzzle(level).target.length), outfit: readOutfit(p.outfit) } }
-      if (p.type === 'room') return { ...head, type: 'room', layout: p.layout ? readLayout(p.layout) : null, outfit: readOutfit(p.outfit), room: key(ROOMS, p.room, 'dau') }
+      if (p.type === 'room') return { ...head, type: 'room', layout: p.layout ? readLayout(p.layout) : null, outfit: readOutfit(p.outfit), room: key(ROOMS, p.room, 'dau'), ...(Array.isArray(p.feast) ? { feast: p.feast.filter(feastReal) } : {}) }
       return p.type === 'shelf' ? { ...head, type: 'shelf', layout: readLayout(p.layout) } : { ...head, type: 'outfit', outfit: readOutfit(p.outfit), backdrop: key(BACKDROPS, p.backdrop, 'dau') }
     }),
     room: key(ROOMS, o.room, 'dau'),

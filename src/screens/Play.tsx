@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PlanShot, ShelfShot } from '../art/pictures'
 import { MochiIcon } from '../art/Room'
-import { ShelfPicture } from '../art/Shelf'
-import { world, type Item } from '../art/world'
+import type { Item } from '../art/world'
 import { COSMETIC } from '../data/cosmetics'
 import { LEVEL, LEVELS } from '../data/levels'
 import { LEVEL_REWARDS } from '../data/rewards'
@@ -12,7 +11,8 @@ import { cells, check, hint, pieces, type Placement } from '../engine/rules'
 import { play } from '../ui/audio'
 import { feastName } from '../engine/feast'
 import { Btn, Dialog, keepPhoto, RewardList, snapNow, unfold } from '../ui/common'
-import { Stage, type Good, type Held, type Target } from '../ui/Stage'
+import { Stage, type Good, type Held, type StageApi, type Target } from '../ui/Stage'
+import { ViewSwitch } from '../ui/Views'
 import { levelSheet, Pinned } from '../ui/Pinned'
 import { getSave, go, update, useSave } from '../ui/store'
 import { levelLayout } from './Levels'
@@ -31,7 +31,8 @@ export function Play({ id }: { id: number }) {
   const [glow, setGlow] = useState<string | null>(null), [asked, ask] = useState(false)
   const [past, setPast] = useState<Placement[]>([])
   const guide = level.rule === 'exact' ? level.guide : null
-  const [sample, setSample] = useState(false), [flat, setFlat] = useState(false)
+  const [sample, setSample] = useState(false)
+  const stage = useRef<StageApi>(null)
   const [win, setWin] = useState<{ first: boolean } | null>(null)
   const [locked, setLocked] = useState(false)
   const rows = level.solution.length, sheet = useMemo(() => levelSheet(level), [level])
@@ -58,9 +59,9 @@ export function Play({ id }: { id: number }) {
     if (!r.ok) { play('tap'); setMsg(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); return }
     const first = !getSave().done.includes(id)
     update((s) => { const { [no]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done } })
-    if (first) keepPhoto({ type: 'shelf', title: level.title, layout: levelLayout(level, placement) }, flat ? undefined : snapNow('tu'))
+    if (first) keepPhoto({ type: 'shelf', title: level.title, layout: levelLayout(level, placement) }, snapNow('tu'))
     setLocked(true); setMsg('Đẹp quá! Mochi thích lắm!')
-    if (!flat) world().party()
+    stage.current?.party()
     setTimeout(() => { play('win'); setWin({ first }) }, 700)
   }
   function send(h: Held, to: Target): boolean {
@@ -88,8 +89,9 @@ export function Play({ id }: { id: number }) {
         <Btn icon="back" label="Chọn màn" bare onClick={() => go('man')} />
         <h1><small>Màn {String(id).padStart(2, '0')}</small> {level.title}</h1>
         <strong className="tally" aria-label={`Đã đặt ${items.length} trên ${all.length}`}>{items.length}/{all.length}</strong>
+        <ViewSwitch />
       </header>
-      <Stage plan={plan} items={items} goods={goods} epoch={`man:${no}`} held={held} onHeld={hold} modelOf={(n) => list[n].model} nameOf={nameOf} send={send} locked={locked} hint={glow ? cellNo.get(glow)! : null} calm={save.settings.calm} flat={flat} onFlat={setFlat} pins={pins}
+      <Stage api={stage} plan={plan} items={items} goods={goods} epoch={`man:${no}`} held={held} onHeld={hold} modelOf={(n) => list[n].model} nameOf={nameOf} send={send} locked={locked} hint={glow ? cellNo.get(glow)! : null} calm={save.settings.calm} pins={pins}
         sample={(v) => <Pinned sheet={sheet} v={v} id={`man${id}`} onBig={() => setSample(true)} />}
         empty={<p className="empty">{locked ? 'Kệ xong rồi!' : 'Giỏ đã trống. Bấm Kiểm tra khi bạn thấy ổn nhé.'}</p>}
         line={
@@ -103,7 +105,7 @@ export function Play({ id }: { id: number }) {
         } />
       {sample && (
         <Dialog title={guide === 'outline' ? 'Ảnh bóng mẫu' : guide ? 'Ảnh mẫu' : 'Nhãn từng ngăn'} onClose={() => setSample(false)}>
-          {guide ? <div className="photo"><PlanShot plan={plan} items={wanted} outline={guide === 'outline'} alt={guide === 'outline' ? 'Bóng các món trên kệ' : 'Ảnh mẫu của kệ'} spare={<ShelfPicture layout={levelLayout(level)} />} /></div> : <ul className="tips">{level.rule === 'zones' && level.zones.map((z) => <li key={z.label}><b>{z.label}</b>: {z.cells.reduce((n, [, a, b]) => n + b - a + 1, 0)} chỗ, {[...new Set(z.cells.map(([r]) => `tầng ${r + 1}`))].join(' và ')}.</li>)}</ul>}
+          {guide ? <div className="photo"><PlanShot plan={plan} items={wanted} outline={guide === 'outline'} alt={guide === 'outline' ? 'Bóng các món trên kệ' : 'Ảnh mẫu của kệ'} /></div> : <ul className="tips">{level.rule === 'zones' && level.zones.map((z) => <li key={z.label}><b>{z.label}</b>: {z.cells.reduce((n, [, a, b]) => n + b - a + 1, 0)} chỗ, {[...new Set(z.cells.map(([r]) => `tầng ${r + 1}`))].join(' và ')}.</li>)}</ul>}
           <p>{level.note}</p>
           <div className="row end"><Btn label="Xếp thôi" kind="main" onClick={() => setSample(false)} /></div>
         </Dialog>

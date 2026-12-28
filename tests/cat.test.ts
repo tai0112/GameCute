@@ -1,4 +1,4 @@
-import { faceZone } from '../src/art/mochi'
+import { faceZone } from '../src/engine/cat'
 import { expect, test } from 'vitest'
 import { Cat, FEEL, type Touch, type World, type Zone } from '../src/engine/cat'
 

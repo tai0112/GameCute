@@ -31,6 +31,8 @@ Khi phát triển, chạy `npm run build:server && npm run lan:start` ở một 
 
 Danh sách đủ 160 màn và ảnh thu nhỏ: [docs/160-MAN.md](docs/160-MAN.md).
 
+Mọi màn chơi được bằng tranh 2D hoặc cảnh 3D, đổi ngay giữa ván bằng nút `2D | 3D`: [docs/2D-3D.md](docs/2D-3D.md).
+
 ## Cấu trúc
 
 | Thư mục | Nội dung |
@@ -74,7 +76,7 @@ Mọi cảnh chơi dùng chung một bộ vẽ Three.js, một bộ camera và m
 | Chạm Mochi hoặc nút 🐱 | Tới gần Mochi: vuốt trán, má, cằm, lưng; chải lông, cần câu, bánh, bóng |
 | Phím mũi tên, `+`, `-`, `0`, `Home` | Xoay, phóng, vừa khung, chính diện |
 
-Nút ⤢ có đủ các lệnh trên cho người không dùng cử chỉ, kèm **Lưới** cho máy thiếu WebGL. Nhìn từ sau lưng tủ thì có nút **Về mặt xếp**; không đặt đồ xuyên lưng tủ được.
+Nút ⤢ có đủ các lệnh trên cho người không dùng cử chỉ, kèm **Trợ năng → Lưới** cho bàn phím và trình đọc màn hình. Máy thiếu WebGL thì tự dùng tranh 2D. Nhìn từ sau lưng tủ thì có nút **Về mặt xếp**; không đặt đồ xuyên lưng tủ được.
 
 - `src/engine/orbit.ts`: camera, tia nhìn, giới hạn góc. `src/ui/Scene.tsx` và `src/ui/hands.ts`: cử chỉ.
 - `src/art/world.ts`: phòng, tủ, đồ, Mochi và Mây trong một cảnh. `src/art/Market3D.ts`: chợ. `src/art/party.ts`: nhóm ở sảnh.
@@ -91,7 +93,7 @@ Mở Phòng 3D từ trang chủ hoặc danh sách màn. Có 100 thử thách t�
 
 - Kéo món từ giỏ lên tủ, hoặc chạm món rồi chạm vị trí. Món trên tủ cũng nhấc, đổi chỗ, kéo về giỏ được.
 - Đặt sai vẫn được. **Kiểm tra** báo số món đúng và số còn sai hoặc thiếu. Bảng **Mẫu** ghim sẵn cạnh tủ, thu gọn hoặc phóng to được, và không chấm đúng sai. **Gợi ý** lần đầu chỉ nói quy tắc, lần sau chỉ một vị trí trong hai giây.
-- Phóng từ 1× tới 2,5× bằng hai ngón, lăn chuột hoặc chạm hai lần. Nút ⤢ có Vừa khung, Toàn cảnh, Xoay, Toàn màn hình tủ và Lưới.
+- Phóng từ 1× tới 2,5× bằng hai ngón, lăn chuột hoặc chạm hai lần. Nút ⤢ có Vừa khung, Toàn cảnh, Xoay, Toàn màn hình tủ và Trợ năng → Lưới.
 - Tủ nhiều khoang: chạm tên khoang, hoặc giữ món sát mép khoảng 400 ms để sang khoang bên.
 
 Chế độ Tự do có năm cỡ: 24, 48, 72, 96 (4 khoang) và 144 ô (6 khoang). Thu nhỏ chỉ ẩn khoang thừa, đồ vẫn còn khi mở rộng lại.
@@ -99,7 +101,7 @@ Chế độ Tự do có năm cỡ: 24, 48, 72, 96 (4 khoang) và 144 ô (6 khoan
 **Trong mã nguồn**
 
 - `src/engine/plan.ts` mô tả tủ, `src/art/world.ts` dựng tủ và chuyển động. Mỗi món có mã bản sao riêng; vị trí hiển thị tách khỏi dữ liệu ô. `src/art/models.ts` là hình dáng từng món, dùng chung cho tủ, giỏ và ảnh mẫu.
-- `src/ui/Stage.tsx` là bộ kéo thả dùng chung cho chơi đơn và chơi mạng, kể cả lưới dự phòng khi thiếu WebGL.
+- `src/ui/Stage.tsx` là bộ kéo thả dùng chung cho chơi đơn và chơi mạng, cho cả cảnh 3D, tranh 2D (`src/ui/Plane.tsx`) và lưới trợ năng.
 - `shared/table.ts` chỉ xét điều kiện vật lý. Đúng hay sai mẫu chỉ được tính trong `grade()` khi bấm Kiểm tra.
 - Màn được sinh cố định trong `src/engine/studio.ts`. Đổi thứ tự danh mục mỹ phẩm hoặc thuật toán sẽ làm hỏng màn dở của người chơi.
 

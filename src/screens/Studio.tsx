@@ -11,9 +11,9 @@ import { feastName } from '../engine/feast'
 import { More } from '../ui/More'
 import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
+import { ViewSwitch } from '../ui/Views'
 import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
 import { CHAPTER_STORY } from '../data/stages'
-import { world } from '../art/world'
 import { play } from '../ui/audio'
 import './studio.css'
 
@@ -24,7 +24,7 @@ export default function Studio() {
   const save = (patch: Partial<typeof s>) => update((all) => ({ studio: { ...all.studio, ...patch } }))
   const [free, setFree] = useState(false)
   const [sheet, setSheet] = useState<'sample' | 'howto' | null>(() => (seen() || s.stars.length ? null : 'howto'))
-  const [msg, say] = useState(''), [held, hold] = useState<Held | null>(null), [flat, setFlat] = useState(false)
+  const [msg, say] = useState(''), [held, hold] = useState<Held | null>(null)
   const [past, setPast] = useState<Action[]>([]), [round, again] = useState(0)
   const [asked, ask] = useState(false), [hint, point] = useState<number | null>(null)
   const [shooting, shoot] = useState(false)
@@ -64,7 +64,7 @@ export default function Studio() {
     if (!r.ok) { say(`${g!.parts.length > 1 && r.parts.length ? `Khoang ${r.parts.map((k) => BAY_NAMES[k]).join(', ')} xong rồi! ` : ''}Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); play('tap'); return }
     if (done) return
     save({ sealed: [...s.sealed, level], stars: s.stars.includes(g!.level) ? s.stars : [...s.stars, g!.level] })
-    play('win'); if (!flat) world().party()
+    play('win'); stage.current?.party()
   }
   function help() {
     if (!asked) { ask(true); say(g!.parts[Math.max(0, stage.current?.at() ?? 0)].note); return }
@@ -79,7 +79,7 @@ export default function Studio() {
   const title = done ? `Tủ xinh quá! Phòng tiệc của Mây có thêm một ${feastName(100 + g!.level)}.` : msg || (model ? `${COSMETIC.get(model)!.name}${g?.label(model) && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : free ? (count ? 'Bày thế nào cũng được' : 'Kéo thẳng món lên kệ') : count === g!.start.filter((x) => x !== null).length ? (level > OLD ? 'Kéo thẳng món lên kệ' : g!.level % 10 === 1 ? CHAPTER_STORY[Math.floor((g!.level - 1) / 10)] : g!.parts[0].note) : g!.extra ? `Xếp theo bảng Mẫu. Giỏ có ${g!.extra} món dư.` : 'Xếp theo bảng Mẫu nhé')
   const sheet3 = useMemo(() => (level ? studioSheet(level) : null), [level])
   const next = () => save({ level: s.level === MAX || s.level === LAST ? 1 : s.level + 1 })
-  if (shooting && done) return <Booth level={level} board={board} onClose={() => shoot(false)} onFail={() => { shoot(false); setFlat(true) }} />
+  if (shooting && done) return <Booth level={level} board={board} onClose={() => shoot(false)} />
   return (
     <main className="studio solo">
       <header>
@@ -94,6 +94,7 @@ export default function Studio() {
           </select>
         )}
         <strong className="tally" aria-label={`Đã đặt ${count} trên ${cells}`}>{count}/{cells}</strong>
+        <ViewSwitch />
         <More>
           <div className="seg2"><button aria-pressed={!free} onClick={() => setFree(false)}>Thử thách</button><button aria-pressed={free} onClick={() => setFree(true)}>Tự do</button></div>
           <button onClick={() => setSheet('howto')}>Cách xếp</button>
@@ -104,7 +105,7 @@ export default function Studio() {
       <Stage
         api={stage} plan={plan} {...table} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={done}
         sample={sheet3 ? (v) => <Pinned sheet={sheet3} v={v} id={`${level}`} onBig={() => setSheet('sample')} ok={done ? undefined : s.parts[level]} /> : undefined}
-        hint={hint} calm={settings.calm} flat={flat} onFlat={setFlat}
+        hint={hint} calm={settings.calm}
         line={
           <section className="sayline">
             <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{free ? 'Phòng của Mây' : level > OLD ? `${g!.rule} · ván đang dở, đề cũ` : `${nameOf(g!.level)} · ${g!.title}`}</small><b>{title}</b></span>
@@ -117,7 +118,7 @@ export default function Studio() {
         foot={done ? (
           <footer className="after">
             <button onClick={fresh}>Chơi lại</button>
-            {!flat && <button onClick={() => shoot(true)}>Chụp ảnh</button>}
+            {<button onClick={() => shoot(true)}>Chụp ảnh</button>}
             <button aria-pressed="true" onClick={next}>{s.level === MAX || s.level === LAST ? 'Về màn 1' : 'Màn tiếp theo'}</button>
           </footer>
         ) : undefined}

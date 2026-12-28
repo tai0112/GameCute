@@ -263,3 +263,15 @@ export class Cat {
   /** Còn gì đang chuyển động không, để vòng vẽ biết lúc nào được nghỉ. */
   get quiet() { return !this.touch && this.stroke < 0.01 && (this.mode === 'nam' || this.mode === 'ngoi') && !this.prey() && !this.treat }
 }
+
+const FACE: [Touch['zone'], number, number][] = [['tran', 0, 0.62], ['ma-trai', 0.68, -0.1], ['ma-phai', -0.68, -0.1], ['cam', 0, -0.62]]
+/**
+ * Vùng mặt gần điểm chạm nhất, theo tọa độ đầu mèo đã chuẩn hóa.
+ * Đầu cử động ngay dưới tay nên vùng đang vuốt được giữ tới khi tay sang hẳn vùng khác.
+ */
+export function faceZone(x: number, y: number, z: number, prev?: Touch['zone']): Touch['zone'] {
+  if (z < -0.25) return 'tran'
+  let zone: Touch['zone'] = 'tran', least = Infinity
+  for (const [k, u, v] of FACE) { const d = Math.hypot(x - u, y - v) - (k === prev ? 0.42 : 0); if (d < least) { least = d; zone = k } }
+  return zone
+}

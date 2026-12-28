@@ -9,7 +9,7 @@ import { Confirm, unfold } from '../ui/common'
 import { HowTo, Sample } from '../ui/guide'
 import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
-import { world } from '../art/world'
+import { ViewSwitch } from '../ui/Views'
 import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
 import { useSave } from '../ui/store'
 import { Countdown, Results, Rivals, Stats, Timer, useLight } from './MatchParts'
@@ -17,22 +17,20 @@ import { Countdown, Results, Rivals, Stats, Timer, useLight } from './MatchParts
 export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () => void }) {
   const { settings } = useSave()
   const room = s.room!, m = s.match!, race = isRace(m.mode), free = m.mode === 'free', host = room.host === s.seat
-  const [flat, setFlat] = useState(false), [held, hold] = useState<Held | null>(null), [past, setPast] = useState<Action[]>([])
+  const [held, hold] = useState<Held | null>(null), [past, setPast] = useState<Action[]>([])
   const [asked, ask] = useState(false), [hint, point] = useState<number | null>(null)
   const [msg, say] = useState(''), [sheet, setSheet] = useState<'sample' | 'stats' | 'quit' | 'finish' | 'howto' | null>(null)
-  const [light, setLight] = useLight(), [ready, setReady] = useState('')
+  const [light, setLight] = useLight(), [ready, setReady] = useState(false)
   const stage = useRef<StageApi>(null), resp = useRef<number[]>([])
   const view = useMemo(() => net.view()!, [net, s.table, s.pending, s.seat])
   const { level, board } = view.table, g = level ? puzzle(level) : null
   const now = stillHeld(held, level, board, s.seat), model = now ? modelOf(level, now.id) : null
   const mine = m.progress.find((p) => p.seat === s.seat), done = mine?.finished != null, locked = !!m.result || done
-  // Cảnh đã vẽ một lần thì dùng lại cho các ván sau, kể cả khi chơi lại đúng màn cũ.
-  const key = flat ? 'luoi' : '3d'
   const nameOfSeat = (seat?: number) => { const p = room.seats.find((x) => x.seat === seat); return p ? (p.seat === s.seat ? 'Bạn' : `Bạn ${p.name}`) : 'Một bạn khác' }
 
   useEffect(() => { hold(null); setPast([]); ask(false); point(null); say(m.round ? `Kệ số ${m.round + 1}: ${puzzle(m.level).title}` : ''); setSheet(null) }, [m.id, m.round, m.level])
   const me = room.seats.find((x) => x.seat === s.seat)
-  useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready === key && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, key, me?.loaded, m.id, net])
+  useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, me?.loaded, m.id, net])
   const won = m.result?.won
   useEffect(() => { if (won !== undefined) play(won ? 'win' : 'back') }, [won, m.id])
   useEffect(() => { if (hint === null) return; const t = setTimeout(() => { point(null); say('') }, 2000); return () => clearTimeout(t) }, [hint])
@@ -81,7 +79,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   }
   const plan = useMemo(() => studioPlan(level, board.length), [level, board.length]), table = useBoard(level, board, act, s.seat)
   // Tim của bất kỳ ai chỉ làm Mochi giật tai và ngẩng lên tại chỗ.
-  useEffect(() => { if (s.pets && !flat) world().cheer() }, [s.pets])
+  useEffect(() => { if (s.pets) stage.current?.cheer() }, [s.pets])
   const love = () => { net.love(); play('tap') }
   const total = board.length, count = placed(view.table), checking = s.pending.some((p) => p.op.act.kind === 'check')
   const line = done && !m.result ? 'Bạn về đích rồi! Đợi các bạn nhé.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : g ? 'Xếp theo bảng Mẫu nhé' : 'Bày thế nào cũng được')
@@ -92,11 +90,12 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
         <button aria-label="Rời phòng" onClick={() => setSheet('quit')}>‹</button>
         <Rivals s={s} />
         {!free && <Timer net={net} start={m.start} end={m.end} done={m.result ? m.result.time : null} />}
+        <ViewSwitch />
       </header>
       <Stage
         api={stage} plan={plan} {...table} still epoch={`${m.id}:${s.epoch}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={locked}
         sample={mau ? (v) => <Pinned sheet={mau} v={v} id={`${m.id}:${m.round}`} onBig={() => setSheet('sample')} /> : undefined}
-        hint={hint} wait={view.wait} calm={settings.calm} light={light} flat={flat} onFlat={setFlat} onReady={() => setReady(key)} empty={m.result ? <p>Ván đã kết thúc.</p> : undefined}
+        hint={hint} wait={view.wait} calm={settings.calm} light={light} onReady={() => setReady(true)} empty={m.result ? <p>Ván đã kết thúc.</p> : undefined}
         line={
           <section className="sayline">
             <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{MODES[m.mode].name}{g && ` · ${g.title}`} · <strong>{count}/{total}</strong></small><b>{line}</b></span>

@@ -1,11 +1,13 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
-import { mount } from '../art/gl'
-import { dropWorld, world, type Hit, type Mode, type Show, type ViewInfo } from '../art/world'
-import type { Tool, Zone } from '../engine/cat'
+import { dropWorld, mount, world } from '../art/lazy'
+import type { Hit, Mode, Show, ViewInfo } from '../art/world'
+import type { Tool } from '../engine/cat'
 import type { Aim, V3 } from '../engine/orbit'
 import { play, purr } from './audio'
+import { FEEL, HELP, TOOLS } from './CatNook'
 import { useOwnedOutfit } from './outfit'
 import { update } from './store'
+import { ViewSwitch } from './Views'
 import './scene.css'
 
 export interface Pin { id: string; at: V3; node: ReactNode; /** Chỉ hiện khi nhìn từ phía trước tủ. */ front?: boolean; /** Bề rộng thật trong cảnh, để chữ co theo. */ wide?: number }
@@ -34,12 +36,13 @@ interface Props {
   plain?: boolean
   /** Góc máy lúc mở, dùng khi xem lại ảnh. */
   start?: { aim: Aim; turn: number }
+  /** Vừa đổi từ chế độ khác sang, giữa lúc đang chơi: vào thẳng khoang đang xem, không diễn cảnh mở tủ. */
+  resume?: { bay: number; all: boolean } | null
+  /** Đang nhìn gần Mochi hoặc soi món. */
+  onSolo?: (v: boolean) => void
   children?: ReactNode
   label: string
 }
-const TOOLS: [Tool, string, string][] = [['tay', 'Tay', '✋'], ['luoc', 'Lược', '🪮'], ['can-cau', 'Cần câu', '🎣'], ['banh', 'Bánh', '⭐']]
-const HELP: Record<Tool, string> = { tay: 'Vuốt trán, gãi má hoặc cằm. Kéo quả bóng để lăn.', luoc: 'Chải dọc lưng để lông gọn lại.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Kéo bánh tới gần miệng Mochi.' }
-const FEEL: Record<Zone, string> = { tran: 'Mochi lim dim mắt.', 'ma-trai': 'Mochi nghiêng má trái vào tay bạn.', 'ma-phai': 'Mochi nghiêng má phải vào tay bạn.', cam: 'Mochi ngẩng cằm lên.', lung: 'Mochi cong lưng theo tay bạn.', duoi: 'Mochi ve vẩy đuôi.' }
 const HOLD = 8
 
 /** Khung cảnh 3D dùng chung: gắn khung vẽ, phân xử cử chỉ, nhìn gần Mochi và soi món đồ. */
@@ -58,6 +61,9 @@ export function Scene(p: Props) {
     let w: ReturnType<typeof world>
     try {
       w = world(); w.show(full())
+      if (p.resume !== undefined) w.settle()
+      if (p.resume && w.info().bay !== p.resume.bay) { w.bay(p.resume.bay); w.orbit.snap() }
+      if (p.resume && w.info().all !== p.resume.all) { w.overview(); w.orbit.snap() }
       if (p.start) { w.aim(p.start.aim, true); w.turned = p.start.turn }
       m = mount(host.current!, w, {
         draw: () => live.current.onReady?.(),
@@ -97,6 +103,7 @@ export function Scene(p: Props) {
     }
   }, [])
   useLayoutEffect(() => { if (canvas.current) { const w = world(); w.show(full()); place() } })
+  useEffect(() => { live.current.onSolo?.(near || !!look) }, [near, look])
   useEffect(() => { if (canvas.current) world().tool(near ? tool : 'tay') }, [near, tool])
   useEffect(() => { if (!near) return; setSay(HELP[tool]); const t = setInterval(() => { const c = world().cat; if (c.stroke > 0.55 && c.touching) setSay(c.touching.brush && c.touching.zone === 'lung' ? `Lông gọn ${Math.round((c.tidy.reduce((a, b) => a + b) / c.tidy.length) * 100)}%.` : FEEL[c.touching.zone]) }, 700); return () => clearInterval(t) }, [near, tool])
   useEffect(() => { if (!look && !near) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (look) closeLook(); else setNear(false) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [look, near])
@@ -207,6 +214,7 @@ export function Scene(p: Props) {
           {open && (prior ? <button onClick={() => w().previous()}>Góc trước</button> : <button onClick={() => w().front()}>Chính diện</button>)}
           {open && mode === 'tu' && <button aria-pressed={bare} onClick={() => setBare(!bare)}>{bare ? 'Thu lại' : 'Toàn màn hình tủ'}</button>}
           {open && !near && p.tools}
+          {bare && !near && <ViewSwitch />}
         </>}
       </div>}
       {mode === 'tu' && info.back && !look && <button className="toFront" onClick={() => w().front()}>Về mặt xếp</button>}

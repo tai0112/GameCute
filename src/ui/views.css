@@ -1,0 +1,11 @@
+.layer { position: absolute; inset: 0; z-index: 1; } .layer[data-at='next'] { z-index: 0; } .layer.flow { position: static; }
+.layer[data-at='trail'] { z-index: 2; position: absolute; pointer-events: none; animation: fade23 .15s linear forwards; } @keyframes fade23 { to { opacity: 0; } }
+.calm .layer[data-at='trail'] { display: none; } @media (prefers-reduced-motion: reduce) { .layer[data-at='trail'] { display: none; } }
+.view23 { position: relative; display: flex; flex: none; } .view23 > button { min-width: 44px; min-height: 44px; padding: 0 9px; border: 1.5px solid #eab4bd; background: #fffdf8; font-weight: 800; font-size: 15px; color: #6b3f58; box-shadow: 0 2px #e8b7c6; }
+.view23 > button:first-child { border-radius: 15px 0 0 15px; } .view23 > button:nth-child(2) { border-radius: 0 15px 15px 0; border-left: 0; } .view23 > button[aria-pressed='true'] { background: #a43e66; color: #fff; border-color: #8a3457; } .view23 i { font-style: normal; margin-left: 2px; } .view23 [data-broken] { border-style: dashed; }
+.view23 > p { position: absolute; z-index: 9; right: 0; top: calc(100% + 8px); width: 220px; margin: 0; padding: 10px 12px; border-radius: 16px; border: 1.5px solid #eab4bd; background: #fffdf8; box-shadow: 0 8px 26px #6b3f5844; font-size: 14px; font-weight: 700; text-align: left; } .view23 > p button { display: block; min-height: 44px; margin-top: 6px; padding: 0 14px; border-radius: 14px; border: 1.5px solid #8a3457; background: #a43e66; color: #fff; font-weight: 800; }
+.layer > svg { display: block; width: 100%; height: 100%; } .home > :is(.hud, .continue, .warn) { z-index: 2; } .home > .nook2 { z-index: 5; } .model > .layer { overflow: hidden; } .model > .layer > svg { border: 0; border-radius: 0; margin: 0; } .booth > :is(header, footer) { z-index: 2; }
+.booth > .layer > svg { box-sizing: border-box; padding: 70px 0 86px; }
+@media (max-width: 480px) { .logo { font-size: 17px; line-height: 1.1; } .logo small > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.room2[data-wide] > svg { box-sizing: border-box; padding-top: 34px; }
+.switch select { min-width: 0; max-width: 62%; } .switch > span { flex: 0 1 auto; }

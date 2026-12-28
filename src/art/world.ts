@@ -3,10 +3,12 @@ import type { Backdrop } from '../engine/save'
 import { Cat, type Spot as Place, type Tool, type Touch, type Zone } from '../engine/cat'
 import type { Outfit } from '../engine/outfit'
 import { clamp, deg, hitBall, hitBox, nearest, Orbit, type Aim, type V3 } from '../engine/orbit'
-import { BACK, BAY, CREST, Frame, INSIDE, SHELF, TIER, type Plan } from '../engine/plan'
+import { fitShelf, paired as pairedOn } from '../engine/fit'
+import { BACK, BAY, Frame, INSIDE, TIER, type Plan } from '../engine/plan'
 import { DOLL_CAPS, flare, makeDoll } from './doll'
 import { gl, shoot } from './gl'
-import { ACCENT, buildHall, chestOf, floorOf, buildSet, drawDoors, drawFrame, drawLining, SKY, type Hall } from './hall'
+import { ACCENT, chestOf, drawFrame, floorOf, SKY } from './frame'
+import { buildHall, buildSet, drawDoors, drawLining, type Hall } from './hall'
 import { CAT_CAPS, makeMochi } from './mochi'
 import { GEOS, SHAPES, shapeOf, STICKER_SHAPES, type Geo } from './models'
 import { bake, mat } from './rig'
@@ -53,11 +55,13 @@ const PITCH: Record<Mode, [number, number]> = { phong: [10, 75], tu: [5, 65], me
 const FRONT_PITCH = 0.17
 export type World = ReturnType<typeof createWorld>
 let one: World | null = null
+/** Góc nhìn đã nhớ của từng cảnh. Nằm ngoài căn phòng nên vẫn còn khi bộ nhớ đồ họa được trả lại lúc chơi 2D. */
+const memo = new Map<string, { aim: Aim; bay: number; all: boolean; fitted: boolean }>()
 /** Căn phòng duy nhất của cả game. Mọi màn hình cùng mượn nên đổi cảnh chỉ là chuyển máy quay. */
 export const world = () => (one ??= createWorld())
 export const dropWorld = () => { one?.dispose(); one = null }
 
-function createWorld() {
+export function createWorld() {
   const { renderer, kit, pace } = gl()
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 160), orbit = new Orbit()
   orbit.reach = 70
@@ -77,7 +81,6 @@ function createWorld() {
   let bay = 0, all = false, fitted = true, before: { yaw: number; pitch: number } | null = null, told = ''
   let hand: Thing | null = null, press: number | null = null, handAt = { x: 0, y: 0, lift: 0, out: false }, over: { spot: Spot; goal: Goal } | null = null, look: Thing | null = null, spin = 0, tip = 0
   let tool: Tool = 'tay', wand: V3 | null = null, comb: V3 | null = null
-  const memo = new Map<string, { aim: Aim; bay: number; all: boolean; fitted: boolean }>()
   const on: { draw?: () => void; view?: (v: ViewInfo) => void; cat?: (e: string) => void; wake: () => void } = { wake: () => {} }
   const wake = () => { used = performance.now(); on.wake() }
 
@@ -114,25 +117,14 @@ function createWorld() {
 
   // ───── Máy quay
   const aspect = () => orbit.W / orbit.H
-  const paired = () => frame.bays > 1 && (() => { const two = Math.max(frame.top + CREST + 0.3, (BAY * 2 + 0.42) / 0.97 / aspect()); return orbit.H / two >= 52 })()
+  const paired = () => pairedOn(frame, orbit.W, orbit.H)
   /** Khung vừa khít cho từng kiểu xem, giữ nguyên góc đang nhìn. */
   function fit(mode: Mode): Aim {
     const a = aspect(), g = orbit.goal, keep = { yaw: g.yaw, pitch: g.pitch }
     if (mode === 'phong') { const b = hall!.box, w = b.x1 - b.x0, d = b.z1 - b.z0, wide = (w * 0.78 + d * 0.62) * (a < 0.8 ? 0.87 : 1); return { ...keep, x: (b.x0 + b.x1) / 2, y: bottom + (a < 0.8 ? 2 : 3), z: (b.z0 + b.z1) / 2, span: Math.max(wide / a, 14.6) } }
     if (mode === 'meo') return { ...keep, x: cat.x, y: bottom + cat.y + 0.85, z: cat.z, span: clamp(3.7 / Math.min(1, a), 3.7, 6) }
     if (mode === 'may') { const p = hall!.doll; return { ...keep, x: p.x, y: bottom + 2.9, z: p.z, span: Math.max(6.9, 4.4 / a) } }
-    const two = paired(), crest = a < 1 && orbit.H / ((BAY + 0.42) / 0.95 / a) >= orbit.H / (frame.top + CREST + SHELF + 0.15) ? 0.55 : CREST, shelf = frame.top + crest + SHELF + 0.15
-    const x = all ? 0 : two ? frame.bayX(Math.min(frame.bays - 2, bay - (bay % 2))) + BAY / 2 : frame.bayX(bay)
-    if (all || view?.whole) { const span = Math.max(shelf + 2, (frame.width + 0.8) / a); return { ...keep, x, y: (frame.top + CREST + bottom) / 2, z: 0, span } }
-    const tall = orbit.H / (shelf + 2.1) >= 56 ? shelf + 2.1 : shelf
-    let span = two ? Math.max((BAY * 2 + 0.42) / 0.97 / a, Math.min(tall, orbit.H / 52), shelf) : Math.max(tall, (BAY + 0.42) / 0.95 / a)
-    // Màn rất thấp: phóng sẵn để mỗi ô vẫn đủ 44 px cho ngón tay, xem các tầng khác bằng cách kéo hai ngón.
-    const cell = Math.min(...frame.plan.lines.flat().map((n) => INSIDE / n), 1)
-    // Nếu thu vừa cả tủ mà mỗi ô vẫn từ 35 px thì ưu tiên thấy đủ các tầng, để kéo một mạch tới tầng nào cũng được.
-    span = Math.min(span, Math.max(4.2, (cell * orbit.H) / 44, (cell * orbit.H) / shelf >= 35 ? shelf : 0))
-    // Màn dọc thừa chiều cao thì hạ tủ xuống gần ngón cái, thay vì dồn khoảng trống hết xuống dưới.
-    const spare = Math.max(0, span - (frame.top + crest - bottom + 1.6))
-    return { ...keep, x, y: frame.top + crest + 0.12 - span / 2 + spare * 0.5, z: 0, span }
+    return { ...keep, z: 0, ...fitShelf(frame, bottom, orbit.W, orbit.H, bay, all || !!view?.whole), ...(view?.whole && !all ? { x: frame.bayX(bay) } : {}) }
   }
   function limits(mode: Mode) { const [a, b] = PITCH[mode]; orbit.low = deg(a); orbit.high = deg(b); const f = fit(mode).span; orbit.near = Math.min(f, f / 2.5); orbit.far = mode === 'tu' ? Math.max(f * 1.6, (frame.width + 0.8) / aspect()) : f * 1.6 }
   function clampAim() {
@@ -492,6 +484,8 @@ function createWorld() {
       wake()
     },
 
+    /** Đổi chế độ hình giữa màn: tủ đã mở sẵn, không diễn lại cảnh mở. */
+    settle() { doors?.dispose(); doors = null; /* Đang soi món mà rời cảnh thì món về chỗ cũ, không sót lại giữa phòng. */ if (look) this.done() },
     // ── Món đồ
     /** Phản hồi ngay khi vừa chạm, trước khi biết là kéo hay chạm. */
     press(id: number | null) {
@@ -611,7 +605,7 @@ function createWorld() {
     stats: () => ({ ...pace.stats(renderer), things: things.size, moving: [...things.values()].filter((t) => t.move !== 'still').length, living: living.dropped, still: still?.dropped ?? 0 }),
     peek: (id: number) => { const t = things.get(id); return t && { cell: t.cell, move: t.move, x: t.now.x, y: t.now.y, z: t.now.z, s: t.now.s, r: t.now.r } },
     flare: (y: number) => flare(view!.outfit, y),
-    dispose() { for (const p of new Set([body, still, low, busy, living])) p?.dispose(); for (const s of [lining, shade, touch, under]) s?.dispose(); doors?.dispose(); hall?.dispose(); set?.dispose() },
+    dispose() { if (view) keep(view.mode, planKey); for (const p of new Set([body, still, low, busy, living])) p?.dispose(); for (const s of [lining, shade, touch, under]) s?.dispose(); doors?.dispose(); hall?.dispose(); set?.dispose() },
   }
   return api
 }

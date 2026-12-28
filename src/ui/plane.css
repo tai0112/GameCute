@@ -1,0 +1,18 @@
+.scene2 { position: absolute; inset: 0; overflow: hidden; }
+.plane { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .plane:active { cursor: grabbing; } .plane:focus-visible { outline: 3px solid #8a63d2; outline-offset: -4px; }
+.thing2.up { filter: drop-shadow(0 .12px .1px #6b3f5866); } .plane text { pointer-events: none; }
+.lip2 { font-family: Nunito, sans-serif; font-weight: 800; fill: #6b3f58; stroke: #fffdf8; stroke-width: .09px; paint-order: stroke; }
+.aim2 { fill: #6b3f58; fill-opacity: .16; stroke: #6b3f58; stroke-width: .035px; stroke-dasharray: .12 .08; }
+.glow2 { fill: #ffb52e; fill-opacity: .42; stroke: #e0912a; stroke-width: .05px; animation: glow2 1s ease-in-out infinite alternate; } @keyframes glow2 { from { fill-opacity: .25; } to { fill-opacity: .6; } }
+.wait2 { fill: none; stroke: #e0912a; stroke-width: .05px; stroke-dasharray: .14 .09; }
+.party2 { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; } .party2 i { position: absolute; font-style: normal; font-size: 18px; will-change: transform; }
+.scene2 .viewTools { position: absolute; z-index: 2; right: 6px; top: 6px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.scene2 :is(.viewTools, .catBar, .lookBar) button { min-width: 44px; min-height: 44px; padding: 4px 11px; border: 1.5px solid #eab4bd; border-radius: 15px; background: #fffdf8f2; font-weight: 800; box-shadow: 0 2px #e8b7c6; } .scene2 button[aria-pressed='true'] { background: #a43e66 !important; color: #fff; border-color: #8a3457 !important; } .scene2 :is(.catBar, .lookBar) button.leave { background: #a43e66; color: #fff; border-color: #8a3457; }
+.look2 { position: absolute; inset: 0; z-index: 3; background: #fffaf2f2; overflow: hidden; } .look2 > svg { position: absolute; inset: 6% 0 86px; width: 100%; height: calc(94% - 86px); transition: transform .15s; }
+.doors2 { pointer-events: none; } .doors2 rect { transform-box: fill-box; animation: .62s cubic-bezier(.5, 0, .3, 1) forwards; } .d-l { transform-origin: 0 50%; animation-name: shutx !important; } .d-r { transform-origin: 100% 50%; animation-name: shutx !important; } .d-up { transform-origin: 50% 0; animation-name: shuty !important; } .d-down { transform-origin: 50% 100%; animation-name: shuty !important; }
+@keyframes shutx { to { transform: scaleX(.03); opacity: 0; } } @keyframes shuty { to { transform: scaleY(.03); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .glow2 { animation: none; } }
+.nook2 { position: absolute; inset: 0; z-index: 3; background: linear-gradient(#ffeef0 60%, #f7dfc6 60%); overflow: hidden; } .nook2 > svg { position: absolute; inset: 0; width: 100%; height: calc(100% - 70px); touch-action: none; user-select: none; -webkit-user-select: none; overflow: visible; }
+.nook2 .catBar { z-index: 2; } .nook2 .catBar button { min-width: 44px; min-height: 44px; padding: 4px 11px; border: 1.5px solid #eab4bd; border-radius: 15px; background: #fffdf8f2; font-weight: 800; box-shadow: 0 2px #e8b7c6; }
+.room2 { position: absolute; inset: 0; background: linear-gradient(var(--wall) 66%, var(--floor) 66%); } .room2 > svg { width: 100%; height: 100%; }
+.room2:not([data-wide]) > svg { padding: calc(56px + env(safe-area-inset-top)) 0 calc(70px + env(safe-area-inset-bottom)); box-sizing: border-box; }

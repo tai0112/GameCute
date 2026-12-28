@@ -27,7 +27,7 @@ label.btn { cursor: pointer; } label.btn:focus-within { outline: 3px solid #8a63
 .room { width: 100%; height: 100%; overflow: visible; }
 .spot { cursor: pointer; outline: none; } .spot .tag { transition: scale 0.15s; transform-box: fill-box; }
 .spot:hover .tag rect, .spot:focus-visible .tag rect { fill: var(--pink); } .spot:focus-visible .tag rect { stroke-width: 4; }
-.hud { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 0; pointer-events: none; } .hud > .btn { pointer-events: auto; }
+.hud { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 0; pointer-events: none; } .hud > :is(.btn, .view23) { pointer-events: auto; }
 .logo { font-size: 1.3rem; color: var(--plum); } .logo small { display: block; font: 700 0.8rem Nunito, sans-serif; } .grow { flex: 1; }
 .continue { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); } .continue .btn { min-height: 50px; padding-inline: 20px; }
 .warn { position: absolute; top: 60px; left: 12px; right: 12px; margin: 0; padding: 10px 14px; border: 2px solid var(--plum); border-radius: 14px; background: #fff0c2; }
@@ -62,17 +62,17 @@ label.btn { cursor: pointer; } label.btn:focus-within { outline: 3px solid #8a63
 .ghost { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; }
 .demo { position: absolute; z-index: 3; left: 50%; bottom: -70px; width: 44px; pointer-events: none; animation: demo 2.4s ease-in-out infinite; }
 
-.preview { max-width: 640px; margin: 0 auto 10px; } .preview > div:first-child { position: relative; height: clamp(190px, 34dvh, 330px); border: 2px solid var(--plum); border-radius: 22px; overflow: hidden; } .preview > div:first-child > svg { width: 100%; height: 100%; } .preview .row { align-items: center; margin-top: 8px; } .preview .row b { flex: 1; text-align: center; }
+.preview { max-width: 640px; margin: 0 auto 10px; } .preview > div:first-child { position: relative; height: clamp(190px, 34dvh, 330px); border: 2px solid var(--plum); border-radius: 22px; overflow: hidden; } .preview .layer > svg { width: 100%; height: 100%; } .preview .row { align-items: center; margin-top: 8px; } .preview .row b { flex: 1; text-align: center; }
 .photo3 { object-fit: contain; background: var(--blush); } .reopen { position: relative; height: 48dvh; border-radius: 16px; overflow: hidden; }
 
 /* Tủ đồ */
-.model { position: relative; flex: 1 1 46%; min-height: 0; } .invited .model { flex-basis: 32%; } .invited .closet { flex-basis: 68%; } .model > .scene3 { inset: 0 12px; border: 2px solid var(--plum); border-radius: 22px; } .model .viewTools { top: auto; bottom: 8px; } .model .side { z-index: 3; right: 20px; }
-.model > svg { height: 100%; margin: auto; max-width: 100%; border: 2px solid var(--plum); border-radius: 22px; } .side { position: absolute; right: 12px; top: 8px; display: grid; gap: 8px; }
+.model { position: relative; flex: 1 1 46%; min-height: 0; } .invited .model { flex-basis: 32%; } .invited .closet { flex-basis: 68%; } .model > .layer { inset: 0 12px; border: 2px solid var(--plum); border-radius: 22px; } .model .viewTools { top: auto; bottom: 8px; } .model .side { z-index: 3; right: 20px; }
+.model > .layer > svg { height: 100%; margin: auto; max-width: 100%; border: 2px solid var(--plum); border-radius: 22px; } .side { position: absolute; right: 12px; top: 8px; display: grid; gap: 8px; }
 .closet { flex: 1 1 54%; min-height: 0; display: flex; flex-direction: column; margin-top: 8px; background: var(--blush); border-top: 2px solid var(--plum); }
 .slots { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; flex: none; scrollbar-width: none; } .slots button { flex: none; min-height: 40px; padding: 0 12px; border: 2px solid var(--plum); border-radius: 20px; background: var(--paper); font-weight: 800; } .slots button[aria-pressed='true'] { background: var(--pink); }
 .clothes { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 2px 12px 14px; align-content: start; } .clothes button { position: relative; border: 2px solid transparent; border-radius: 16px; background: var(--paper); padding: 6px 4px; font-size: 0.84rem; line-height: 1.2; } .clothes :is(svg, img) { width: 100%; height: 78px; margin-bottom: 4px; object-fit: contain; } .clothes button[aria-pressed='true'] { border-color: var(--plum); background: #fff0c2; } .clothes .empty { grid-column: 1 / -1; }
 .wishpin { position: absolute; z-index: 3; left: 20px; top: 8px; max-width: min(46%, 230px); padding: 0 10px 8px; border: 2px solid var(--plum); border-radius: 16px; background: #fffdf8f0; } .wishpin[data-shut] { padding-bottom: 0; } .wishpin button { min-height: 44px; width: 100%; padding: 0; border: 0; background: none; font-weight: 800; text-align: left; color: inherit; } .wishpin ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; } .wishpin li { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; line-height: 1.2; } .wishpin li i { flex: none; width: 20px; height: 20px; border: 2px solid var(--plum); border-radius: 50%; display: grid; place-items: center; background: var(--paper); } .wishpin li i .icon { width: 13px; } .wishpin li.ok i { background: var(--mint); }
-@media (max-width: 699px) { .wishpin { left: 12px; width: 41%; } .model:has(> .wishpin:not([data-shut])) > .scene3 { left: calc(41% + 18px); } }
+@media (max-width: 699px) { .wishpin { left: 12px; width: 41%; } .model:has(> .wishpin:not([data-shut])) > .layer { left: calc(41% + 18px); } }
 .wish { padding: 8px 12px 0; } .wish p { display: flex; gap: 6px; align-items: center; margin: 0; } .wish .mochi { width: 34px; flex: none; } .wish ul { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0; } .wish li { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; } .wish li i { width: 22px; height: 22px; border: 2px solid var(--plum); border-radius: 50%; display: grid; place-items: center; background: var(--paper); } .wish li i .icon { width: 14px; } .wish li.ok i { background: var(--mint); } .wish .btn { width: 100%; }
 
 /* Hộp thoại */
@@ -90,7 +90,7 @@ dialog { border: 2px solid var(--plum); border-radius: 24px; background: var(--p
   .play > .tray { grid-column: 2; grid-row: 2 / 4; border: 2px solid var(--plum); border-radius: 22px; margin: 0 14px 14px 0; display: flex; flex-direction: column; min-height: 0; }
   .play .filters { flex-wrap: wrap; } .play .goods { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; } .play .good { width: 94px; min-height: 118px; touch-action: pan-y; }
   .demo { left: auto; right: -60px; bottom: 60%; animation-name: demo-side; }
-  .dress { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); grid-template-rows: auto minmax(0, 1fr); } .dress > .bar { grid-column: 1 / -1; } .model { padding: 0 14px 14px; } .model > .scene3 { inset: 0 14px 14px; } .closet { margin: 0 14px 14px 0; border: 2px solid var(--plum); border-radius: 22px; overflow: hidden; } .slots { flex-wrap: wrap; }
+  .dress { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); grid-template-rows: auto minmax(0, 1fr); } .dress > .bar { grid-column: 1 / -1; } .model { padding: 0 14px 14px; } .model > .layer { inset: 0 14px 14px; } .closet { margin: 0 14px 14px 0; border: 2px solid var(--plum); border-radius: 22px; overflow: hidden; } .slots { flex-wrap: wrap; }
 }
 @keyframes breathe { 50% { transform: scale(1.015, 1.035); } }
 @keyframes pop { 0% { transform: translateY(-9px) scale(0.96, 1.06); } 45% { transform: scale(1.09, 0.9); } 72% { transform: scale(0.97, 1.04); } }
