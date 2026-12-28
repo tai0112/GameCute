@@ -17,6 +17,8 @@ Cùng một bộ cử chỉ chạm qua Chromium, khung 390 × 844, 20 lượt m�
 - Từ sự kiện chạm tới hai khung vẽ sau: p95 khoảng 65 ms, bằng bản trước. Mục tiêu 50 ms trong kế hoạch **chưa đạt** theo cách đo này.
 - `e2e/keo.spec.ts` lặp lại phép thử ở khung 360 × 640, thêm Tự do, và kiểm tra cả ô nhận.
 
+![Đang kéo, phóng to mẫu, toàn cảnh sáu khoang](anh/mau-ghim.jpg)
+
 ## Quy tắc
 
 - Thẻ trong giỏ chỉ có kéo và chạm (`touch-action: none` ngay từ đầu). Đổi trang, mở và thu giỏ nằm ở dải riêng.
