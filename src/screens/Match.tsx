@@ -18,7 +18,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   const { settings } = useSave()
   const room = s.room!, m = s.match!, race = isRace(m.mode), free = m.mode === 'free', host = room.host === s.seat
   const [held, hold] = useState<Held | null>(null), [past, setPast] = useState<Action[]>([])
-  const [asked, ask] = useState(false), [hint, point] = useState<number | null>(null)
+  const [asked, ask] = useState<number | null>(null), [hint, point] = useState<number | null>(null)
   const [msg, say] = useState(''), [sheet, setSheet] = useState<'sample' | 'stats' | 'quit' | 'finish' | 'howto' | null>(null)
   const [light, setLight] = useLight(), [ready, setReady] = useState(false)
   const stage = useRef<StageApi>(null), resp = useRef<number[]>([])
@@ -28,7 +28,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   const mine = m.progress.find((p) => p.seat === s.seat), done = mine?.finished != null, locked = !!m.result || done
   const nameOfSeat = (seat?: number) => { const p = room.seats.find((x) => x.seat === seat); return p ? (p.seat === s.seat ? 'Bạn' : `Bạn ${p.name}`) : 'Một bạn khác' }
 
-  useEffect(() => { hold(null); setPast([]); ask(false); point(null); say(m.round ? `Kệ số ${m.round + 1}: ${puzzle(m.level).title}` : ''); setSheet(null) }, [m.id, m.round, m.level])
+  useEffect(() => { hold(null); setPast([]); ask(null); point(null); say(m.round ? `Kệ số ${m.round + 1}: ${puzzle(m.level).title}` : ''); setSheet(null) }, [m.id, m.round, m.level])
   const me = room.seats.find((x) => x.seat === s.seat)
   useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, me?.loaded, m.id, net])
   const won = m.result?.won
@@ -71,8 +71,14 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   }
   function undo() { const a = past.at(-1); if (a) { hold(null); setPast((p) => p.slice(0, -1)); act(inverse(a), true) } }
   function help() {
-    if (!asked) { ask(true); say(g!.parts[Math.max(0, stage.current?.at() ?? 0)].note); return }
-    if (!model) { say('Chọn một món trước, rồi bấm Gợi ý để xem một vị trí.'); return }
+    if (!g) return
+    const bay = Math.max(0, stage.current?.at() ?? 0)
+    if (asked !== bay || !model) {
+      ask(bay)
+      if (g.cells) setSheet('sample')
+      else say(g.parts[bay].note)
+      return
+    }
     const i = hintCell(level, board, model)
     if (i === undefined) { say(g!.extra ? 'Món này không cần tới, cứ để lại trong giỏ.' : 'Các vị trí hợp với món này đã đủ rồi.'); return }
     stage.current?.bay(partAt(level, i)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
@@ -119,7 +125,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
         {m.start !== null && !m.result && <Countdown key={m.id} net={net} start={m.start} />}
       </Stage>
       {m.result && <Results net={net} s={s} onQuit={onQuit} />}
-      {sheet === 'sample' && g && <Sample level={level} board={board} onClose={() => setSheet(null)} />}
+      {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} onClose={() => setSheet(null)} />}
       {sheet === 'howto' && <HowTo race={race} onClose={() => setSheet(null)} />}
       {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bạn có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bạn không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <Confirm title={free ? 'Phòng đã xinh rồi?' : 'Kết thúc ván này?'} text={free ? 'Cả nhóm sẽ dừng trang trí và xem thành quả.' : 'Cả nhóm sẽ dừng xếp ở đây.'} yes="Hoàn tất" onYes={net.finish} onClose={() => setSheet(null)} />}

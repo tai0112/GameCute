@@ -152,7 +152,7 @@ export function Pinned({ sheet, v, id, onBig, ok }: { sheet: Sheet; v: SampleVie
       {whole || minis ? <>
         <header><b>Mẫu{where}<small>{minis ? sheet.rule : part.rule}{fine ? ' · đã xong ✓' : !v.all && many ? ` · đã đặt ${b.full}/${b.n}` : ''}</small></b>
           {wide ? <button aria-label={t.right ? 'Chuyển mẫu sang trái' : 'Chuyển mẫu sang phải'} title="Đổi bên" onClick={() => set({ right: !t.right })}>⇄</button> : !minis && <button aria-label="Chỉ hiện một tầng" onClick={() => set({ big: false })}>▴</button>}
-          <button aria-label="Xem ảnh lớn" title="Ảnh lớn" onClick={onBig}>⤢</button>
+          <button className={sheet.parts ? 'rulesButton' : undefined} aria-label="Xem ảnh lớn" title="Xem luật và ảnh lớn" onClick={onBig}>{sheet.parts ? 'Luật' : '⤢'}</button>
           <button aria-label="Thu gọn mẫu" onClick={() => set({ shut: true })}>×</button></header>
         {minis ? <div className="minis">{v.bays.map((x, k) => <button key={k} aria-label={`Mẫu khoang ${BAY_NAMES[k]}, đã đặt ${x.full} trên ${x.n}`} onClick={() => v.go(k)}><span>{x.lines.map((_, r) => row(x, r, true))}</span><b>{BAY_NAMES[k]}{ok?.includes(k) && ' ✓'}</b></button>)}</div>
           : <div className="rows">{b.lines.map((_, k) => <div className="tierRow" key={k} data-on={(tiers > 1 && tier === k) || undefined}>{tiers > 1 && (wide ? <i aria-hidden="true">{k + 1}</i> : <button className="num" aria-label={`Ghim tầng ${k + 1}`} aria-pressed={lock === k} onClick={() => { pin(k); set({ big: false }) }}>{k + 1}</button>)}<div className="tierBody">{row(b, k)}{hint[k] && <small className="hint">{hint[k]}</small>}</div></div>)}</div>}
@@ -160,6 +160,7 @@ export function Pinned({ sheet, v, id, onBig, ok }: { sheet: Sheet; v: SampleVie
       </> : <>
         {tiers > 1 && <button className="num" aria-label={`Đang xem tầng ${tier + 1} trên ${tiers}, bấm để ghim tầng kế tiếp`} aria-pressed={lock !== null} onClick={() => pin((tier + 1) % tiers)}><small>Tầng</small>{tier + 1}/{tiers}</button>}
         <div className="one" onPointerDown={swipe}><small className="cap">Mẫu{where}{tiers > 1 && ` · Tầng ${tier + 1}`} · {hint[tier] || part.rule}{fine && ' ✓'}</small>{row(b, tier)}</div>
+        {sheet.parts && <button className="rulesButton" aria-label="Xem luật từng tầng" onClick={onBig}>Luật</button>}
         <button aria-label="Xem trọn khoang mẫu" onClick={() => set({ big: true })}>▾</button>
       </>}
       {seen && <div className="peek" role="status"><Cell f={seen} tiny /><b>{seen.text}</b><button aria-label="Đóng phóng to" onClick={() => show(null)}>×</button></div>}

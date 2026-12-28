@@ -26,7 +26,7 @@ export default function Studio() {
   const [sheet, setSheet] = useState<'sample' | 'howto' | null>(() => (seen() || s.stars.length ? null : 'howto'))
   const [msg, say] = useState(''), [held, hold] = useState<Held | null>(null)
   const [past, setPast] = useState<Action[]>([]), [round, again] = useState(0)
-  const [asked, ask] = useState(false), [hint, point] = useState<number | null>(null)
+  const [asked, ask] = useState<number | null>(null), [hint, point] = useState<number | null>(null)
   const [shooting, shoot] = useState(false)
   const stage = useRef<StageApi>(null)
   // Ván dở từ bản trước chơi tiếp bằng đúng đề cũ; chơi lại hoặc bỏ dở thì sang đề mới.
@@ -36,7 +36,7 @@ export default function Studio() {
   const plan = useMemo(() => studioPlan(level, cells), [level, cells])
   const now = stillHeld(held, level, board), model = now ? modelOf(level, now.id) : null
 
-  useEffect(() => { hold(null); setPast([]); say(''); ask(false); point(null) }, [level, cells, round])
+  useEffect(() => { hold(null); setPast([]); say(''); ask(null); point(null) }, [level, cells, round])
   // Gợi ý vị trí tự tắt sau hai giây.
   useEffect(() => { if (hint === null) return; const t = setTimeout(() => { point(null); say('') }, 2000); return () => clearTimeout(t) }, [hint])
 
@@ -67,8 +67,14 @@ export default function Studio() {
     play('win'); stage.current?.party()
   }
   function help() {
-    if (!asked) { ask(true); say(g!.parts[Math.max(0, stage.current?.at() ?? 0)].note); return }
-    if (!model) { say('Chọn một món trước, rồi bấm Gợi ý để xem một vị trí.'); return }
+    if (!g) return
+    const bay = Math.max(0, stage.current?.at() ?? 0)
+    if (asked !== bay || !model) {
+      ask(bay)
+      if (g.cells) setSheet('sample')
+      else say(g.parts[bay].note)
+      return
+    }
     const i = hintCell(level, board, model)
     if (i === undefined) { say(g!.extra ? 'Món này không cần tới, cứ để lại trong giỏ.' : 'Các vị trí hợp với món này đã đủ rồi.'); return }
     stage.current?.bay(partAt(level, i)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
@@ -123,7 +129,7 @@ export default function Studio() {
           </footer>
         ) : undefined}
       />
-      {sheet === 'sample' && g && <Sample level={level} board={board} onClose={() => setSheet(null)} />}
+      {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} onClose={() => setSheet(null)} />}
       {sheet === 'howto' && <HowTo onClose={() => { setSheet(null); try { localStorage.setItem(SEEN, '1') } catch { /* Lần sau hiện lại cũng không sao. */ } }} />}
     </main>
   )
