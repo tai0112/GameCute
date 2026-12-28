@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/baloo-2/vietnamese-700.css'
@@ -18,11 +19,13 @@ import { Play } from './screens/Play'
 import { initAudio } from './ui/audio'
 import { loadSave, useRoute, useSave } from './ui/store'
 
+const Studio = lazy(() => import('./screens/Studio'))
 function App() {
   const [page, id] = useRoute().split('/')
   const { settings } = useSave()
   useEffect(() => { document.documentElement.classList.toggle('calm', settings.calm) }, [settings.calm])
   switch (page) {
+    case 'studio': return <Suspense fallback={<p>Đang mở phòng 3D…</p>}><Studio /></Suspense>
     case 'man': return LEVEL.has(Number(id)) ? <Play key={id} id={Number(id)} /> : <Levels />
     case 'trang-tri': return <DecorRoute id={id} />
     case 'tu-do': return <Dress />

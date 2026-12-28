@@ -23,6 +23,7 @@ export function Levels() {
     <main className="page">
       <header className="bar"><Btn icon="back" label="Về phòng" bare onClick={() => go('')} /><h1>Xếp theo mẫu</h1><span className="count">{done.length}/{LEVELS.length}</span></header>
       <div className="scroll">
+        <Btn kind="soft" label="100 màn mới · Phòng 3D" onClick={() => go('studio')} />
         {CHAPTERS.map((c, i) => (
           <section key={c.name}>
             <h2>Chương {i + 1}: {c.name}</h2><p>{c.desc}</p>

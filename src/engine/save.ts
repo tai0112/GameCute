@@ -1,3 +1,4 @@
+import { readStudio, type Studio } from './studio'
 import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS, INVITES, type Slot } from '../data/fashion'
 import { LEVEL } from '../data/levels'
@@ -23,6 +24,7 @@ export type Photo = { id: string; title: string; at: number } & (
 )
 export interface Settings { music: boolean; sfx: boolean; calm: boolean }
 export interface Save {
+  studio: Studio
   version: number
   done: number[]
   invites: string[]
@@ -39,7 +41,7 @@ export interface Save {
   settings: Settings
 }
 export const newSave = (calm = false): Save => ({
-  version: SAVE_VERSION, done: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
+  studio: readStudio(null), version: SAVE_VERSION, done: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
   outfit: { ...DEFAULT_OUTFIT }, backdrop: 'dau', outfits: [], album: [], room: 'dau', settings: { music: true, sfx: true, calm },
 })
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
@@ -87,7 +89,7 @@ export function parseSave(raw: unknown): Save {
   const layouts = arr(o.layouts).map(readLayout)
   const s = obj(o.settings)
   return {
-    version: SAVE_VERSION,
+    studio: readStudio(o.studio), version: SAVE_VERSION,
     done: [...new Set(arr(o.done).filter((n): n is number => LEVEL.has(n as number)))],
     invites: [...new Set(arr(o.invites).filter((n): n is string => INVITES.some((i) => i.id === n)))],
     drafts, layouts,
