@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import qrcode from 'qrcode-generator'
+import { BADGES, COLORS, dataVersion, isRace, levelsFor, MODES, NAME_MAX, puzzle, SEATS, type Badge, type Mode } from '../../shared/protocol'
+import { CAP, nameOf } from '../engine/studio'
+import { findLan, Net, session, type Lan, type NetState } from '../net/client'
+import { Btn } from '../ui/common'
+import { go } from '../ui/store'
+import { Match } from './Match'
+import './studio.css'
+import './online.css'
+
+export function Qr({ text }: { text: string }) {
+  const [d, n] = useMemo(() => {
+    const q = qrcode(0, 'M')
+    q.addData(text); q.make()
+    const n = q.getModuleCount()
+    let d = ''
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`
+    return [d, n] as const
+  }, [text])
+  return <svg className="qr" viewBox={`-3 -3 ${n + 6} ${n + 6}`} role="img" aria-label={`Mã QR của ${text}`} shapeRendering="crispEdges"><rect x="-3" y="-3" width={n + 6} height={n + 6} fill="#fff" /><path d={d} fill="#2d1828" /></svg>
+}
+const local = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const IP_KEY = 'bbisummer-dia-chi'
+/** Địa chỉ mà máy khác mở được. Trang mở bằng localhost phải đổi sang IP của mạng nội bộ. */
+function useBase(lan: Lan | null | undefined) {
+  const [picked, pick] = useState(() => { try { return localStorage.getItem(IP_KEY) } catch { return null } })
+  const list = lan?.addresses ?? []
+  const best = list.find((a) => a.pick) ?? list.find((a) => a.ip === picked) ?? list[0]
+  const choose = (ip: string) => { pick(ip); try { localStorage.setItem(IP_KEY, ip) } catch { /* Chỉ mất lựa chọn khi tải lại. */ } }
+  return { base: local() ? (best ? `http://${best.ip}:${lan!.port}` : '') : location.origin, ip: best?.ip, list, choose }
+}
+type Base = ReturnType<typeof useBase>
+const Bar = ({ title, back }: { title: string; back: () => void }) => <header className="bar"><Btn icon="back" label="Quay lại" bare onClick={back} /><h1>{title}</h1></header>
+const Address = ({ url }: { url: string }) => <output className="address" aria-label="Địa chỉ để mở trên máy khác">{url}</output>
+
+export default function Online({ page, code }: { page: string; code?: string }) {
+  const [lan, setLan] = useState<Lan | null | undefined>()
+  useEffect(() => { let live = true; void findLan().then((l) => { if (live) setLan(l) }); return () => { live = false } }, [])
+  const base = useBase(lan)
+  if (lan === undefined) return <main className="page"><p className="empty" role="status">Đang tìm máy chủ trong Wi-Fi…</p></main>
+  if (!lan) return <NoLan />
+  if (lan.data !== dataVersion()) return <main className="page"><Bar title="Chơi cùng nhau" back={() => go('')} /><div className="scroll"><p>Game trên máy này khác phiên bản với máy chủ.</p><Btn kind="main" label="Tải lại trang" onClick={() => location.reload()} /></div></main>
+  if (page === 'may-chu') return <HostPage base={base} />
+  return <Session code={code && /^\d{6}$/.test(code) ? code : ''} base={base} />
+}
+
+function NoLan() {
+  return (
+    <main className="page"><Bar title="Chơi cùng nhau" back={() => go('')} />
+      <div className="scroll guide">
+        <p>Chơi cùng nhau cần một máy tính trong nhà chạy dịch vụ game. Trang bạn đang mở là bản chơi đơn nên chưa có dịch vụ đó.</p>
+        <ol>
+          <li>Trên máy tính, mở thư mục game và chạy <code>npm run lan</code>.</li>
+          <li>Nối iPhone, iPad vào cùng Wi-Fi với máy tính.</li>
+          <li>Quét mã QR hiện ra trên máy tính bằng ứng dụng Camera.</li>
+        </ol>
+        <p>Các màn chơi đơn vẫn chơi bình thường ở đây.</p>
+        <Btn kind="main" label="Về phòng" onClick={() => go('')} />
+      </div>
+    </main>
+  )
+}
+
+function HostPage({ base }: { base: Base }) {
+  return (
+    <main className="page"><Bar title="Mời cả nhà cùng chơi" back={() => go('')} />
+      <div className="scroll hostpage">
+        {base.base ? <section className="card center"><Qr text={`${base.base}/`} /><p>Mở Camera trên iPhone hoặc iPad rồi quét mã, hoặc gõ địa chỉ này vào Safari:</p><Address url={`${base.base}/`} /></section>
+          : <section className="card"><p>Máy này chưa nối mạng nội bộ. Bạn nối Wi-Fi rồi tải lại trang nhé.</p></section>}
+        <section className="card">
+          {base.list.length > 1 && <><h2>Địa chỉ của máy này</h2><p>Quét xong không mở được? Chọn địa chỉ khác, ưu tiên dòng ghi Wi-Fi.</p>
+            <div className="ips">{base.list.map((a) => <label key={a.ip}><input type="radio" name="ip" checked={a.ip === base.ip} onChange={() => base.choose(a.ip)} /><span><b>{a.ip}</b><small>{a.name} · {a.note}</small></span></label>)}</div></>}
+          <h2>Nếu máy khác không vào được</h2>
+          <ul className="tips">
+            <li>Hai máy phải cùng một Wi-Fi, không dùng Wi-Fi khách.</li>
+            <li>Khi Windows hỏi, cho phép Node.js trên mạng riêng (Private).</li>
+            <li>Tắt VPN trên điện thoại và giữ máy tính không ngủ.</li>
+          </ul>
+          <Btn kind="main" label="Chơi trên máy này" onClick={() => go('choi-chung')} />
+        </section>
+      </div>
+    </main>
+  )
+}
+
+const NAME_KEY = 'bbisummer-ten'
+function Session({ code, base }: { code: string; base: Base }) {
+  const [net] = useState(() => new Net())
+  useEffect(() => {
+    // Quét mã phòng khác thì bỏ ghế cũ của tab này.
+    if (code && session.read()?.code !== code) session.write(null)
+    net.open()
+    return () => net.close()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ mở một lần khi vào sảnh
+  }, [net])
+  const s = useSyncExternalStore(net.subscribe, net.get)
+  const inside = s.room?.code
+  useEffect(() => { if (inside && inside !== code) history.replaceState(null, '', `#/phong/${inside}`) }, [inside, code])
+  const quit = () => { net.leave(); history.replaceState(null, '', '#/choi-chung'); dispatchEvent(new HashChangeEvent('hashchange')) }
+  if (!s.room) return <Entry net={net} s={s} code={code} />
+  return (
+    <>
+      {s.match && s.room.phase !== 'lobby' && s.table ? <Match net={net} s={s} onQuit={quit} /> : <Lobby net={net} s={s} base={base} onQuit={quit} />}
+      {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bạn được giữ 30 giây…</p>}
+    </>
+  )
+}
+
+function Entry({ net, s, code }: { net: Net; s: NetState; code: string }) {
+  const [me, setMe] = useState<{ name: string; badge: Badge }>(() => {
+    try { const v = JSON.parse(localStorage.getItem(NAME_KEY) ?? '{}'); return { name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '', badge: Object.hasOwn(BADGES, v.badge) ? v.badge : 'tho' } } catch { return { name: '', badge: 'tho' } }
+  })
+  const [typed, setTyped] = useState(code), [busy, setBusy] = useState(false)
+  useEffect(() => { if (code) setTyped(code) }, [code])
+  const on = s.link === 'on', name = me.name.trim() || BADGES[me.badge].name + ' nhỏ'
+  const run = async (f: () => Promise<boolean>) => {
+    setBusy(true)
+    try { localStorage.setItem(NAME_KEY, JSON.stringify(me)) } catch { /* Lần sau gõ lại tên. */ }
+    await f(); setBusy(false)
+  }
+  return (
+    <main className="page"><Bar title="Chơi cùng nhau" back={() => go('')} />
+      <div className="scroll entry">
+        {s.error && <p className="note" role="alert">{s.error}</p>}
+        <section className="card">
+          <label className="field"><span>Biệt danh</span><input value={me.name} maxLength={NAME_MAX} placeholder={BADGES[me.badge].name + ' nhỏ'} autoComplete="off" onChange={(e) => setMe({ ...me, name: e.target.value })} /></label>
+          <div className="badges" role="group" aria-label="Huy hiệu">{(Object.keys(BADGES) as Badge[]).map((b) => <button key={b} type="button" aria-pressed={me.badge === b} onClick={() => setMe({ ...me, badge: b })}><i aria-hidden="true">{BADGES[b].icon}</i>{BADGES[b].name}</button>)}</div>
+        </section>
+        <form className="card" onSubmit={(e) => { e.preventDefault(); if (on && !busy && typed.length === 6) void run(() => net.join(typed, name, me.badge)) }}>
+          <label className="field"><span>Mã phòng sáu số</span><input className="code" inputMode="numeric" autoComplete="off" value={typed} placeholder="000000" onChange={(e) => { net.clearError(); setTyped(e.target.value.replace(/\D/g, '').slice(0, 6)) }} /></label>
+          <button type="submit" className={`btn ${code ? 'main' : ''}`} disabled={!on || busy || typed.length !== 6}>Vào phòng</button>
+        </form>
+        <section className="card"><p>Chưa có phòng? Tạo một phòng rồi cho bạn quét mã.</p><Btn kind={code ? '' : 'main'} label="Tạo phòng" disabled={!on || busy} onClick={() => void run(() => net.create(name, me.badge))} /></section>
+        {!on && <p role="status">Đang nối với máy chủ…</p>}
+      </div>
+    </main>
+  )
+}
+
+const SIZES = ['Nhỏ', 'Vừa', 'Lớn']
+function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; onQuit: () => void }) {
+  const room = s.room!, c = room.config, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat
+  const url = base.base && `${base.base}/#/phong/${room.code}`
+  const waiting = room.seats.filter((x) => !x.ready)
+  return (
+    <main className="page"><Bar title={`Phòng ${room.code.slice(0, 3)} ${room.code.slice(3)}`} back={onQuit} />
+      <div className="scroll lobby">
+        {(room.notice || s.error) && <p className="note" role="alert">{room.notice || s.error}</p>}
+        <section className="card center invite">
+          {url && <Qr text={url} />}
+          <div><p>Quét mã để vào phòng, hoặc nhập</p><b className="bigcode">{room.code}</b>{url && <Address url={url} />}</div>
+        </section>
+        <section className="card">
+          <h2>{room.seats.length}/{SEATS} bạn</h2>
+          <ul className="seats">
+            {Array.from({ length: SEATS }, (_, i) => {
+              const p = room.seats.find((x) => x.seat === i)
+              return p ? (
+                <li key={i} style={{ borderColor: COLORS[i].hex }} data-ready={p.ready || undefined}><i aria-hidden="true">{BADGES[p.badge].icon}</i><span><b>{p.name}{p.seat === s.seat && ' (bạn)'}</b>{room.host === i && <small>Chủ phòng</small>}<small style={{ color: COLORS[i].hex }}>{COLORS[i].mark} {!p.online ? 'mất kết nối' : p.ready ? 'sẵn sàng' : 'đang chờ'}</small></span></li>
+              ) : <li key={i} className="free"><span>Ghế trống</span></li>
+            })}
+          </ul>
+        </section>
+        <section className="card">
+          <h2>Cách chơi</h2>
+          {!host && <p>Chủ phòng chọn cách chơi.</p>}
+          <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
+          <div className="picks">
+            <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t} value={i + 1}>{t} · {(i + 1) * CAP} ô</option>)}</select></label>
+            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{levelsFor(c.size).map((n) => <option key={n} value={n}>Màn {n} · {nameOf(n)} · {puzzle(n).target.length} món</option>)}</select></label>}
+          </div>
+          {isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp sai thì món về giỏ, không trừ điểm.</p>}
+        </section>
+      </div>
+      <div className="readybar">
+        <p role="status">{room.seats.length < 2 ? 'Cần ít nhất hai bạn để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
+        <Btn kind={me?.ready ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} disabled={s.link !== 'on'} onClick={() => net.ready(!me?.ready)} />
+      </div>
+    </main>
+  )
+}

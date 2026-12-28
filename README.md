@@ -11,10 +11,17 @@ npm install
 npm run dev       # chạy khi phát triển
 npm run build     # kiểm tra kiểu và tạo thư mục dist/
 npm test          # kiểm tra dữ liệu, luật chơi, bản lưu
-npx playwright install chromium && npm run e2e   # chơi thử tự động trên trình duyệt
+npm run lan       # mở phòng chơi chung qua Wi-Fi, in địa chỉ và mã QR
+npx playwright install chromium webkit && npm run e2e   # chơi thử tự động trên trình duyệt
 ```
 
 Để phát hành, chép `dist/` lên máy chủ tĩnh. Cấu hình Nginx mẫu nằm ở `deploy/nginx.conf`.
+
+## Chơi chung qua Wi-Fi
+
+`npm run lan` chạy dịch vụ ở cổng 4319 cho 2 đến 4 bạn trong cùng Wi-Fi. Hướng dẫn cho chủ nhà và khách, cách xử lý sự cố, số đo và checklist nằm ở [docs/WIFI.md](docs/WIFI.md). Bản tĩnh trong `dist/` vẫn phát hành như cũ, chỉ không có chơi mạng.
+
+Khi phát triển, chạy `npm run build:server && npm run lan:start` ở một cửa sổ và `npm run dev` ở cửa sổ khác; Vite chuyển tiếp phần mạng tới cổng 4319.
 
 ## Nội dung hiện có
 
@@ -26,7 +33,10 @@ npx playwright install chromium && npm run e2e   # chơi thử tự động trê
 |---|---|
 | `src/data` | Mỹ phẩm, kệ, màn, thời trang, thư mời, phần thưởng |
 | `src/engine` | Luật xếp, gợi ý, vị trí trên kệ, trang phục, định dạng bản lưu. Không phụ thuộc giao diện |
-| `src/art` | Tranh SVG vẽ bằng mã |
+| `src/art` | Tranh SVG vẽ bằng mã, cảnh 3D |
+| `src/net` | Kết nối phòng chơi, đối soát thao tác chờ xác nhận |
+| `shared` | Sự kiện và luật bàn chơi dùng chung cho trình duyệt và máy chủ |
+| `server` | Dịch vụ LAN: phòng, trận đấu, tệp tĩnh, chọn địa chỉ |
 | `src/screens`, `src/ui` | Màn hình, kéo thả, âm thanh, lưu trữ, xuất ảnh |
 
 ## Thêm một màn
@@ -52,4 +62,4 @@ Mở Phòng 3D từ trang chủ hoặc danh sách màn. 100 thử thách độc 
 
 Ở chế độ Tự do, chọn cỡ phòng 24, 48 hoặc 72 ô. Chạm đồ trên kệ rồi chọn ô khác để đổi chỗ hoặc bấm Cất đi. Thu nhỏ phòng chỉ ẩn kệ thừa. Bản lưu bao gồm đồ đã xếp, số tim, các màn đang làm và sao. Khi thiếu WebGL, game chuyển sang lưới.
 
-Màn được sinh cố định trong src/engine/studio.ts. Giữ nguyên thứ tự danh mục mỹ phẩm và thuật toán khi bổ sung nội dung hoặc di chuyển dữ liệu màn dở sang phiên bản mới.
+Kệ và giỏ nằm ở src/ui/Stage.tsx, dùng chung cho chơi đơn và chơi mạng. Màn được sinh cố định trong src/engine/studio.ts. Giữ nguyên thứ tự danh mục mỹ phẩm và thuật toán khi bổ sung nội dung hoặc di chuyển dữ liệu màn dở sang phiên bản mới.

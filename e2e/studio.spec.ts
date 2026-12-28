@@ -22,3 +22,11 @@ test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại', async ({
   await page.getByLabel('Cỡ phòng').selectOption('3')
   await expect(page.locator('.studio strong')).toContainText('1/72')
 })
+
+test('bản tĩnh hướng dẫn mở dịch vụ khi chọn chơi mạng', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Chơi cùng nhau' }).click()
+  await expect(page.getByText('npm run lan')).toBeVisible()
+  await page.getByRole('button', { name: 'Về phòng' }).click()
+  await expect(page.getByRole('button', { name: 'Phòng 3D', exact: true })).toBeVisible()
+})

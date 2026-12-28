@@ -10,11 +10,26 @@ export interface View {
   calm: boolean
   hint: number[]
   pet: number
-  look: number
+  /** Ô đang chờ máy chủ xác nhận. */
+  wait?: number[]
+  /** Phóng gần: 0 cả kệ, 1 nửa trên, 2 nửa dưới. */
+  half?: number
+  /** Chế độ nhẹ do người chơi chọn: 30 khung hình một giây. */
+  light?: boolean
 }
-export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: number) {
+export interface RoomEvents {
+  onDraw?: () => void
+  onLost?: () => void
+  /** Bề rộng một ô tính bằng CSS px khi xem cả kệ. */
+  onCell?: (px: number) => void
+}
+export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: number, events: RoomEvents = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
+  // Bốn nấc tải: nét, vừa, nhẹ, rồi nhẹ kèm 30 khung hình một giây.
+  const DPR = [1.75, 1.35, 1, 1]
+  let level = 0
+  const sharpness = () => Math.min(devicePixelRatio, DPR[level])
+  renderer.setPixelRatio(sharpness())
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100)
   const palette = [
@@ -86,7 +101,7 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
   for (let i = 0; i < 14; i++)
     part(scene, i % 2 ? '#ffcfae' : '#ffdbbf', 0, -0.15, i * 0.72 - 1, width, 0.25, 0.72, box)
   const targets: T.Mesh[] = [],
-    pads: T.Mesh[] = [],
+    pads: T.Vector3[] = [],
     goods = new Map<number, T.Group>()
   const center = (i: number) => (i - (size - 1) / 2) * 6.6
   for (let k = 0; k < size; k++) {
@@ -99,14 +114,36 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
       const i = k * CAP + j,
         X = x + ((j % 6) - 2.5) * 0.96,
         Y = 4.3 - Math.floor(j / 6) * 1.32
-      const p = part(scene, '#ffe0dc', X, Y + 0.57, -0.49, 0.91, 1.14, 0.1, box)
-      pads.push(p)
+      pads.push(new T.Vector3(X, Y + 0.57, -0.49))
       const hit = part(scene, white, X, Y + 0.56, 0.03, 0.96, 1.29, 0.05, box)
       hit.visible = false
       hit.userData.index = i
       targets.push(hit)
     }
   }
+  // Tường, sàn và khung kệ đứng yên nên gộp lại, mỗi loại hình chỉ còn một lượt vẽ.
+  const plain = mat('#ffffff')
+  const fixed: T.InstancedMesh[] = []
+  scene.updateMatrixWorld()
+  for (const geometry of [ball, box, tube] as T.BufferGeometry[]) {
+    const list = scene.children.filter((m): m is T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> => m instanceof T.Mesh && m.visible && m.geometry === geometry)
+    if (!list.length) continue
+    const batch = new T.InstancedMesh(geometry, plain, list.length)
+    list.forEach((m, i) => {
+      batch.setMatrixAt(i, m.matrixWorld)
+      batch.setColorAt(i, m.material.color)
+      scene.remove(m)
+    })
+    batch.frustumCulled = false
+    fixed.push(batch)
+  }
+  const padBatch = new T.InstancedMesh(box, plain, pads.length)
+  padBatch.frustumCulled = false
+  const matrix = new T.Matrix4()
+  pads.forEach((p, i) => padBatch.setMatrixAt(i, matrix.makeScale(0.91, 1.14, 0.1).setPosition(p)))
+  const padColors: string[] = []
+  fixed.push(padBatch)
+  scene.add(...fixed)
   function bottle(id: string) {
     const m = COSMETIC.get(id)!,
       c = TONES[m.tone].hex,
@@ -228,6 +265,7 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
   const ray = new T.Raycaster()
   function pick(x: number, y: number) {
     const r = canvas.getBoundingClientRect()
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return
     ray.setFromCamera(
       new T.Vector2(((x - r.left) * 2) / r.width - 1, 1 - ((y - r.top) * 2) / r.height),
       camera,
@@ -241,6 +279,13 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
     focus = 0,
     yaw = 0,
     span = 8,
+    middle = 2.12,
+    look = 0,
+    gaze = 0,
+    settled = false,
+    lost = false,
+    drawn = false,
+    last = 0,
     petAt = -5000
   const observer = new ResizeObserver(() => {
     const w = canvas.clientWidth,
@@ -248,20 +293,74 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
     if (!w || !h) return
     renderer.setSize(w, h, false)
     aspect = w / h
+    settled = false
+    events.onCell?.((0.96 * h) / Math.max(8.25, 7.15 / aspect))
     request()
   })
   observer.observe(canvas)
+  const wake = () => {
+    last = 0
+    if (document.hidden) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    } else request()
+  }
+  document.addEventListener('visibilitychange', wake)
+  const onLost = (e: Event) => {
+    e.preventDefault()
+    lost = true
+    events.onLost?.()
+  }
+  const onBack = () => {
+    lost = false
+    request()
+  }
+  canvas.addEventListener('webglcontextlost', onLost)
+  canvas.addEventListener('webglcontextrestored', onBack)
+  // Đo khoảng cách khung và tự đổi nấc tải; ngưỡng lên và xuống khác nhau để không nhấp nháy.
+  const gaps: number[] = []
+  let sum = 0,
+    count = 0,
+    bad = 0,
+    good = 0
+  function measure(gap: number) {
+    if (gap > 500) return
+    gaps.push(gap)
+    if (gaps.length > 1200) gaps.shift()
+    sum += gap
+    if (++count < 60) return
+    const mean = sum / count
+    sum = count = 0
+    bad = mean > 22 ? bad + 1 : 0
+    good = mean < 17.6 ? good + 1 : 0
+    if (bad >= 2 && level < 3) shift(1)
+    else if (good >= 15 && level > 0) shift(-1)
+  }
+  function shift(by: number) {
+    level += by
+    bad = good = 0
+    renderer.setPixelRatio(sharpness())
+  }
   function request() {
-    if (!frame) frame = requestAnimationFrame(draw)
+    if (!frame && !document.hidden && !lost) frame = requestAnimationFrame(draw)
   }
   function draw(t: number) {
     frame = 0
-    if (!state) return
+    if (!state || lost) return
+    if (last && !state.calm) measure(t - last)
+    last = t
+    if ((state.light || level === 3) && t - prev < 30) {
+      request()
+      return
+    }
     const dt = Math.min(64, t - prev)
     prev = t
     const smooth = state.calm ? 1 : 1 - Math.exp(-dt / 95)
     const x = state.focus < 0 ? 0 : center(state.focus)
-    const height = Math.max(8.25, (state.focus < 0 ? width : 7.15) / aspect)
+    const half = state.focus < 0 ? 0 : (state.half ?? 0)
+    const height = half ? Math.max(4.6, 6.15 / aspect) : Math.max(8.25, (state.focus < 0 ? width : 7.15) / aspect)
+    middle += ((half === 1 ? 4.15 : half === 2 ? 1.35 : 2.12) - middle) * smooth
+    gaze += (look - gaze) * smooth
     focus += (x - focus) * smooth
     span += (height - span) * smooth
     yaw += (state.angle - yaw) * smooth
@@ -269,15 +368,15 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
     camera.right = -camera.left
     camera.top = span / 2
     camera.bottom = -span / 2
-    camera.position.set(focus + Math.sin(yaw) * 20, 8.55, Math.cos(yaw) * 20)
-    camera.lookAt(focus, 2.12, 0)
+    camera.position.set(focus + Math.sin(yaw) * 20, middle + 6.43, Math.cos(yaw) * 20)
+    camera.lookAt(focus, middle, 0)
     camera.updateProjectionMatrix()
     const a = state.calm ? 0 : Math.sin(t * 0.003)
     const jump = state.calm ? 0 : Math.sin(Math.PI * Math.min(1, (t - petAt) / 560))
     cat.scale.setScalar(0.79)
     cat.position.set(focus + Math.sin(yaw) * 4.65, -0.02 + jump * 0.32, Math.cos(yaw) * 4.65)
     cat.rotation.y = yaw
-    head.rotation.set(-0.12 - a * 0.05, state.look * 0.5, a * 0.06 + jump * 0.25)
+    head.rotation.set(-0.12 - a * 0.05, gaze * 0.5, a * 0.06 + jump * 0.25)
     tail.rotation.z = 0.22 + a * 0.34
     for (const g of goods.values())
       if (g.scale.y < 1) {
@@ -288,15 +387,41 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
       }
     if (dirty) syncBottles()
     renderer.render(scene, camera)
+    if (!drawn) {
+      drawn = true
+      events.onDraw?.()
+    }
+    settled = true
     if (!state.calm) request()
   }
   return {
     pick,
+    /** Mochi nhìn theo ngón tay, không qua React. */
+    look(dir: number) {
+      if (dir === look) return
+      look = dir
+      request()
+    },
+    /** Vị trí giữa ô trên màn hình, tính theo góc của khung vẽ. */
+    locate(i: number) {
+      const p = targets[i]?.position.clone().project(camera)
+      return p && settled ? { x: ((p.x + 1) / 2) * canvas.clientWidth, y: ((1 - p.y) / 2) * canvas.clientHeight } : null
+    },
+    stats() {
+      const sorted = [...gaps].sort((a, b) => a - b)
+      const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0
+      return { frames: gaps.length, p50: at(0.5), p95: at(0.95), slow: gaps.filter((g) => g > 34).length, level, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }
+    },
     refresh(v: View) {
       if (state && v.pet !== state.pet) petAt = performance.now()
       state = v
       pads.forEach((p, i) => {
-        p.material = mat(i >= v.board.length ? '#bd8195' : v.hint.includes(i) ? '#8bf5cf' : '#ffd9dc')
+        const color = i >= v.board.length ? '#bd8195' : v.wait?.includes(i) ? '#ffe08a' : v.hint.includes(i) ? '#8bf5cf' : '#ffd9dc'
+        if (padColors[i] !== color) {
+          padColors[i] = color
+          padBatch.setColorAt(i, mat(color).color)
+          padBatch.instanceColor!.needsUpdate = true
+        }
         const old = goods.get(i),
           id = v.board[i]
         if (old?.name === id) return
@@ -308,8 +433,8 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
         const g = bottle(id)
         g.name = id
         g.userData.start = performance.now()
-        g.userData.base = p.position.y - 0.57
-        g.position.set(p.position.x, g.userData.base, 0.15)
+        g.userData.base = p.y - 0.57
+        g.position.set(p.x, g.userData.base, 0.15)
         g.scale.setScalar(0.55)
         dirty = true
         goods.set(i, g)
@@ -319,9 +444,15 @@ export function createRoom(canvas: HTMLCanvasElement, size: number, chapter: num
     dispose() {
       observer.disconnect()
       cancelAnimationFrame(frame)
+      document.removeEventListener('visibilitychange', wake)
+      canvas.removeEventListener('webglcontextlost', onLost)
+      canvas.removeEventListener('webglcontextrestored', onBack)
+      lost = true
       for (const resource of [box, ball, tube, ...materials.values()]) resource.dispose()
-      for (const batch of batches.values()) batch.dispose()
+      for (const batch of [...batches.values(), ...fixed]) batch.dispose()
       renderer.dispose()
+      // Trả lại ngữ cảnh WebGL ngay, vì iOS chỉ cho mở một số ít cùng lúc.
+      setTimeout(() => { if (!canvas.isConnected) renderer.forceContextLoss() })
     },
   }
 }

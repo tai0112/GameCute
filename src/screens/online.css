@@ -1,0 +1,76 @@
+/* Sảnh và phòng chờ */
+.card { border: 2px solid var(--plum); border-radius: 22px; background: var(--paper); padding: 14px; }
+.card.center { text-align: center; }
+.scroll.entry, .scroll.guide { max-width: 560px; }
+.scroll.entry, .scroll.lobby, .scroll.hostpage { display: grid; gap: 12px; align-content: start; padding-top: 8px; }
+.scroll.lobby section + section, .scroll.hostpage section + section, .scroll.entry section + section { margin-top: 0; }
+.guide ol { list-style: decimal; padding-left: 1.4rem; line-height: 1.7; } .guide code { background: var(--blush); padding: 2px 8px; border-radius: 8px; }
+.tips { list-style: disc; padding-left: 1.2rem; line-height: 1.55; margin: 6px 0 14px; }
+.note { background: #fff0c2; border: 2px solid var(--plum); border-radius: 14px; padding: 10px 14px; margin: 0; }
+.field { display: grid; gap: 4px; min-width: 0; } .field > span { font-weight: 800; }
+/* 16px trở lên để Safari trên iPhone không tự phóng to trang khi gõ. */
+.field input, .field select { font-size: 1.05rem; min-height: 46px; width: 100%; border: 2px solid var(--plum); border-radius: 14px; background: #fff; padding: 6px 12px; }
+.field select:disabled { opacity: 1; background: var(--blush); }
+.address { display: block; margin-top: 8px; padding: 10px 8px; border-radius: 14px; background: var(--blush); font-weight: 800; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.code { font: 700 1.8rem 'Baloo 2', sans-serif !important; letter-spacing: 0.3em; text-align: center; }
+.entry form { display: grid; gap: 10px; }
+.badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.badges button { min-height: 68px; border: 2px solid var(--plum); border-radius: 16px; background: #fff; font-weight: 800; padding: 4px; } .badges i { display: block; font-style: normal; font-size: 1.6rem; } .badges [aria-pressed='true'] { background: var(--pink); }
+.qr { width: min(58vw, 230px); margin: 0 auto; border-radius: 12px; user-select: auto; }
+.bigcode { display: block; font: 700 2.6rem/1.1 'Baloo 2', sans-serif; letter-spacing: 0.14em; color: var(--plum); }
+.seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 8px; }
+.seats li { display: flex; align-items: center; gap: 8px; min-width: 0; border: 2px solid; border-radius: 16px; padding: 8px 10px; min-height: 60px; background: #fff; } .seats li[data-ready] { background: #e2f7ef; }
+.seats i { font-style: normal; font-size: 1.6rem; } .seats span { min-width: 0; } .seats b, .seats small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seats small { font-weight: 800; }
+.seats .free { border-style: dashed; border-color: #cda7bb; justify-content: center; color: #8a6179; background: none; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.modes button { text-align: left; border: 2px solid var(--plum); border-radius: 16px; background: #fff; padding: 10px; color: inherit; } .modes b, .modes small { display: block; } .modes small { line-height: 1.35; margin-top: 2px; } .modes [aria-pressed='true'] { background: var(--pink); }
+.modes button:disabled { cursor: default; } .modes button:disabled:not([aria-pressed='true']) { opacity: 0.55; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.ips { display: grid; gap: 6px; margin: 8px 0 16px; } .ips label { display: flex; align-items: center; gap: 10px; min-height: 44px; } .ips input { width: 22px; height: 22px; accent-color: var(--plum); } .ips small { display: block; }
+.readybar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 2px solid var(--plum); background: var(--blush); } .readybar p { min-width: 0; margin: 0; } .readybar .btn { min-height: 52px; padding-inline: 26px; }
+.netline { position: fixed; z-index: 30; left: 50%; translate: -50% 0; top: calc(8px + env(safe-area-inset-top)); margin: 0; width: max-content; max-width: calc(100vw - 24px); background: #fff0c2; border: 2px solid var(--plum); border-radius: 14px; padding: 8px 14px; }
+
+/* Trong trận */
+.studio.net { overflow: hidden; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.net :is(button, select), .studio.net .flatSwitch { min-height: 44px; min-width: 44px; }
+.net header { padding-top: calc(6px + env(safe-area-inset-top)); gap: 8px; align-items: stretch; }
+.net header button:last-child { color: inherit; }
+.rivals { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.rivals li { min-width: 0; border-radius: 12px; padding: 3px 6px 5px; background: #fff; border: 2px solid transparent; align-content: center; } .rivals li[data-me] { border-color: var(--c); } .rivals li[data-off] { opacity: 0.5; }
+.rivals span { display: flex; align-items: center; gap: 3px; font-size: 0.8rem; } .rivals i { font-style: normal; } .rivals b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c); } .rivals em { font-style: normal; font-weight: 800; }
+.rivals u { display: block; height: 6px; border-radius: 3px; background: #f4dbe4; overflow: hidden; text-decoration: none; margin-top: 2px; } .rivals s { display: block; height: 100%; border-radius: 3px; background: var(--c); transition: width 0.25s; }
+.timer { align-self: center; font: 700 1.25rem 'Baloo 2', sans-serif; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; } .timer[data-hurry] { color: #b8173f; }
+.net .studioStage { min-height: 0; overflow: hidden; } .net .studioStage:has(.flat) { overflow: auto; }
+.net .flat [data-wait] { background: #fff0c2; }
+.net .sayline { justify-content: flex-start; padding-inline: 12px; } .sayline > span { flex: 1; min-width: 0; text-align: left; } .sayline small { position: static; display: block; } .sayline b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
+.studioSample .flat { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; } .studioSample .flat span { border-radius: 10px; background: #ffe6eb; display: grid; justify-items: center; align-content: start; padding: 4px 0; text-align: center; } .studioSample small { font-size: 10px; line-height: 1.15; }
+.fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; } .fx span { position: absolute; font-size: 22px; translate: -50% -50%; text-shadow: 0 0 3px #fff, 0 0 3px #fff; } .fx b { font-size: 13px; }
+.pawmark { animation: paw 1.5s ease-out both; } .love { bottom: 16%; animation: love 1.7s ease-out both; }
+@keyframes paw { 0% { opacity: 0; transform: scale(1.7); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes love { 0% { opacity: 0; transform: translateY(10px) scale(0.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70px) scale(1.15); } }
+.count3 { position: absolute; z-index: 3; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; background: rgb(255 240 246 / 45%); } .count3 i { font-style: normal; font-size: 2.6rem; } .count3 b { font: 700 clamp(2rem, 9vw, 3.6rem)/1.1 'Baloo 2', sans-serif; color: #a43e66; text-shadow: 0 0 8px #fff, 0 0 8px #fff; } .count3 small { position: static; font-size: 1rem; }
+.results { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 12px; background: rgb(80 51 75 / 35%); overflow-y: auto; }
+.results .card { width: min(460px, 100%); max-height: 100%; overflow-y: auto; } .results small { position: static; } .results ol { display: grid; gap: 6px; margin: 10px 0; } .results li { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 8px 12px; background: var(--blush); } .results li[data-me] { box-shadow: inset 0 0 0 2px var(--plum); } .results li i { font-style: normal; font-size: 1.5rem; } .results li small { display: block; font-weight: 800; } .rank { font: 700 1.6rem 'Baloo 2', sans-serif; min-width: 1.1em; }
+.results .row .btn { box-shadow: none; min-height: 48px; border: 2px solid var(--plum); } .results .btn.main[aria-pressed='true'] { background: var(--mint); color: inherit; }
+.record { background: #fff0c2; border-radius: 12px; padding: 8px 12px; }
+.studio .showresult { position: fixed; z-index: 20; left: 50%; translate: -50% 0; bottom: calc(24px + env(safe-area-inset-bottom)); background: var(--pink); }
+.measure { width: 100%; border: 2px solid var(--plum); border-radius: 12px; padding: 8px; font: 13px/1.45 ui-monospace, monospace; resize: vertical; }
+@media (max-width: 420px) { .rivals i { display: none; } .rivals li { padding-inline: 4px; } }
+
+@media (min-width: 700px) {
+  .lobby { grid-template-columns: 1fr 1fr; } .lobby .note, .lobby section:last-child { grid-column: 1 / -1; }
+  .hostpage { grid-template-columns: 1fr 1fr; }
+}
+/* iPad ngang và điện thoại ngang: giỏ nằm cạnh kệ. Dựa trên vùng hiển thị nên Split View tự về bố cục dọc. */
+@media (min-width: 560px) and (min-aspect-ratio: 1/1) {
+  .studio.net { display: grid; grid-template-columns: minmax(0, 1fr) clamp(170px, 27vw, 290px); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .net > header { grid-column: 1 / -1; } .net > .studioStage, .net > nav, .net > .sayline { grid-column: 1; }
+  .net > .studioStage:has(.flat) { grid-row: 2 / 4; } .net > .sayline { grid-row: 4; }
+  .net > footer { grid-column: 2; grid-row: 2 / 5; flex-wrap: wrap; align-content: flex-start; justify-content: center; overflow: hidden auto; border-left: 2px solid #eab4bd; } .net > footer button { touch-action: pan-y; }
+}
+/* Điện thoại ngang rất thấp: nút đổi kệ sang cột giỏ để kệ được cao hết mức. */
+@media (min-width: 560px) and (max-height: 460px) {
+  .net :is(nav, section, header) { padding-block: 2px; min-height: 0; }
+  .studio.net { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .net > .studioStage, .net > .studioStage:has(.flat) { grid-row: 2 / 4; } .net > nav { grid-column: 2; grid-row: 2; flex-wrap: wrap; border-left: 2px solid #eab4bd; } .net > footer { grid-row: 3 / 5; }
+}

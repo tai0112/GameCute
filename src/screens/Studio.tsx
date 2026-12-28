@@ -1,10 +1,10 @@
-import { useEffect, useState, useRef, useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CosmeticIcon } from '../art/Cosmetic'
-import { createRoom } from '../art/Studio3D'
 import { COSMETIC, COSMETICS } from '../data/cosmetics'
 import { CAP, MAX, challenge, nameOf, remaining, type Board } from '../engine/studio'
 import { go, update, useSave } from '../ui/store'
 import { Dialog } from '../ui/common'
+import { Stage, Tray, type StageApi } from '../ui/Stage'
 import { play } from '../ui/audio'
 import './studio.css'
 
@@ -19,10 +19,8 @@ export default function Studio() {
   const [msg, say] = useState(''),
     [chosen, choose] = useState(''),
     [source, lift] = useState(-1)
-  const [flat, setFlat] = useState(false),
-    [look, watch] = useState(0)
-  const canvas = useRef<HTMLCanvasElement>(null),
-    room = useRef<ReturnType<typeof createRoom> | null>(null)
+  const [flat, setFlat] = useState(false)
+  const stage = useRef<StageApi>(null)
   const g = useMemo(() => challenge(s.level), [s.level])
   const size = free ? s.size : Math.ceil(g.target.length / CAP)
   const board = free
@@ -34,21 +32,6 @@ export default function Studio() {
   const hint = board.flatMap((id, i) => (!id && model && (free || g.fits(i, model)) ? [i] : []))
   const marks = free || s.level <= 5 || assist ? hint : []
   const chapter = free ? 0 : Math.floor((s.level - 1) / 10)
-  useEffect(() => {
-    if (!canvas.current || flat) return
-    try {
-      room.current = createRoom(canvas.current, size, chapter)
-    } catch {
-      setFlat(true)
-    }
-    return () => {
-      room.current?.dispose()
-      room.current = null
-    }
-  }, [size, chapter, flat])
-  useEffect(() => {
-    room.current?.refresh({ board, focus, angle, calm: settings.calm, hint: marks, pet: s.hearts, look })
-  })
   function reset() {
     guide(false)
     choose('')
@@ -122,8 +105,6 @@ export default function Studio() {
     next[i] = id
     commit(next)
   }
-  const pointer = useRef<{ x: number; y: number; id: string } | null>(null)
-  const ghost = useRef<HTMLDivElement>(null)
   const title = done
     ? 'Kệ xinh quá! Bạn đã hoàn thành màn này.'
     : msg ||
@@ -218,76 +199,29 @@ export default function Studio() {
           ))}
         </Dialog>
       )}
-      <div className="studioStage">
+      <Stage
+        api={stage}
+        board={board}
+        size={size}
+        chapter={chapter}
+        focus={focus}
+        onFocus={setFocus}
+        angle={angle}
+        onTurn={turn}
+        calm={settings.calm}
+        marks={marks}
+        shelfHint={hint}
+        pet={s.hearts}
+        flat={flat}
+        onFlat={setFlat}
+        onCell={act}
+      >
         {!free && (
           <button className="flatSwitch sample" onClick={() => showPreview(true)}>
             Xem mẫu
           </button>
         )}
-        {flat ? (
-          <div className="flat">
-            {board.map((id, i) => (
-              <button
-                key={i}
-                aria-label={'Ô ' + (i + 1)}
-                aria-pressed={marks.includes(i)}
-                onClick={() => {
-                  if (focus === -1) setFocus(0)
-                  act(i)
-                }}
-              >
-                {id && <CosmeticIcon model={id} size={0.55} />}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <canvas
-            ref={canvas}
-            aria-label="Kệ 3D và mèo Mochi"
-            onPointerMove={(e) => {
-              const r = e.currentTarget.getBoundingClientRect()
-              const dir = Math.round(((e.clientX - r.left) / r.width - 0.5) * 6) / 3
-              if (dir !== look) watch(dir)
-            }}
-            onClick={(e) => {
-              const i = room.current?.pick(e.clientX, e.clientY)
-              if (i !== undefined) act(i)
-            }}
-          />
-        )}
-        {!flat && (
-          <button className="flatSwitch" onClick={() => setFlat(true)}>
-            Lưới
-          </button>
-        )}
-        {flat && <button onClick={() => setFlat(false)}>Xem 3D</button>}
-      </div>
-      {!flat && (
-        <nav>
-          <button aria-label="Xoay trái" onClick={() => turn(Math.max(-0.42, angle - 0.21))}>
-            ↶
-          </button>
-          {size > 1 && (
-            <button
-              aria-pressed={focus === -1}
-              onClick={() => {
-                setFocus(-1)
-                turn(0)
-              }}
-            >
-              Toàn cảnh
-            </button>
-          )}
-          {Array.from({ length: size }, (_, k) => (
-            <button aria-pressed={focus === k} key={k} onClick={() => setFocus(k)}>
-              {hint.some((i) => Math.floor(i / CAP) === k) ? '✦ ' : ''}Kệ {k + 1}
-            </button>
-          ))}
-          <button aria-label="Xoay phải" onClick={() => turn(Math.min(0.42, angle + 0.21))}>
-            ↷
-          </button>
-        </nav>
-      )}
+      </Stage>
       <section aria-live="polite">
         <b>{title}</b>
         {source >= 0 ? (
@@ -340,47 +274,11 @@ export default function Studio() {
           </button>
         </footer>
       ) : (
-        <footer>
-          {[...new Set(bag)].map((id) => (
-            <button
-              key={id}
-              aria-label={COSMETIC.get(id)!.name}
-              aria-pressed={id === model}
-              onClick={() => select(id)}
-              onPointerDown={(e) => {
-                pointer.current = { x: e.clientX, y: e.clientY, id }
-                e.currentTarget.setPointerCapture(e.pointerId)
-              }}
-              onPointerMove={(e) => {
-                const p = pointer.current
-                if (!p || !ghost.current || flat || Math.abs(e.clientY - p.y) < 9) return
-                if (ghost.current.hidden) {
-                  select(id)
-                  ghost.current.hidden = false
-                }
-                ghost.current.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0)'
-              }}
-              onPointerCancel={() => {
-                pointer.current = null
-                if (ghost.current) ghost.current.hidden = true
-              }}
-              onPointerUp={(e) => {
-                pointer.current = null
-                if (!ghost.current || ghost.current.hidden) return
-                ghost.current.hidden = true
-                const i = room.current?.pick(e.clientX, e.clientY)
-                if (i !== undefined) act(i, id)
-              }}
-            >
-              <CosmeticIcon model={id} size={0.77} />
-              {bag.filter((x) => x === id).length > 1 && <small>×2</small>}
-            </button>
-          ))}
-        </footer>
+        <Tray bag={bag} model={model} onSelect={select} onDrop={(x, y, id) => {
+          const i = stage.current?.pick(x, y)
+          if (i !== undefined) act(i, id)
+        }} />
       )}
-      <div hidden className="floatingItem" ref={ghost}>
-        {model && <CosmeticIcon model={model} />}
-      </div>
     </main>
   )
 }

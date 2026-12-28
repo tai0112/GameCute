@@ -8,23 +8,30 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run tests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "build:server": "vite build --config vite.server.config.ts",
+    "lan": "npm run build && npm run build:server && node dist-server/main.js --open",
+    "lan:start": "node dist-server/main.js --open"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.0",
     "@fontsource/nunito": "^6.0.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2",
-    "@types/three": "0.188.0"
+    "vitest": "^5.1.2"
   }
 }
