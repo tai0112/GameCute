@@ -7,7 +7,7 @@ test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất r�
   await page.goto('/')
   await page.getByRole('button', { name: 'Phòng 3D', exact: true }).click()
   // Lần đầu: hướng dẫn cử chỉ trên ví dụ riêng.
-  await page.getByRole('button', { name: 'Mình hiểu rồi' }).click()
+  await page.getByRole('button', { name: 'Bé hiểu rồi' }).click()
   // Chạm Mochi, vuốt trán tới khi có tim, rồi về đúng góc tủ cũ.
   await canvas(page).waitFor(); await page.waitForTimeout(700); await settle(page)
   const view = await where(page)
