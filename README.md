@@ -62,8 +62,10 @@ Mọi cảnh chơi dùng chung một bộ vẽ Three.js, một bộ camera và m
 |---|---|
 | Kéo nền | Xoay quanh cảnh, không giới hạn vòng |
 | Hai ngón, chuột phải, lăn chuột | Dời và phóng quanh điểm đang chạm |
-| Kéo món | Nhấc, dời, đổi chỗ hoặc cất món |
-| Chạm giữ món | Soi món, xoay xem mọi mặt |
+| Kéo món, hướng nào cũng được, không cần chọn trước | Nhấc, dời, đổi chỗ hoặc cất món |
+| Chạm món rồi bấm 🔍 | Soi món, xoay xem mọi mặt |
+| Vuốt dải “Trang” của giỏ | Ngang để đổi trang, dọc để mở hoặc thu giỏ |
+| Vuốt trên bảng Mẫu | Đổi tầng đang xem; bấm số tầng để ghim |
 | Kéo trên Mây | Xoay riêng Mây |
 | Chạm Mochi hoặc nút 🐱 | Tới gần Mochi: vuốt trán, má, cằm, lưng; chải lông, cần câu, bánh, bóng |
 | Phím mũi tên, `+`, `-`, `0`, `Home` | Xoay, phóng, vừa khung, chính diện |
@@ -77,14 +79,14 @@ Nút ⤢ có đủ các lệnh trên cho người không dùng cử chỉ, kèm 
 
 ## Phòng 3D
 
-Ảnh trước và sau: [phòng, tủ và tủ đồ](docs/anh/canh-truoc-sau.jpg), [đi chợ](docs/anh/cho-truoc-sau.jpg), [Mây nhìn bốn phía](docs/anh/may-bon-phia.jpg). Số đo và bảng kiểm từng cảnh ở [docs/CANH-3D.md](docs/CANH-3D.md).
+Ảnh trước và sau: [phòng, tủ và tủ đồ](docs/anh/canh-truoc-sau.jpg), [đi chợ](docs/anh/cho-truoc-sau.jpg), [Mây nhìn bốn phía](docs/anh/may-bon-phia.jpg). Số đo và bảng kiểm từng cảnh ở [docs/CANH-3D.md](docs/CANH-3D.md), kéo thả và mẫu ghim ở [docs/KEO-VA-MAU.md](docs/KEO-VA-MAU.md).
 
 Mở Phòng 3D từ trang chủ hoặc danh sách màn. Có 100 thử thách từ 12 đến 72 món, thêm 10 màn tủ lớn tùy chọn: 101–105 có 96 món, 106–110 có 144 món.
 
 **Chơi thế nào**
 
 - Kéo món từ giỏ lên tủ, hoặc chạm món rồi chạm vị trí. Món trên tủ cũng nhấc, đổi chỗ, kéo về giỏ được.
-- Đặt sai vẫn được. **Kiểm tra** báo số món đúng và số còn sai hoặc thiếu. **Xem mẫu** mở ảnh đối chiếu. **Gợi ý** lần đầu chỉ nói quy tắc, lần sau chỉ một vị trí trong hai giây.
+- Đặt sai vẫn được. **Kiểm tra** báo số món đúng và số còn sai hoặc thiếu. Bảng **Mẫu** ghim sẵn cạnh tủ, thu gọn hoặc phóng to được, và không chấm đúng sai. **Gợi ý** lần đầu chỉ nói quy tắc, lần sau chỉ một vị trí trong hai giây.
 - Phóng từ 1× tới 2,5× bằng hai ngón, lăn chuột hoặc chạm hai lần. Nút ⤢ có Vừa khung, Toàn cảnh, Xoay, Toàn màn hình tủ và Lưới.
 - Tủ nhiều khoang: chạm tên khoang, hoặc giữ món sát mép khoảng 400 ms để sang khoang bên.
 

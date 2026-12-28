@@ -38,6 +38,8 @@ export class Net {
   private s: Socket<ToClient, ToServer> | null = null
   private subs = new Set<() => void>()
   private offset = 0
+  /** Đã khớp giờ với máy chủ ít nhất một lần từ khi mở trang. */
+  private clocked = false
   private best = Infinity
   private count = 0
   private mark = 0
@@ -129,7 +131,7 @@ export class Net {
       s?.timeout(3000).emit('time', (err, server) => {
         const rtt = performance.now() - t0
         if (err || this.s !== s || rtt >= this.best) return
-        this.best = rtt; this.offset = server + rtt / 2 - performance.now()
+        this.clocked = true; this.best = rtt; this.offset = server + rtt / 2 - performance.now()
       })
     }, i * 130)
   }
@@ -229,7 +231,7 @@ export class Net {
     this.set({ pending: [...this.state.pending, { op, at: performance.now(), sent: false }] })
     this.flush()
   }
-  private get running() { const { match } = this.state; return !!match && match.start !== null && this.now() >= match.start && !match.result && (match.end === null || this.now() < match.end) }
+  private get running() { const { match } = this.state; if (match && !match.result && match.start !== null && !this.clocked) return true; /* Vừa mở trang, chưa biết giờ: cứ gửi, máy chủ tự xét sớm hay trễ. */ return !!match && match.start !== null && this.now() >= match.start && !match.result && (match.end === null || this.now() < match.end) }
   /** Nhờ máy chủ chấm cả bàn. Các món đang chờ được gửi trước nên luôn chấm đúng bàn đang thấy. */
   check() { if (this.running && !this.state.pending.some((p) => p.op.act.kind === 'check')) this.push({ kind: 'check' }, this.state.table?.rev ?? 0) }
 

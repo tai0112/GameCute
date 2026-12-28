@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ANGLES, where, at, canvas, face, fingers, inWorld, middle, saved, settle, spot, watch } from './tools'
+import { ANGLES, where, at, canvas, face, fingers, inWorld, middle, saved, settle, spot, watch, more } from './tools'
 
 const errors: string[] = []
 test.beforeEach(async ({ page }) => { errors.length = 0; watch(page, errors); await page.addInitScript(() => localStorage.setItem('bbisummer-huong-dan', '1')) })
 test.afterEach(() => expect(errors).toEqual([]))
 const mobile = (n: string) => n === 'dien-thoai'
-async function studio(p: Page) { await p.goto('/#/studio'); await p.getByText('Tự do', { exact: true }).click(); await p.getByLabel('Cỡ phòng').selectOption('1'); await canvas(p).waitFor(); await p.waitForTimeout(700); await settle(p) }
-const cells = (p: Page) => p.locator('.sayline strong').textContent()
+async function studio(p: Page) { await p.goto('/#/studio'); await more(p, 'Tự do'); await p.getByLabel('Cỡ phòng').selectOption('1'); await canvas(p).waitFor(); await p.waitForTimeout(700); await settle(p) }
+const cells = (p: Page) => p.locator('.tally').textContent()
 
 test('xoay đủ mọi góc: chạm đúng món đang thấy, không chạm xuyên lưng và thành tủ', async ({ page }) => {
   await studio(page)

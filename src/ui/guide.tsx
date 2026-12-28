@@ -20,7 +20,7 @@ export function Sample({ level, board, onClose }: { level: number; board: Board;
         const n = board.slice(k * CAP, k * CAP + CAP).filter((x) => x !== null).length, all = g.target.slice(k * CAP, k * CAP + CAP)
         return (
           <div key={k} className="studioSample">
-            {bays > 1 && <h3>{n === all.length ? '☑' : '☐'} Khoang {BAY_NAMES[k]} · đã xếp {n}/{all.length}</h3>}
+            {bays > 1 && <h3>Khoang {BAY_NAMES[k]} · đã đặt {n}/{all.length}</h3>}
             <div className="flat">{all.map((id, i) => <span key={i} title={g.label(id)}><Thumb model={id} size={0.58} /><small>{g.label(id)}</small></span>)}</div>
           </div>
         )
@@ -34,7 +34,9 @@ export function HowTo({ onClose, race }: { onClose: () => void; race?: boolean }
     <Dialog title="Cách xếp" onClose={onClose}>
       <div className="demoShelf" aria-hidden="true"><i /><i /><i /><span><Thumb model={modelOf(0, 21)} size={0.8} /></span></div>
       <ul className="tips">
-        <li>Kéo món từ giỏ lên tủ, hoặc chạm món rồi chạm vị trí.</li>
+        <li>Kéo thẳng món từ giỏ lên tủ, hoặc chạm món rồi chạm vị trí.</li>
+        <li>Bảng Mẫu luôn nằm cạnh tủ. Vuốt trên bảng để đổi tầng, chạm hình để phóng to.</li>
+        <li>Vuốt dải “Trang” dưới tủ để xem thêm đồ. Chạm một món rồi bấm 🔍 để soi mọi mặt.</li>
         <li>Món nào cũng nhấc lại được. Thả lên món khác để đổi chỗ, kéo về giỏ để cất.</li>
         <li>Kéo nền để dời khung nhìn, chụm hai ngón hoặc chạm hai lần để phóng to.</li>
         <li>Giữ món sát mép tủ một chút để sang khoang bên cạnh.</li>

@@ -1,4 +1,5 @@
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
+import { page as turnTo } from './tools'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
 import { ZONES, type ZoneId } from '../shared/market'
@@ -54,12 +55,12 @@ function solution(level: number) {
   // Mẫu nào khớp ít ô nhất xếp trước cũng không cần: mỗi nhóm có đúng bằng số ô.
   return g.bag.map((id) => { const i = board.findIndex((v, i) => !v && g.fits(i, id)); board[i] = id; return { id, i } })
 }
-async function put(p: Page, s: { id: string; i: number }) { await good(p, s.id).click(); await p.locator(`.flat [data-i="${s.i}"]`).click(); await expect(p.locator(`.flat [data-i="${s.i}"] ${art}`)).toBeVisible() }
+async function put(p: Page, s: { id: string; i: number }) { await (await turnTo(p, s.id)).click(); await p.locator(`.flat [data-i="${s.i}"]`).click(); await expect(p.locator(`.flat [data-i="${s.i}"] ${art}`)).toBeVisible() }
 const art = ':is(svg, img)'
 const board = (p: Page) => p.locator('.flat [data-i]').evaluateAll((l) => l.map((x) => x.getAttribute('title')))
 const spot = (p: Page, i: number) => p.locator('canvas').evaluate((c, i) => { const at = (c as unknown as { locate: (i: number) => { x: number; y: number } | null }).locate(i), r = c.getBoundingClientRect(); return at && { x: at.x + r.x, y: at.y + r.y } }, i)
 async function drag(p: Page, id: string, i: number) {
-  await good(p, id).scrollIntoViewIfNeeded()
+  await turnTo(p, id)
   const a = (await good(p, id).boundingBox())!, to = (await spot(p, i))!
   await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down()
   await p.mouse.move(a.x + a.width / 2 - 15, a.y - 20, { steps: 3 })
@@ -91,12 +92,12 @@ test('kệ chung 3D: kéo, chạm, dấu chân bạn chơi, thắng rồi chơi 
   await drag(a, s[0].id, s[0].i)
   await count(a, '1/12'); await count(b, '1/12')
   await expect(b.locator('.pawmark')).toBeVisible()
-  await good(b, s[1].id).click()
+  await (await turnTo(b, s[1].id)).click()
   const at = (await spot(b, s[1].i))!
   await b.mouse.click(at.x, at.y)
   await expect(a.locator('.sayline small')).toContainText('2/12')
   // Đặt sai vẫn được, không lời nào nói ô đó cần gì. Người kia Kiểm tra thì cả hai chỉ thấy tổng số.
-  await good(b, s[2].id).click()
+  await (await turnTo(b, s[2].id)).click()
   const wrong = puzzle(1).target.findIndex((_, i) => !puzzle(1).fits(i, s[2].id) && i !== s[0].i && i !== s[1].i), no = (await spot(b, wrong))!
   await b.mouse.click(no.x, no.y)
   await count(a, '3/12')
@@ -129,7 +130,7 @@ test('bốn bạn trang trí tủ XXL 144 ô: tranh ô, đổi chỗ, cất, ch�
   await Promise.all(pages.map(grid))
   const ids = [...COSMETIC.keys()]
   // Cả bốn cùng nhắm một ô.
-  await Promise.all(pages.map((p, n) => good(p, ids[n]).click()))
+  await Promise.all(pages.map(async (p, n) => (await turnTo(p, ids[n])).click()))
   await Promise.all(pages.map((p) => p.locator('.flat [data-i="40"]').click()))
   for (const p of pages) await expect(p.locator('.sayline small')).toContainText('1/144')
   await Promise.all(pages.map(async (p, n) => { for (let k = 0; k < 5; k++) await put(p, { id: ids[10 + n * 6 + k], i: n * 6 + k }) }))
@@ -180,7 +181,7 @@ test('đua 90 giây: Kiểm tra đúng thì sang kệ mới, giữ điểm; tả
   await join(b, await create(a, 'Mây'), 'Bông')
   await start([a, b], 'blitz')
   await grid(a)
-  for (const x of solution(1)) { await good(a, x.id).click(); await a.locator(`.flat [data-i="${x.i}"]`).click() }
+  for (const x of solution(1)) { await (await turnTo(a, x.id)).click(); await a.locator(`.flat [data-i="${x.i}"]`).click() }
   await count(a, '12/12')
   await expect(b.locator('.rivals li').first()).toContainText('★0 +12')
   await check(a)
@@ -200,14 +201,14 @@ test('Wi-Fi chậm rồi đứt: hiện món ngay, nối lại không đặt tr�
     await start([a, b], 'coop')
     await grid(a); await grid(b)
     const s = solution(1)
-    await good(b, s[0].id).click(); await b.locator(`.flat [data-i="${s[0].i}"]`).click()
+    await (await turnTo(b, s[0].id)).click(); await b.locator(`.flat [data-i="${s[0].i}"]`).click()
     // Khứ hồi ít nhất 240 ms, nhưng món phải hiện ngay ở trạng thái chờ.
     await expect(b.locator(`.flat [data-i="${s[0].i}"][data-wait]`)).toBeVisible({ timeout: 200 })
     await expect(b.locator('.flat [data-wait]')).toHaveCount(0)
     net.cut()
     await expect(b.locator('.netline')).toBeVisible()
     await expect(a.locator('.rivals li[data-off]')).toBeVisible()
-    await good(b, s[1].id).click(); await b.locator(`.flat [data-i="${s[1].i}"]`).click()
+    await (await turnTo(b, s[1].id)).click(); await b.locator(`.flat [data-i="${s[1].i}"]`).click()
     await expect(b.locator(`.flat [data-i="${s[1].i}"][data-wait]`)).toBeVisible()
     await put(a, s[2])
     net.heal()
@@ -223,7 +224,7 @@ test('xoay máy, mất WebGL, chủ phòng rời: vẫn ở nguyên trong ván',
   await join(b, await create(a, 'Chủ'), 'Khách')
   await start([a, b], 'coop', { size: 2, level: 40 })
   const s = solution(40)
-  await good(b, s[0].id).click()
+  await (await turnTo(b, s[0].id)).click()
   await b.getByRole('button', { name: /Khoang Tim/ }).click()
   await b.setViewportSize({ width: 1180, height: 746 })
   await expect(b.getByRole('button', { name: /Khoang Tim/ })).toHaveAttribute('aria-pressed', 'true')
@@ -238,7 +239,7 @@ test('xoay máy, mất WebGL, chủ phòng rời: vẫn ở nguyên trong ván',
   await expect(b.getByRole('button', { name: 'Kết thúc ván' })).toBeVisible()
 })
 
-test('mọi ô bấm được trên 3D, mèo không che, không tràn ngang, nút đủ 44 px', async ({ browser }) => {
+test('mọi ô bấm được trên 3D, mèo không che, không tràn ngang, nút đủ 44 px, máy thấp vẫn thấy đủ tầng', async ({ browser }) => {
   const a = await player(browser), b = await player(browser, 'ipad')
   await join(b, await create(a, 'Mây'), 'Bông')
   await fit(a, 'phòng chờ')
@@ -251,7 +252,9 @@ test('mọi ô bấm được trên 3D, mèo không che, không tràn ngang, nú
       const k = c as unknown as { locate: (i: number) => { x: number; y: number } }, r = c.getBoundingClientRect(), out: string[] = []
       for (let i = 0; i < 24; i++) { const p = k.locate(i), x = r.x + p.x, y = r.y + p.y; if (y < r.bottom - 4 && document.elementFromPoint(x, y) !== c) out.push(`${i}: ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 60) ?? 'ngoài màn'}`) }
       const size = k.locate(1).x - k.locate(0).x
-      if (size < 43.5) out.push(`ô rộng ${size}`)
+      // Máy thấp được thu ô xuống 35 px bề ngang, chỉ khi nhờ vậy mà thấy đủ mọi tầng; bề cao ô vẫn trên 55 px.
+      const tall = k.locate(6).y - k.locate(0).y
+      if (size < 34.5 || tall < 55 || (size < 43.5 && k.locate(23).y > r.height - 4)) out.push(`ô ${size} × ${tall}`)
       // Chỉ màn hình rất thấp mới cần kéo nền để thấy tầng cuối.
       if (innerHeight > 600 && k.locate(23).y > r.height - 4) out.push('tầng cuối nằm ngoài khung')
       return out
@@ -267,8 +270,9 @@ test('mọi ô bấm được trên 3D, mèo không che, không tràn ngang, nú
 })
 async function fit(p: Page, where: string) {
   expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBeLessThanOrEqual(0)
-  const small = await p.evaluate(() => [...document.querySelectorAll('button, select, input:not([type=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 43.5 || r.height < 43.5) }).map((e) => e.outerHTML.slice(0, 90)))
-  expect(small, where).toEqual([])
+  // Giỏ chia lại cột ở nhịp vẽ kế tiếp sau khi xoay máy.
+  const small = () => p.evaluate(() => [...document.querySelectorAll('button, select, input:not([type=radio])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 43.5 || r.height < 43.5) }).map((e) => e.outerHTML.slice(0, 90)))
+  await expect.poll(small, { message: where }).toEqual([])
 }
 
 // ───── Đi chợ

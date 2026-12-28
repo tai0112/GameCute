@@ -125,8 +125,11 @@ function createWorld() {
     let span = two ? Math.max((BAY * 2 + 0.42) / 0.97 / a, Math.min(tall, orbit.H / 52), shelf) : Math.max(tall, (BAY + 0.42) / 0.95 / a)
     // Màn rất thấp: phóng sẵn để mỗi ô vẫn đủ 44 px cho ngón tay, xem các tầng khác bằng cách kéo hai ngón.
     const cell = Math.min(...frame.plan.lines.flat().map((n) => INSIDE / n), 1)
-    span = Math.min(span, Math.max(4.2, (cell * orbit.H) / 44))
-    return { ...keep, x, y: frame.top + crest + 0.12 - span / 2, z: 0, span }
+    // Nếu thu vừa cả tủ mà mỗi ô vẫn từ 35 px thì ưu tiên thấy đủ các tầng, để kéo một mạch tới tầng nào cũng được.
+    span = Math.min(span, Math.max(4.2, (cell * orbit.H) / 44, (cell * orbit.H) / shelf >= 35 ? shelf : 0))
+    // Màn dọc thừa chiều cao thì hạ tủ xuống gần ngón cái, thay vì dồn khoảng trống hết xuống dưới.
+    const spare = Math.max(0, span - (frame.top + crest - bottom + 1.6))
+    return { ...keep, x, y: frame.top + crest + 0.12 - span / 2 + spare * 0.5, z: 0, span }
   }
   function limits(mode: Mode) { const [a, b] = PITCH[mode]; orbit.low = deg(a); orbit.high = deg(b); const f = fit(mode).span; orbit.near = Math.min(f, f / 2.5); orbit.far = mode === 'tu' ? Math.max(f * 1.6, (frame.width + 0.8) / aspect()) : f * 1.6 }
   function clampAim() {
@@ -185,7 +188,8 @@ function createWorld() {
       }
       for (const x of things.values()) {
         if (x === hand || !x.spot) continue
-        const n = x.now, q = shapeOf(x.model), hw = Math.max(0.24, (q.w * n.s) / 2), hd = Math.max(0.12, (q.d * n.s) / 2), c = Math.abs(Math.cos(n.r)), e = Math.abs(Math.sin(n.r)), w = hw * c + hd * e, z = hd * c + hw * e, t = hitBox(o, d, [n.x - w, n.y - 0.02, n.z - z], [n.x + w, n.y + Math.max(0.4, q.h * n.s), n.z + z])
+        // Món đang bay tới chỗ của nó thì tính theo chỗ sẽ đứng, để không che các ô nó bay ngang qua.
+        const n = x.move === 'arc' || x.move === 'drop' || x.move === 'home' ? x.spot : x.now, q = shapeOf(x.model), hw = Math.max(0.24, (q.w * n.s) / 2), hd = Math.max(0.12, (q.d * n.s) / 2), c = Math.abs(Math.cos(n.r)), e = Math.abs(Math.sin(n.r)), w = hw * c + hd * e, z = hd * c + hw * e, t = hitBox(o, d, [n.x - w, n.y - 0.02, n.z - z], [n.x + w, n.y + Math.max(0.4, q.h * n.s), n.z + z])
         offer(t === null ? null : t - 0.01, { t: 'item', id: x.id })
       }
     }
@@ -209,7 +213,7 @@ function createWorld() {
   }
   /** Chỗ nằm ngay dưới món đang cầm, theo đúng điều mắt nhìn thấy. Nhìn từ sau hoặc sát cạnh thì không có. */
   function target(): { spot: Spot; goal: Goal } | null {
-    if (!hand || !view || handAt.out || !inMap(handAt.x, handAt.y - handAt.lift * 0.5)) return null
+    if (!hand || !view || handAt.out || !inMap(handAt.x, handAt.y - handAt.lift)) return null
     const n = hand.now, out = orbit.out(), d: V3 = [-out[0], -out[1], -out[2]], o: V3 = [n.x + out[0] * 60, n.y + out[1] * 60, n.z + out[2] * 60]
     if (frame.plan.loose) {
       const sticker = hand.model.startsWith('st:'), back = sticker && d[2] > 0.1, z = back ? BACK - 0.1 : sticker ? 0.76 : 0
@@ -314,7 +318,9 @@ function createWorld() {
       if (move(p, !holds && hides(x, bottom, z, (p.hi[0] - p.lo[0]) / 2, p.hi[1] - p.lo[1]) ? 0.03 : 1)) changed = true
     }
     if (changed) h.draw()
-    const d = { k: dollK }; move(d, hides(h.doll.x, bottom, h.doll.z, 0.7, 5) ? 0 : 1); dollK = d.k
+    // Nhìn gần tủ thì Mây hoặc đứng trọn trong khung, hoặc ra hẳn ngoài; không để mép màn hình cắt ngang người.
+    const px = orbit.project([h.doll.x, bottom + 2.5, h.doll.z]).x, half = (1.15 * orbit.H) / orbit.now.span, cut = m === 'tu' && !all && !view!.whole && (px - half < 0 || px + half > orbit.W)
+    const d = { k: dollK }; move(d, cut || hides(h.doll.x, bottom, h.doll.z, 0.7, 5) ? 0 : 1); dollK = d.k
     // Nhìn gần mèo mà tủ chắn giữa thì cất tủ đi.
     const c = { k: closetK }; closetK = m === 'may' ? 0 : m === 'meo' && hitBox([cat.x, bottom + 0.8, cat.z], o, [-hw - 0.8, bottom, BACK - 0.6], [hw + 0.8, frame.top + 1, 1]) !== null ? 0 : 1
     if (c.k !== closetK) run = true

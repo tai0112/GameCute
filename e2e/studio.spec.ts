@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { puzzle } from '../src/engine/studio'
-import { at, canvas, settle, where } from './tools'
+import { at, canvas, settle, where, more, page as turnTo } from './tools'
 
 test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất rồi nhập bản lưu', async ({ page }) => {
   await page.goto('/')
@@ -19,20 +19,20 @@ test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất r�
   await page.mouse.up()
   await page.getByRole('button', { name: 'Xong' }).click(); await settle(page)
   expect(await where(page)).toEqual(view)
-  await page.getByText('Tự do', { exact: true }).click()
+  await more(page, 'Tự do')
   await page.getByLabel('Cỡ phòng').selectOption('3')
   if (!(await page.locator('.flat').isVisible())) { await page.getByLabel('Khung nhìn').click(); await page.getByText('Lưới', { exact: true }).click() }
   await page.locator('.goods3 button').first().click()
   await page.getByLabel('Ô 72', { exact: true }).click()
   await page.getByLabel('Cỡ phòng').selectOption('1')
-  const count = page.locator('.studio strong')
+  const count = page.locator('.tally')
   await expect(count).toContainText('0/24')
-  await page.getByText('Thử thách', { exact: true }).click()
+  await more(page, 'Thử thách')
   // Màn 1 xếp theo màu: đổi thứ tự hai món cùng màu vẫn đúng.
   const g = puzzle(1), used = new Set<number>()
   for (const model of [...g.bag].reverse()) {
     const i = g.target.findIndex((_, i) => !used.has(i) && g.fits(i, model)); used.add(i)
-    await page.locator(`.goods3 [data-model="${model}"]`).click()
+    await (await turnTo(page, model)).click()
     await page.locator(`.flat [data-i="${i}"]`).click()
   }
   await expect(count).toContainText('12/12')
@@ -53,7 +53,7 @@ test('Phòng 3D giữ tim, đồ và tiến độ sau khi tải lại, xuất r�
   await page.getByRole('button', { name: 'Thay bằng bản lưu' }).click()
   await page.goto('/#/studio')
   await expect(count).toContainText('12/12')
-  await page.getByText('Tự do', { exact: true }).click()
+  await more(page, 'Tự do')
   await page.getByLabel('Cỡ phòng').selectOption('3')
   await expect(count).toContainText('1/72')
 })

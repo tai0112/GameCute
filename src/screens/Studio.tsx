@@ -5,6 +5,8 @@ import type { Action } from '../../shared/protocol'
 import { apply, inverse, judge } from '../../shared/table'
 import { getSave, go, update, useSave } from '../ui/store'
 import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
+import { More } from '../ui/More'
+import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
 import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
 import { play } from '../ui/audio'
@@ -61,13 +63,13 @@ export default function Studio() {
     stage.current?.bay(Math.floor(i / CAP)); point(i); say(`${COSMETIC.get(model)!.name} hợp với vị trí đang sáng.`)
   }
   const table = useBoard(level, board, act)
-  const title = done ? 'Tủ xinh quá! Bạn đã hoàn thành màn này.' : msg || (model ? COSMETIC.get(model)!.name + (g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : '') : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : 'Chọn một món để bắt đầu')
+  const title = done ? 'Tủ xinh quá! Bạn đã hoàn thành màn này.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : free ? 'Bày thế nào cũng được' : 'Xếp theo bảng Mẫu nhé')
+  const sheet3 = useMemo(() => (level ? studioSheet(level, RULE_TEXT[puzzle(level).rule]) : null), [level])
   const next = () => save({ level: s.level === MAX || s.level === LAST ? 1 : s.level + 1 })
   return (
     <main className="studio solo">
       <header>
         <button onClick={() => go('')} aria-label="Về phòng">‹</button>
-        <div className="seg2"><button aria-pressed={!free} onClick={() => setFree(false)}>Thử thách</button><button aria-pressed={free} onClick={() => setFree(true)}>Tự do</button></div>
         {free ? (
           <select aria-label="Cỡ phòng" value={s.size} onChange={(e) => save({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select>
         ) : (
@@ -77,14 +79,20 @@ export default function Studio() {
             ))}
           </select>
         )}
-        <span className="hearts" aria-label={`Mochi đã tặng ${s.hearts} tim`}>♥ {s.hearts}</span>
+        <strong className="tally" aria-label={`Đã đặt ${count} trên ${cells}`}>{count}/{cells}</strong>
+        <More>
+          <div className="seg2"><button aria-pressed={!free} onClick={() => setFree(false)}>Thử thách</button><button aria-pressed={free} onClick={() => setFree(true)}>Tự do</button></div>
+          <button onClick={() => setSheet('howto')}>Cách xếp</button>
+          <span className="hearts" aria-label={`Mochi đã tặng ${s.hearts} tim`}>♥ {s.hearts}</span>
+        </More>
       </header>
       <Stage
         api={stage} plan={plan} {...table} epoch={`${level}:${cells}:${round}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={done}
+        sample={sheet3 ? (v) => <Pinned sheet={sheet3} v={v} id={`${level}`} onBig={() => setSheet('sample')} /> : undefined}
         hint={hint} calm={settings.calm} flat={flat} onFlat={setFlat}
         line={
           <section className="sayline">
-            <span aria-live="polite"><small>{free ? 'Phòng của Mây' : g!.rule} · <strong>{count}/{cells}</strong></small><b>{title}</b></span>
+            <span aria-live="polite"><small>{free ? 'Phòng của Mây' : g!.rule}</small><b>{title}</b></span>
             {!done && <button aria-label="Hoàn tác" disabled={!past.length} onClick={undo}>↶</button>}
             {!done && now?.from != null && <button onClick={() => { act({ kind: 'store', item: now.id, from: now.from! }); hold(null) }}>Cất đi</button>}
             {!done && !free && now?.from == null && <button onClick={help}>Gợi ý</button>}
@@ -97,9 +105,7 @@ export default function Studio() {
             <button aria-pressed="true" onClick={next}>{s.level === MAX || s.level === LAST ? 'Về màn 1' : 'Màn tiếp theo'}</button>
           </footer>
         ) : undefined}
-      >
-        <div className="corner">{!free && <button onClick={() => setSheet('sample')}>Xem mẫu</button>}<button aria-label="Cách xếp" onClick={() => setSheet('howto')}>?</button></div>
-      </Stage>
+      />
       {sheet === 'sample' && g && <Sample level={level} board={board} onClose={() => setSheet(null)} />}
       {sheet === 'howto' && <HowTo onClose={() => { setSheet(null); try { localStorage.setItem(SEEN, '1') } catch { /* Lần sau hiện lại cũng không sao. */ } }} />}
     </main>

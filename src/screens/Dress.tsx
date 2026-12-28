@@ -9,6 +9,7 @@ import { uid, type Backdrop } from '../engine/save'
 import { play } from '../ui/audio'
 import { Btn, Dialog, Icon, keepPhoto, PhotoDialog, RewardList, snapNow, useSnap } from '../ui/common'
 import { decorItems, decorPlan } from '../engine/decor'
+import { useTaste } from '../ui/Pinned'
 import { Scene } from '../ui/Scene'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
 
@@ -16,7 +17,7 @@ const sorted = (o: Outfit) => Object.entries(o).filter((x) => x[1]).sort()
 
 /** Phối tự do khi không có `invite`; có `invite` thì mượn được cả kho đồ. */
 export function Dress({ invite }: { invite?: Invite }) {
-  const s = useSave()
+  const s = useSave(), [taste, setTaste] = useTaste()
   const owned = useOwned()
   const [slot, setSlot] = useState<Slot | 'bo'>(invite ? 'dress' : 'bo')
   const [open, setOpen] = useState<'photo' | 'saved' | 'back' | null>(null)
@@ -42,6 +43,7 @@ export function Dress({ invite }: { invite?: Invite }) {
       <header className="bar"><Btn icon="back" label={invite ? 'Các thư mời' : 'Về phòng'} bare onClick={() => go(invite ? 'thu-moi' : '')} /><h1>{invite ? invite.title : 'Tủ đồ của Mây'}</h1>{!invite && <Btn label="Thư mời" kind="soft" onClick={() => go('thu-moi')} />}</header>
       <div className="model">
         {flat ? <PrincessPicture outfit={outfit} backdrop={s.backdrop} /> : <Scene base="may" plain label="Công chúa Mây 3D. Kéo trên người để xoay Mây, kéo nền để xoay cảnh." calm={s.settings.calm} onFail={() => setFlat(true)} show={{ plan, items, epoch: `nha:${shelf?.id}`, outfit, pose: 0, set: s.backdrop }} />}
+        {invite && <div className="wishpin" data-shut={taste.shut || undefined}><button type="button" aria-expanded={!taste.shut} onClick={() => setTaste({ shut: !taste.shut })}>Yêu cầu · {invite.conditions.filter((c) => meets(outfit, c)).length}/{invite.conditions.length}</button>{!taste.shut && <ul>{invite.conditions.map((c) => { const ok = meets(outfit, c); return <li key={c.text} className={ok ? 'ok' : ''}><i>{ok && <Icon name="check" />}</i>{c.text}<span className="sr">{ok ? ', đã đạt' : ', chưa đạt'}</span></li> })}</ul>}</div>}
         <div className="side">
           <Btn icon="camera" label="Chụp ảnh" bare onClick={() => { if (!flat) take(); setOpen('photo') }} />
           <Btn icon="photo" label="Đổi phông" bare onClick={() => setOpen('back')} />
@@ -49,7 +51,7 @@ export function Dress({ invite }: { invite?: Invite }) {
         </div>
       </div>
       <div className="closet">
-        {invite && <div className="wish"><p><MochiIcon /> {invite.note}</p><ul>{invite.conditions.map((c) => { const ok = meets(outfit, c); return <li key={c.text} className={ok ? 'ok' : ''}><i>{ok && <Icon name="check" />}</i>{c.text}<span className="sr">{ok ? ', đã đạt' : ', chưa đạt'}</span></li> })}</ul><Btn kind="main" label="Mây sẵn sàng rồi!" disabled={!ready} onClick={finish} /></div>}
+        {invite && <div className="wish"><p><MochiIcon /> {invite.note}</p><Btn kind="main" label="Mây sẵn sàng rồi!" disabled={!ready} onClick={finish} /></div>}
         <div className="slots" role="group" aria-label="Loại trang phục">{!invite && <button type="button" aria-pressed={slot === 'bo'} onClick={() => setSlot('bo')}>Cả bộ</button>}{(Object.keys(SLOT_NAMES) as Slot[]).map((k) => <button type="button" key={k} aria-pressed={slot === k} onClick={() => setSlot(k)}>{SLOT_NAMES[k]}</button>)}</div>
         {slot === 'bo' ? <div className="clothes sets">{LOOKS.map((l) => <button type="button" key={l.id} data-look={l.id} aria-pressed={JSON.stringify(sorted(outfit)) === JSON.stringify(sorted(l.outfit))} onClick={() => { play('place'); setOutfit({ ...l.outfit }) }}><DollShot outfit={l.outfit} backdrop={s.backdrop} /><span>{l.name}</span></button>)}</div> : <div className="clothes">
           {list.map((f) => <button type="button" key={f.id} data-wear={f.id} aria-pressed={outfit[f.slot] === f.id} onClick={() => { play('place'); setOutfit(toggleWear(outfit, f.id)) }}><WearShot id={f.id} /><span>{f.name}</span>{!owned.fashion.has(f.id) && <em title="Chỉ dùng cho thư mời này">Mượn</em>}</button>)}

@@ -37,7 +37,16 @@ export async function carry(p: Page, from: Point, to: Point, mobile: boolean) {
   for (let i = 1; i <= 10; i++) await f.move({ x: from.x + ((to.x - from.x) * Math.max(0, i - 3)) / 7, y: from.y + ((to.y + lift - from.y) * i) / 10 })
   await f.up()
 }
-export const middle = async (p: Page, model: string) => { const l = p.locator(`.goods3 [data-model="${model}"]`); await l.scrollIntoViewIfNeeded(); const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+/** Mở bảng nút phụ rồi bấm một nút trong đó. */
+export async function more(p: Page, name: string) { await p.getByLabel('Thêm', { exact: true }).click(); await p.locator('.morebox').getByText(name, { exact: true }).click() }
+/** Lật giỏ tới trang có món này. */
+export async function page(p: Page, model: string) {
+  const l = p.locator(`.goods3 [data-model="${model}"]`), next = p.getByLabel('Trang sau'), back = p.getByLabel('Trang trước')
+  await p.locator('.goods3 :is(button, p)').first().waitFor()
+  for (const way of [next, back]) while (!(await l.count()) && (await way.isEnabled())) await way.click()
+  return l
+}
+export const middle = async (p: Page, model: string) => { const l = await page(p, model), b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
 export const grid = async (p: Page) => { await p.getByLabel('Khung nhìn').click(); await p.getByRole('button', { name: 'Lưới', exact: true }).click(); await expect(p.locator('.flat')).toBeVisible() }
 /** Bản lưu đang có trên máy, đọc cả bản chờ ghi. */
 export const saved = <T,>(p: Page) => p.evaluate(async () => {

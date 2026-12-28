@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
-import { inWorld } from './tools'
+import { inWorld, more, page as turnTo } from './tools'
 import { hintCell, modelOf, puzzle } from '../src/engine/studio'
 
 const errors: string[] = []
@@ -19,7 +19,7 @@ const peek = (p: Page, id: number) => canvas(p).evaluate((c, id) => (c as unknow
 const things = (p: Page) => canvas(p).evaluate((c) => (c as unknown as Hook).stats().things)
 const good = (p: Page, model: string) => p.locator(`.goods3 [data-model="${model}"]`)
 const say = (p: Page) => p.locator('.sayline b')
-const count = (p: Page, t: string) => expect(p.locator('.sayline strong')).toHaveText(t)
+const count = (p: Page, t: string) => expect(p.locator('.tally')).toHaveText(t)
 const board = (p: Page, level: number) => p.evaluate(async (level) => {
   const old = localStorage.getItem('bbisummer-princes-pending')
   if (old) return JSON.parse(old).studio.drafts[level]
@@ -37,17 +37,17 @@ async function drag(p: Page, from: { x: number; y: number }, to: { x: number; y:
   await p.mouse.move(from.x + 2, from.y - 24, { steps: 3 }); await p.mouse.move(to.x, to.y, { steps: 8 })
   if (up) await p.mouse.up()
 }
-const middle = async (p: Page, model: string) => { await good(p, model).scrollIntoViewIfNeeded(); const b = (await good(p, model).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+const middle = async (p: Page, model: string) => { const b = (await (await turnTo(p, model)).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
 
 for (const level of [1, 5, 6, 100, 101, 106]) test(`màn ${level}: không lộ đáp án, đặt sai được, tải lại giữ nguyên, Kiểm tra chỉ báo số`, async ({ page }) => {
   await open(page, level)
   const g = puzzle(level), n = g.target.length
   await expect(page.locator('.goods3 [aria-pressed=true]')).toHaveCount(0)
   const id = 0, model = modelOf(level, id), wrong = g.target.findIndex((_, i) => i < 24 && !g.fits(i, model)), shot = () => canvas(page).evaluate((c) => (c as unknown as Hook).stats().things)
-  await good(page, model).click()
+  await (await turnTo(page, model)).click()
   // Chọn món không làm hiện vị trí, tên khoang hay dấu sao nào.
   await expect(say(page)).toContainText(COSMETIC.get(model)!.name)
-  await expect(say(page)).not.toContainText(/tầng|vị trí|ô /i)
+  await expect(say(page)).not.toContainText(/tầng \d|vị trí|ô \d/i)
   await expect(page.getByText('✦')).toHaveCount(0)
   expect(await shot()).toBe(0)
   const at = await spot(page, wrong)
@@ -66,7 +66,7 @@ for (const level of [1, 5, 6, 100, 101, 106]) test(`màn ${level}: không lộ �
   await page.getByRole('button', { name: 'Gợi ý' }).click()
   await expect(say(page)).toContainText('Mỗi vị trí cần')
   const other = modelOf(level, 1)
-  await good(page, other).click()
+  await (await turnTo(page, other)).click()
   await page.getByRole('button', { name: 'Gợi ý' }).click()
   await expect(say(page)).toContainText('vị trí đang sáng')
   await expect(say(page)).not.toContainText('đang sáng', { timeout: 3000 })
@@ -105,7 +105,7 @@ test('cùng một món: lên tủ, nhấc lại 10 lần, qua tầng, đổi ch�
   await page.mouse.click(here.x, here.y); await expect.poll(async () => (await peek(page, id))!.move).toBe('still')
   // Đổi chỗ với món khác.
   const second = all.findIndex((m, i) => i > 0 && m !== model)
-  await good(page, all[second]).click()
+  await (await turnTo(page, all[second])).click()
   const free = await spot(page, 9); await page.mouse.click(free.x, free.y); await count(page, '2/96')
   const id2 = (await board(page, 101))[9]!
   await page.waitForTimeout(500)
@@ -141,7 +141,7 @@ test('hai bản sao cùng mẫu không lẫn vào nhau', async ({ page }) => {
   await open(page, 101)
   const bag = puzzle(101).bag, a = bag.findIndex((m, i) => bag.indexOf(m, i + 1) > 0), b = bag.indexOf(bag[a], a + 1), rest = bag.map((_, i) => i).filter((i) => bag[i] === bag[a])
   expect(b).toBeGreaterThan(a)
-  for (const cell of [0, 1]) { await good(page, bag[a]).click(); const q = await spot(page, cell); await page.mouse.click(q.x, q.y); await page.waitForTimeout(400)
+  for (const cell of [0, 1]) { await (await turnTo(page, bag[a])).click(); const q = await spot(page, cell); await page.mouse.click(q.x, q.y); await page.waitForTimeout(400)
     if (cell) continue
     // Nhấc bản trên tủ thì ảnh bản còn lại trong giỏ vẫn hiện.
     const h = await spot(page, 0); await page.mouse.move(h.x, h.y); await page.mouse.down(); await page.mouse.move(h.x + 30, h.y + 6, { steps: 4 })
@@ -164,12 +164,12 @@ test('chạm đúng món ở bốn góc: vừa khung, phóng 2,5 lần, góc ngh
       const q = await spot(page, i)
       const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, q)
       expect(hit, `${name}: ô ${i} bị che ở ${JSON.stringify(q)}`).toBe('CANVAS')
-      const before = await page.locator('.sayline strong').textContent()
+      const before = await page.locator('.tally').textContent()
       await page.locator('.goods3 button').first().click()
       await page.mouse.click(q.x, q.y)
       await expect.poll(async () => (await board(page, 101))?.[i] ?? null, { message: `${name}: ô ${i}` }).not.toBeNull()
       await page.getByLabel('Hoàn tác').click()
-      await expect(page.locator('.sayline strong')).toHaveText(before!)
+      await expect(page.locator('.tally')).toHaveText(before!)
       await page.waitForTimeout(330)
     }
   }
@@ -179,7 +179,7 @@ test('chạm đúng món ở bốn góc: vừa khung, phóng 2,5 lần, góc ngh
   // Nghiêng 45° về bên trái thì thành tủ che cột trái, nên chỉ chạm các cột còn thấy.
   await corners('nghiêng', [2, 5, 20, 23])
   await tool('Khung nhìn'); await tool('Toàn màn hình tủ'); await tool('Khung nhìn'); await page.waitForTimeout(500)
-  await expect(page.locator('.studio header')).toBeHidden()
+  await expect(page.locator('.studio > header')).toBeHidden()
   await corners('toàn màn hình', [2, 5, 20, 23])
   const v = page.viewportSize()!
   await page.setViewportSize({ width: v.height, height: v.width }); await page.waitForTimeout(600)
@@ -200,7 +200,7 @@ test('chạm đúng món ở bốn góc: vừa khung, phóng 2,5 lần, góc ngh
 
 test('cỡ tủ XXL thu nhỏ rồi mở lại không mất đồ, kể cả sau khi tải lại', async ({ page }) => {
   await page.goto('/#/studio')
-  await page.getByText('Tự do', { exact: true }).click()
+  await more(page, 'Tự do')
   await page.getByLabel('Cỡ phòng').selectOption('5')
   await page.waitForTimeout(500)
   await page.getByRole('button', { name: /Khoang Mây/ }).click(); await page.waitForTimeout(600)
@@ -209,6 +209,6 @@ test('cỡ tủ XXL thu nhỏ rồi mở lại không mất đồ, kể cả sau
   await count(page, '1/144')
   await page.getByLabel('Cỡ phòng').selectOption('1'); await count(page, '0/24')
   await page.reload()
-  await page.getByText('Tự do', { exact: true }).click(); await count(page, '0/24')
+  await more(page, 'Tự do'); await count(page, '0/24')
   await page.getByLabel('Cỡ phòng').selectOption('5'); await count(page, '1/144')
 })

@@ -72,7 +72,8 @@ export function doorAt(plan: Plan, name: string): V3 {
   const f = new Frame(plan), hw = f.width / 2, y = floorOf(f), at: Record<string, V3> = { guong: [-(hw + 3.7) + 1.1, y + 1.2, 3.1], 'tu-ao': [-hw - 1.85, y + 5.2, 0.95], album: [hw + 1.4, y + 0.7, 5.6], tu: [-0.8, y + 0.95, 1] }
   return at[name]
 }
-export const chestOf = (f: Frame) => (f.rows < 3 ? 2 : 1)
+/** Chân tủ một lớp ngăn kéo, để tầng nhận đồ là phần lớn nhất kể cả ở màn ít món. */
+export const chestOf = (_: Frame) => 1
 /** Độ cao mặt sàn; sàn nằm dưới chân tủ. */
 export const floorOf = (f: Frame) => -SHELF - CHEST * chestOf(f) - 0.2
 /** Phòng búp bê không mái. Mỗi bức tường và món nội thất có khớp riêng ở sàn nên thứ nào chắn mắt thì hạ xuống. */

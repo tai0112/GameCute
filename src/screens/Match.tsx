@@ -7,6 +7,7 @@ import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
 import { Confirm } from '../ui/common'
 import { HowTo, RULE_TEXT, Sample } from '../ui/guide'
+import { Pinned, studioSheet } from '../ui/Pinned'
 import { studioPlan } from '../engine/plan'
 import { world } from '../art/world'
 import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stage'
@@ -83,7 +84,8 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   useEffect(() => { if (s.pets && !flat) world().cheer() }, [s.pets])
   const love = () => { net.love(); play('tap') }
   const total = board.length, count = placed(view.table), checking = s.pending.some((p) => p.op.act.kind === 'check')
-  const line = done && !m.result ? 'Bạn về đích rồi! Đợi các bạn nhé.' : msg || (model ? COSMETIC.get(model)!.name + (g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : '') : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : 'Chọn một món để bắt đầu')
+  const line = done && !m.result ? 'Bạn về đích rồi! Đợi các bạn nhé.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : g ? 'Xếp theo bảng Mẫu nhé' : 'Bày thế nào cũng được')
+  const mau = useMemo(() => (level ? studioSheet(level, RULE_TEXT[puzzle(level).rule]) : null), [level])
   return (
     <main className="studio net" data-mode={m.mode}>
       <header>
@@ -93,6 +95,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
       </header>
       <Stage
         api={stage} plan={plan} {...table} still epoch={`${m.id}:${s.epoch}`} held={now} onHeld={(h) => { hold(h); if (h) { say(''); point(null) } }} locked={locked}
+        sample={mau ? (v) => <Pinned sheet={mau} v={v} id={`${m.id}:${m.round}`} onBig={() => setSheet('sample')} /> : undefined}
         hint={hint} wait={view.wait} calm={settings.calm} light={light} flat={flat} onFlat={setFlat} onReady={() => setReady(key)} empty={m.result ? <p>Ván đã kết thúc.</p> : undefined}
         line={
           <section className="sayline">
@@ -106,7 +109,6 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
         }
       >
         <div className="corner">
-          {g && <button onClick={() => setSheet('sample')}>Xem mẫu</button>}
           <button aria-label="Gửi tim cho cả phòng" onClick={love}>♥</button>
           <button aria-label="Tùy chọn và số đo" onClick={() => setSheet('stats')}>⋯</button>
         </div>

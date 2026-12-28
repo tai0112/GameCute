@@ -11,6 +11,7 @@ import { cells, check, compartmentLabel, hint, pieces, type Placement } from '..
 import { play } from '../ui/audio'
 import { Btn, Dialog, keepPhoto, RewardList, snapNow } from '../ui/common'
 import { Stage, type Good, type Held, type Target } from '../ui/Stage'
+import { levelSheet, Pinned } from '../ui/Pinned'
 import { getSave, go, update, useSave } from '../ui/store'
 import { levelLayout } from './Levels'
 import './studio.css'
@@ -30,7 +31,7 @@ export function Play({ id }: { id: number }) {
   const [sample, setSample] = useState(false), [flat, setFlat] = useState(false)
   const [win, setWin] = useState<{ first: boolean } | null>(null)
   const [locked, setLocked] = useState(false)
-  const rows = level.solution.length
+  const rows = level.solution.length, sheet = useMemo(() => levelSheet(level), [level])
 
   // Mã số của món là thứ tự trong danh sách bản sao, nên hai món cùng mẫu vẫn là hai món khác nhau.
   const cellNo = useMemo(() => new Map(all.map((c, i) => [c.id, i])), [all])
@@ -91,22 +92,23 @@ export function Play({ id }: { id: number }) {
       <header>
         <Btn icon="back" label="Chọn màn" bare onClick={() => go('man')} />
         <h1><small>Màn {String(id).padStart(2, '0')}</small> {level.title}</h1>
-        {guide && <Btn icon="photo" label="Xem mẫu" onClick={() => setSample(true)} />}
-        <Btn icon="undo" label="Hoàn tác" bare disabled={locked || !past.length} onClick={undo} />
-        <Btn icon="hint" label="Gợi ý" bare disabled={locked} onClick={askHint} />
+        <strong className="tally" aria-label={`Đã đặt ${items.length} trên ${all.length}`}>{items.length}/{all.length}</strong>
       </header>
       <Stage plan={plan} items={items} goods={goods} epoch={`man:${id}`} held={held} onHeld={hold} modelOf={(n) => list[n].model} nameOf={nameOf} send={send} locked={locked} hint={glow ? cellNo.get(glow)! : null} calm={save.settings.calm} flat={flat} onFlat={setFlat} pins={pins}
+        sample={(v) => <Pinned sheet={sheet} v={v} id={`man${id}`} onBig={() => setSample(true)} />}
         empty={<p className="empty">{locked ? 'Kệ xong rồi!' : 'Giỏ đã trống. Bấm Kiểm tra khi bạn thấy ổn nhé.'}</p>}
         line={
           <section className="sayline">
-            <span aria-live="polite"><small><strong>{items.length}/{all.length}</strong>{held && ` · ${nameOf(held.id)}`}</small><b>{msg}</b></span>
+            <span aria-live="polite"><small>{sheet.rule}</small><b>{held ? `${nameOf(held.id)}. Chạm chỗ trống để đặt.` : msg}</b></span>
+            <Btn icon="undo" label="Hoàn tác" bare disabled={locked || !past.length} onClick={undo} />
             {held?.from != null && <button onClick={() => send(held, 'bag')}>Cất đi</button>}
+            {held?.from == null && <Btn icon="hint" label="Gợi ý" bare disabled={locked} onClick={askHint} />}
             <button className="go" disabled={locked} onClick={finish}>Kiểm tra</button>
           </section>
         } />
-      {sample && guide && (
-        <Dialog title={guide === 'outline' ? 'Ảnh bóng mẫu' : 'Ảnh mẫu'} onClose={() => setSample(false)}>
-          <div className="photo"><PlanShot plan={plan} items={wanted} outline={guide === 'outline'} alt={guide === 'outline' ? 'Bóng các món trên kệ' : 'Ảnh mẫu của kệ'} spare={<ShelfPicture layout={levelLayout(level)} />} /></div>
+      {sample && (
+        <Dialog title={guide === 'outline' ? 'Ảnh bóng mẫu' : guide ? 'Ảnh mẫu' : 'Nhãn từng ngăn'} onClose={() => setSample(false)}>
+          {guide ? <div className="photo"><PlanShot plan={plan} items={wanted} outline={guide === 'outline'} alt={guide === 'outline' ? 'Bóng các món trên kệ' : 'Ảnh mẫu của kệ'} spare={<ShelfPicture layout={levelLayout(level)} />} /></div> : <ul className="tips">{level.rule === 'zones' && level.zones.map((z) => <li key={z.label}><b>{z.label}</b>: {z.cells.reduce((n, [, a, b]) => n + b - a + 1, 0)} chỗ, {[...new Set(z.cells.map(([r]) => `tầng ${r + 1}`))].join(' và ')}.</li>)}</ul>}
           <p>{level.note}</p>
           <div className="row end"><Btn label="Xếp thôi" kind="main" onClick={() => setSample(false)} /></div>
         </Dialog>
