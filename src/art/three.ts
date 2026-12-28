@@ -11,6 +11,9 @@ function solids(): Record<Geo, T.BufferGeometry> {
   // Đầu son vát chéo.
   for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.4) p.setY(i, 0.24 + p.getX(i) * 0.52)
   slant.computeVertexNormals()
+  // Váy và mái tròn: loe từ trên xuống, có đáy nên nhìn từ dưới không thấy rỗng.
+  const bell = new T.LatheGeometry([[0, -0.44], [0.44, -0.46], [0.5, -0.5], [0.49, -0.42], [0.42, -0.2], [0.33, 0.12], [0.24, 0.4], [0.22, 0.5], [0, 0.5]].map(([x, y]) => new T.Vector2(x, y)), 26)
+  const dome = new T.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, -0.25, 0).scale(1, 2, 1)
   const flat = (s: T.Shape, bevel: number) => {
     const g = new T.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.2, bevelSize: bevel, bevelSegments: 2, curveSegments: 9 })
     g.computeBoundingBox()
@@ -19,7 +22,7 @@ function solids(): Record<Geo, T.BufferGeometry> {
   }
   const h = new T.Shape(); h.moveTo(0, -0.45); h.bezierCurveTo(-0.75, 0.05, -0.42, 0.6, 0, 0.22); h.bezierCurveTo(0.42, 0.6, 0.75, 0.05, 0, -0.45)
   const st = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (Math.PI / 5) * i + Math.PI / 2, r = i % 2 ? 0.27 : 0.5; if (i) st.lineTo(Math.cos(a) * r, Math.sin(a) * r); else st.moveTo(Math.cos(a) * r, Math.sin(a) * r) }
-  return { ball: new T.SphereGeometry(0.5, 16, 11), bead: new T.SphereGeometry(0.5, 8, 6), box: new RoundedBoxGeometry(1, 1, 1, 2, 0.12), slab: new T.BoxGeometry(1, 1, 1), tube, cone, slant, heart: flat(h, 0.09), star: flat(st, 0.07) }
+  return { ball: new T.SphereGeometry(0.5, 16, 11), bead: new T.SphereGeometry(0.5, 8, 6), box: new RoundedBoxGeometry(1, 1, 1, 2, 0.12), slab: new T.BoxGeometry(1, 1, 1), tube, cone, slant, heart: flat(h, 0.09), star: flat(st, 0.07), pill: new T.CapsuleGeometry(0.25, 0.5, 5, 14).scale(2, 1, 2), bell, torus: new T.TorusGeometry(0.44, 0.06, 7, 26).rotateX(Math.PI / 2).scale(1, 8.3, 1), dome }
 }
 
 /**
@@ -46,7 +49,7 @@ export function paint(color?: string) {
     fragmentShader: `varying vec3 vN;varying vec3 vC;varying vec3 vAt;varying vec4 vFx;varying vec2 vMat;
       void main(){
         vec3 n=normalize(vN),v=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
-        const vec3 L=vec3(-.36,.62,.70);
+        vec3 L=normalize(vec3(-.36,.62,.70)*.45+vec3(v.x*.62-v.z*.2,.42,v.z*.62+v.x*.2)*.8);
         float d=max(dot(n,L),0.),gloss=1.-vMat.x,f=1.-max(dot(n,v),0.);
         vec3 c=vC*(mix(vec3(.66,.50,.54),vec3(.76,.74,.73),n.y*.5+.5)+vec3(.44,.42,.39)*d);
         vec3 r=reflect(-v,n);
@@ -59,7 +62,7 @@ export function paint(color?: string) {
         float q=(vAt.x-vFx.z)*.55+vAt.y-vFx.w,e=(q+.35-vFx.y*2.3)*6.;
         c+=vec3(1.,.98,.94)*exp(-e*e)*step(.001,vFx.y)*.6;
         gl_FragColor=vec4(c,1.);
-        #include <colorspace_fragment>
+        gl_FragColor.rgb=mix(gl_FragColor.rgb*12.92,1.055*pow(max(gl_FragColor.rgb,vec3(0.)),vec3(.41666))-.055,step(.0031308,gl_FragColor.rgb));
       }`,
   })
 }
@@ -123,7 +126,7 @@ export class Soft {
         else if(vS.y<2.5)a=pow(max(0.,vUv.y*.5+.5),2.2)*smoothstep(1.,.8,abs(vUv.x));
         else a=smoothstep(1.,.94,d)*smoothstep(.78,.86,d);
         gl_FragColor=vec4(vC,a*vS.x);
-        #include <colorspace_fragment>
+        gl_FragColor.rgb=mix(gl_FragColor.rgb*12.92,1.055*pow(max(gl_FragColor.rgb,vec3(0.)),vec3(.41666))-.055,step(.0031308,gl_FragColor.rgb));
         }`,
     })
     this.mesh = new T.InstancedMesh(g, m, n)
