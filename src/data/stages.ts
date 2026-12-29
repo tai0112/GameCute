@@ -1,4 +1,5 @@
 import type { BayDesign, Design, Role } from '../engine/design'
+import { ADVANCED } from './advanced'
 
 /**
  * 110 màn Studio, mỗi màn là một bố cục đích viết tay. Cách đọc ký hiệu ở engine/design.ts.
@@ -9,21 +10,7 @@ const one = (title: string, role: Role, rule: string, note: string, rows: string
 const many = (title: string, role: Role, bays: BayDesign[], more: Partial<Design> = {}): Design => ({ title, role, bays, ...more })
 
 const MIRROR = 'Hàng dưới là gương của hàng trên: đảo trái sang phải, cùng màu là được.'
-export const CHAPTER_STORY = [
-  'Mochi mang tới một lá thư: “Mời Mây dự buổi tiệc đầu tiên!” Mình bắt đầu từ khay men Kem đào nhé.',
-  'Đi tiệc thì phải có quà. Hộp quà Kẹo bông mở ra hai cánh, bạn gói giúp Mây nhé.',
-  'Trước khi đi, Mây ghé quầy Trà sữa. Mỗi khách một phiếu gọi món.',
-  'Ngoài hiên mưa hoa. Mây chia hoa vào từng khay kéo.',
-  'Mây mượn ngọc trai của biển: tủ vỏ sò xếp theo sắc độ.',
-  'Tới bàn trang điểm trong Vườn hồng. Chai cao để trên, phấn cất vào ngăn.',
-  'Bên Hồ thiên nga có tủ đôi, khoang này soi bóng khoang kia.',
-  'Đóng vali thôi! Đọc thư rồi chọn đúng đồ, món thừa cứ để ở nhà.',
-  'Tủ Pha lê giữ một câu đố. Hai dấu hiệu mới ra một món.',
-  'Buổi tiệc dưới trăng sắp bắt đầu. Mình dọn từng bàn nhé!',
-  'Sau buổi tiệc, cả phố muốn có một cửa tiệm như của Mây.',
-]
-
-export const STAGES: Design[] = [
+const FIRST: Design[] = [
   // ───── S01–10 · Kem đào: khay men, dải màu, cặp đôi, soi gương
   one('Khay men hai màu', 'mo', 'Dải màu', 'Nửa khay màu này, nửa khay màu kia. Loại nào cũng được.', ['h h k k', 'k k h h']),
   one('Từng cặp chai', 'bien', 'Cặp cùng loại', 'Hai ô cùng chữ cần hai món cùng loại, ví dụ hai thỏi son.', ['1 1 2 2', '3 3 4 4'], { same: 'kind' }),
@@ -218,3 +205,5 @@ export const STAGES: Design[] = [
     bay('Bàn tiệc', 'Gom mọi luật cho bàn cuối.', ['< 3.0 tone', '= 4.1 kind', '? ? ? ? ? ? | down, all theme', '^tho ^sao ^no ^no ^sao ^tho']),
   ]),
 ]
+/** Màn n nằm ở vị trí n - 1: 110 màn gốc, rồi 111–230 trong advanced.ts. */
+export const STAGES: Design[] = [...FIRST, ...ADVANCED]

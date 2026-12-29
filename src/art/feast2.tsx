@@ -1,17 +1,20 @@
 import { blend } from './frame'
 import { INK } from './base'
+import { draft } from './draft'
+import { trophy } from './feast'
 
 /** Món tiệc trong tranh phòng 2D. Mỗi mã một món, một chỗ cố định theo khổ phòng, nên cùng danh sách thì hai chế độ có đúng cùng số món. */
 const PINK = ['#ff9dbb', '#fff3e0', '#c9b9ff', '#ffcf7a', '#a8e5d3'], line = { stroke: INK, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const
 const HEART = 'M0 14C-20 1 -16 -13 -8 -13 -3 -13 0 -8 0 -8S3 -13 8 -13C16 -13 20 1 0 14Z'
 type XY = [number, number]
-export interface Spots { w: number; floor: number; h: number; /** Tâm mặt bàn tiệc, chồng quà, thảm và gương. */ table: XY; gifts: XY; /** Cỡ chồng quà. */ pack: number; rug: [number, number, number, number]; mirror: [number, number, number, number]; /** Hai chùm bóng. */ balls: [XY, XY]; /** Dải hoa hồng. */ roses: XY; stars: [number, number, number] }
+export interface Spots { w: number; floor: number; h: number; /** Tâm mặt bàn tiệc, chồng quà, thảm và gương. */ table: XY; gifts: XY; /** Cỡ chồng quà. */ pack: number; rug: [number, number, number, number]; mirror: [number, number, number, number]; /** Hai chùm bóng. */ balls: [XY, XY]; /** Dải hoa hồng. */ roses: XY; stars: [number, number, number]; /** Giữa kệ kỷ vật, và số điểm ảnh của một đơn vị cảnh. */ prizes: [number, number, number] }
 const P = ({ x, y, s = 1, r = 0, children }: { x: number; y: number; s?: number; r?: number; children: React.ReactNode }) => <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r}) scale(${s})`}>{children}</g>
 const any = (has: number[], c: number) => has.some((n) => n > 100 + c * 10 && n <= 110 + c * 10)
 
 /** Phần treo tường, vẽ trước đồ đạc. */
 export function FeastWall({ has, at }: { has: number[]; at: Spots }) {
-  const { w, floor } = at, out = has.map((n) => {
+  const { w, floor } = at, [px, py, ps] = at.prizes, out = has.map((n) => {
+    if (n > 400) { const i = n - 401; return <g key={n} transform={`translate(${px + ((i % 4) - 1.5) * 0.75 * ps} ${py + Math.floor(i / 4) * 0.85 * ps}) scale(${ps})`} dangerouslySetInnerHTML={{ __html: draft((put) => trophy(i, put, 0, 0, 0)) }} /> }
     if (n > 300) { const i = n - 301, k = i % 15, row = Math.floor(i / 15), t = k / 14; return <P key={n} x={14 + t * (w - 28)} y={(row ? 47 : 28) + Math.sin(t * Math.PI) * 9} s={0.62}><path d="M-11 -10H11L0 16Z" fill={PINK[(i + row) % 5]} {...line} /></P> }
     if (n <= 20) { const i = (n - 1) % 10, [cx, cy] = at.balls[n <= 10 ? 0 : 1], a = i * 2.4, r = 14 * Math.sqrt(i), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; return <g key={n}><path d={`M${x} ${y + 15}Q${(x + cx) / 2} ${cy + 50} ${cx} ${cy + 84}`} fill="none" stroke={INK} strokeWidth=".9" opacity=".5" /><P x={x} y={y}><path d="M0 16L-4 21H4Z" fill={PINK[i % 5]} {...line} /><ellipse rx="14" ry="17" fill={PINK[i % 5]} {...line} /><ellipse cx="-5" cy="-7" rx="2.8" ry="4.6" fill="#fff" opacity=".8" transform="rotate(24 -5 -7)" /></P></g> }
     const c = Math.floor((n - 101) / 10), k = (n - 101) % 10, t = k / 9
@@ -22,7 +25,7 @@ export function FeastWall({ has, at }: { has: number[]; at: Spots }) {
     if (c === 8) { const x = 20 + t * (w - 40), h = k % 2 ? 20 : 30, col = ['#bfe6ff', '#d9ccff', '#ffd0e2'][k % 3]; return <P key={n} x={x} y={floor - 4}><path d={`M-8 0V${-h * 0.6}L0 ${-h}L8 ${-h * 0.6}V0Z`} fill={col} {...line} /><path d={`M0 ${-h}V0M-8 ${-h * 0.6}L0 ${-h * 0.46}L8 ${-h * 0.6}`} fill="none" stroke="#fff" strokeWidth="1.4" opacity=".9" /></P> }
     return null
   })
-  return <g className="feast2">{out}</g>
+  return <g className="feast2">{has.some((n) => n > 400) && [0, 0.85, 1.7].map((d) => <g key={d}><rect x={px - 1.55 * ps} y={py + d * ps} width={3.1 * ps} height={0.14 * ps + 1} rx="2" fill="#fffaf4" {...line} /></g>)}{out}</g>
 }
 /** Phần đứng trên sàn, vẽ sau đồ đạc. */
 export function FeastFloor({ has, at }: { has: number[]; at: Spots }) {

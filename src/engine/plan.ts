@@ -1,5 +1,6 @@
 import type { Level } from '../data/levels'
 import type { RoomTheme, ShelfStyle, Wall } from '../data/shelves'
+import { CHAPTERS } from '../data/chapters'
 import { CAP, OLD, puzzle } from './studio'
 import { compartmentLabel } from './rules'
 import { along, hitBox, type V3 } from './orbit'
@@ -10,8 +11,8 @@ export const BAY = 6.3, INSIDE = 6, TIER = 1.72, SHELF = 0.16, CHEST = 1.5, CRES
 export const FRONT = 0.7, BACK = -0.74
 /** Dáng tủ của từng nơi, khác nhau cả khi bỏ màu. */
 export type Look = 'men' | 'hopqua' | 'quay' | 'hoa' | 'voso' | 'guong' | 'thiennga' | 'vali' | 'phale' | 'dahoi' | 'tiem'
+  | 'nodoi' | 'hoguong' | 'thapmen' | 'anhsac' | 'phieu' | 'valikin' | 'ngankeo' | 'haimat' | 'khophale' | 'lehoi' | 'nhakinh' | 'dahoixxl'
   | 'gio' | 'sangsom' | 'mocua' | 'hopnhac' | 'thapdau' | 'gocphong' | 'banhquy' | 'quaybanh' | 'taitho' | 'notim' | 'thu' | 'haikhay' | 'cot'
-export const LOOK_OF: Look[] = ['men', 'hopqua', 'quay', 'hoa', 'voso', 'guong', 'thiennga', 'vali', 'phale', 'dahoi', 'tiem']
 /** Tủ của 20 màn Xếp theo mẫu, theo đúng câu chuyện từng màn. */
 export const LEVEL_LOOK: Look[] = ['men', 'thapdau', 'gio', 'sangsom', 'mocua', 'hopnhac', 'guong', 'hopnhac', 'thapdau', 'gocphong', 'banhquy', 'quaybanh', 'banhquy', 'taitho', 'notim', 'mocua', 'thu', 'haikhay', 'cot', 'tiem']
 export interface Plan {
@@ -37,8 +38,8 @@ export interface Plan {
 }
 export function studioPlan(level: number, cells: number): Plan {
   if (!level) return { key: `studio:0:${cells}`, accent: 0, lines: Array.from({ length: Math.ceil(cells / CAP) }, () => [6, 6, 6, 6]) }
-  const g = puzzle(level)
-  return { key: `studio:${level}`, accent: Math.floor((g.level - 1) / 10), look: LOOK_OF[Math.floor((g.level - 1) / 10)], lines: g.lines, step: (g.level - 1) % 10, split: g.parts.map((p) => p.split) }
+  const g = puzzle(level), c = Math.floor((g.level - 1) / 10)
+  return { key: `studio:${level}`, accent: c, look: CHAPTERS[c].look, lines: g.lines, step: (g.level - 1) % 10, split: g.parts.map((p) => p.split) }
 }
 export function levelPlan(l: Level): Plan {
   const labels: NonNullable<Plan['labels']> = []

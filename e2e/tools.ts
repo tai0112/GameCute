@@ -48,7 +48,7 @@ export async function page(p: Page, model: string) {
 }
 export const middle = async (p: Page, model: string) => { const l = await page(p, model), b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
 /** Bật lưới trợ năng. Lưới được nhớ trên máy, nên đang bật rồi thì thôi. */
-export const grid = async (p: Page) => { await expect(p.locator('.layer[data-at=top]').first()).toBeVisible(); if (await p.locator('.flat').isVisible()) return; const b = p.getByRole('button', { name: 'Lưới', exact: true }); if (!(await p.getByRole('button', { name: 'Trợ năng' }).isVisible())) await p.getByLabel('Khung nhìn').click(); if (!(await b.isVisible())) await p.getByRole('button', { name: 'Trợ năng' }).click(); await b.click(); await expect(p.locator('.flat')).toBeVisible() }
+export const grid = async (p: Page) => { await expect(p.locator('.layer[data-at=top]').first()).toBeVisible(); if (await p.locator('.flat').isVisible()) return; const b = p.getByRole('button', { name: 'Lưới', exact: true }); if (!(await p.getByRole('button', { name: 'Trợ năng' }).isVisible())) await p.locator('.layer[data-at=top]').getByLabel('Khung nhìn').click(); if (!(await b.isVisible())) await p.getByRole('button', { name: 'Trợ năng' }).click(); await b.click(); await expect(p.locator('.flat')).toBeVisible() }
 /** Bản lưu đang có trên máy, đọc cả bản chờ ghi. */
 export const saved = <T,>(p: Page) => p.evaluate(async () => {
   const old = localStorage.getItem('bbisummer-princes-pending')

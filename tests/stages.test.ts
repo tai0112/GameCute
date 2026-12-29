@@ -19,14 +19,14 @@ function solved(n: number): Board {
 }
 const ALL = STAGES.map((d, k) => ({ n: k + 1, d, title: d.title }))
 
-describe('bộ 110 màn Studio', () => {
+describe('bộ 230 màn Studio', () => {
   it('đủ mã, tên không trùng, mỗi chương đúng cơ cấu 2 mở, 3 biến thể, 2 nhiều lời giải, 1 thư giãn, 1 kết hợp, 1 hoàn thiện', () => {
     expect(STAGES).toHaveLength(LAST); expect(new Set(STAGES.map((d) => d.title)).size).toBe(LAST)
     const orders = Array.from({ length: 10 }, (_, c) => STAGES.slice(c * 10, c * 10 + 10).map((d) => d.role))
     for (const o of orders) expect([...o].sort()).toEqual(['bien', 'bien', 'bien', 'hop', 'ket', 'mo', 'mo', 'nghi', 'nhieu', 'nhieu'])
     expect(new Set(orders.map((o) => o.join())).size).toBeGreaterThan(4)
     for (const from of [100, 105]) expect(STAGES.slice(from, from + 5).map((d) => d.role)).toEqual(['mo', 'bien', 'hop', 'nhieu', 'ket'])
-    expect([101, 105, 106, 110].map((n) => puzzle(n).target.length)).toEqual([96, 96, 144, 144])
+    expect([101, 105, 106, 110, 220, 229, 230].map((n) => puzzle(n).target.length)).toEqual([96, 96, 144, 144, 96, 144, 144])
   })
   it('không cặp màn nào cùng bố cục; hai màn liền nhau khác luật hoặc khác dáng tủ, không chỉ đổi màu hay xáo món', () => {
     const plain = (rows: string[]) => rows.map((r) => r.replace(/\b[hdtkxn]\b/g, 'màu').replace(/\b[SPMNODEAK]\b/g, 'loại').replace(/\^\w+/g, 'nắp').replace(/@\w+/g, 'bộ')).join('/')
@@ -76,6 +76,8 @@ it('màn nhiều lời giải và thư giãn nhận ít nhất 20 cách xếp kh
       // Hoán vị hai ô, đảo cả tầng, hoặc đổi hai tầng cùng số ô.
       const rows = layout(d).cells.reduce<number[][]>((r, c, i) => { if (!c.col) r.push([]); r.at(-1)!.push(i); return r }, []), a = rows[rand(rows.length)], b = rows[rand(rows.length)]
       if (k % 3 === 0) { const x = rand(g.target.length), y = rand(g.target.length); [next[x], next[y]] = [next[y], next[x]] } else if (k % 3 === 1) a.forEach((c, i) => { next[c] = at[a[a.length - 1 - i]] }); else if (a.length === b.length) a.forEach((c, i) => { next[c] = at[b[i]]; next[b[i]] = at[c] })
+      // Đổi trọn hai nhóm cùng chữ, khi nhóm phải giống nhau nhiều hơn một điều.
+      if (k % 2) { const l = layout(d).links.filter((x) => x.t === 'same' && x.cells.length === 2), p = l[rand(l.length || 1)], q = l[rand(l.length || 1)]; if (d.bays.some((x) => x.also) && p) { next.splice(0, next.length, ...at); p.cells.forEach((c, i) => { next[c] = at[q.cells[i]]; next[q.cells[i]] = at[c] }) } }
       if (grade(n, next).ok) { at = next; found.add(next.map((x) => g.bag[x!]).join()) }
     }
     expect(found.size, `màn ${n}`).toBeGreaterThanOrEqual(20)

@@ -1,7 +1,7 @@
 import { COSMETICS } from '../src/data/cosmetics'
 import { FAIRS } from './fairs'
 import { STAGES } from '../src/data/stages'
-import { baysOf, CAP, LAST, puzzle, SIZES } from '../src/engine/studio'
+import { about, baysOf, CAP, LAST, puzzle, SIZES } from '../src/engine/studio'
 import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } from './market'
 
 export { puzzle }
@@ -104,7 +104,7 @@ export interface ToClient {
 }
 
 /** Các màn vừa cỡ phòng, không cắt bớt món nào. Màn tủ lớn chỉ dành cho cỡ XL trở lên. */
-export const levelsFor = (size: number) => Array.from({ length: LAST }, (_, i) => i + 1).filter((n) => puzzle(n).lines.length <= baysOf(size))
+export const levelsFor = (size: number) => Array.from({ length: LAST }, (_, i) => i + 1).filter((n) => about(n).bays <= baysOf(size))
 export const levelsOf = (mode: Mode, size: number) => (mode === 'market' ? Array.from({ length: MARKET_LEVELS }, (_, i) => i + 1) : levelsFor(size))
 
 let version = ''

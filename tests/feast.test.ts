@@ -8,8 +8,8 @@ import { FAIRS } from '../shared/fairs'
 const n = (k: number, from = 1) => Array.from({ length: k }, (_, i) => i + from), ROOM = { L: -3, R: 3, x0: -6.7, x1: 5.7, z0: -0.9, z1: 8.4, high: 9 }
 const parts = (has: number[]) => { let k = 0; const put = () => { k++ }; drawFeast(has, ROOM, put, put, put); return k }
 describe('buổi tiệc trong phòng chính', () => {
-  const all = feastOf({ done: n(20), fairs: n(30), studio: { stars: n(110) } })
-  test('đủ 160 màn là đủ 160 món, chơi lại không thêm món', () => {
+  const all = feastOf({ done: n(20), fairs: n(30), studio: { stars: n(230) } })
+  test('đủ 280 màn là đủ 172 món, chơi lại không thêm món', () => {
     expect(all).toHaveLength(FEAST_ALL); expect(feastOf({ done: [1, 1], fairs: [], studio: { stars: [3, 3] } })).toEqual([1, 103])
   })
   test('món nào cũng thêm khối thật vào phòng và có tên', () => {

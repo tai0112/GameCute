@@ -40,8 +40,8 @@ function Tag({ label, x, y, onClick }: { label: string; x: number; y: number; on
 export interface RoomActions { levels: () => void; decor: () => void; dress: () => void; album: () => void; mochi: () => void }
 /** Chỗ bày tiệc của từng cách kê phòng. */
 const PARTY: Record<'tall' | 'wide', Omit<Spots, 'w' | 'h' | 'floor' | 'rug'>> = {
-  tall: { table: [330, 588], gifts: [262, 672], mirror: [93, 150, 72, 84], balls: [[168, 86], [374, 316]], roses: [150, 270], stars: [150, 392, 26], pack: 0.72 },
-  wide: { table: [742, 486], gifts: [905, 566], mirror: [141, 196, 84, 98], balls: [[556, 120], [958, 96]], roses: [294, 72], stars: [440, 590, 20], pack: 1 },
+  tall: { table: [330, 588], gifts: [262, 672], mirror: [93, 150, 72, 84], balls: [[168, 86], [374, 316]], roses: [150, 270], stars: [150, 392, 26], pack: 0.72, prizes: [66, 288, 25] },
+  wide: { table: [742, 486], gifts: [905, 566], mirror: [141, 196, 84, 98], balls: [[556, 120], [958, 96]], roses: [294, 72], stars: [440, 590, 20], pack: 1, prizes: [332, 296, 36] },
 }
 
 /** Cảnh phòng. Không truyền `actions` thì ra bản sạch để chụp ảnh. */

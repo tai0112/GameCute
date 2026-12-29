@@ -5,7 +5,7 @@ import { styleOf } from './looks'
 import type { Put } from './rig'
 
 /** Bản vẽ khung tủ và các mốc của căn phòng. Không phụ thuộc bộ vẽ nào nên cảnh 3D và tranh 2D dùng chung. */
-export const ACCENT = ['#ffe3e4', '#eee4ff', '#ffecd6', '#ffdbe7', '#d9f3ee', '#ffd9e4', '#dfecfb', '#ffeccb', '#e6e0ff', '#c9b6e6', '#ffe6ee']
+export const ACCENT = ['#ffe3e4', '#eee4ff', '#ffecd6', '#ffdbe7', '#d9f3ee', '#ffd9e4', '#dfecfb', '#ffeccb', '#e6e0ff', '#c9b6e6', '#ffe6ee', '#e0f4ea', '#e3edfb', '#fbe9da', '#e9e4fb', '#fff0d2', '#fde3da', '#fdeaf0', '#dff1f1', '#f3e6fb', '#dcf0fa', '#fdf0dc', '#cfc6ee']
 const CREAM = '#fff0de', GOLD = '#f2b957', ROSE = '#ff8cae', LINING = '#fff6ec'
 // Trộn màu trong không gian tuyến tính, cho đúng màu mà bộ vẽ 3D dùng.
 const lin = (v: number) => (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (v: number) => (v < 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)

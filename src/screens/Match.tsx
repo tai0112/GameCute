@@ -125,7 +125,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
         {m.start !== null && !m.result && <Countdown key={m.id} net={net} start={m.start} />}
       </Stage>
       {m.result && <Results net={net} s={s} onQuit={onQuit} />}
-      {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} onClose={() => setSheet(null)} />}
+      {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} onGo={(b) => stage.current?.bay(b)} onClose={() => setSheet(null)} />}
       {sheet === 'howto' && <HowTo race={race} onClose={() => setSheet(null)} />}
       {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bạn có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bạn không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <Confirm title={free ? 'Phòng đã xinh rồi?' : 'Kết thúc ván này?'} text={free ? 'Cả nhóm sẽ dừng trang trí và xem thành quả.' : 'Cả nhóm sẽ dừng xếp ở đây.'} yes="Hoàn tất" onYes={net.finish} onClose={() => setSheet(null)} />}

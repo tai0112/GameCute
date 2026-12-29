@@ -17,3 +17,7 @@ export function fitShelf(f: Frame, bottom: number, W: number, H: number, bay: nu
   const spare = Math.max(0, span - (f.top + crest - bottom + 1.6))
   return { x, y: f.top + crest + 0.12 - span / 2 + spare * 0.5, span }
 }
+/** Máy thấp cắt mất tầng dưới của tủ. Hai mốc cao thấp mà tâm nhìn được phép nằm; bằng nhau khi cả tủ đã vừa khung. */
+export function reach(g: Fit): [low: number, high: number] { return [Math.min(g.y, g.span / 2 - SHELF - 0.35), g.y] }
+/** Tâm nhìn để thấy trọn một tầng. */
+export function tierY(f: Frame, g: Fit, tier: number) { const [low, high] = reach(g); return Math.min(high, Math.max(low, f.floor(tier) + 0.75)) }
