@@ -83,11 +83,11 @@ Nút ⤢ có đủ các lệnh trên cho người không dùng cử chỉ, kèm 
 - `src/engine/cat.ts`: hành vi của Mochi, tính theo thời gian và quãng đường vuốt nên không phụ thuộc tốc độ khung hình. `src/art/mochi.ts`: khớp cổ, tai, mí mắt, thân, chân, đuôi.
 - `src/art/doll.ts`: Mây chibi có khớp vai, khuỷu, cổ, hông, gối, bàn chân và tóc. Bước chân tính theo quãng đường đã đi. Trang phục nằm ở `src/data/fashion.ts`, hình khối ở `src/art/chibi.ts`.
 
-## Phòng 3D
+## Phòng 2D và Phòng 3D
 
 Ảnh trước và sau: [phòng, tủ và tủ đồ](docs/anh/canh-truoc-sau.jpg), [đi chợ](docs/anh/cho-truoc-sau.jpg), [Mây nhìn bốn phía](docs/anh/may-bon-phia.jpg). Số đo và bảng kiểm từng cảnh ở [docs/CANH-3D.md](docs/CANH-3D.md), kéo thả và mẫu ghim ở [docs/KEO-VA-MAU.md](docs/KEO-VA-MAU.md).
 
-Mở Phòng 3D từ trang chủ hoặc danh sách màn. Có 100 thử thách từ 12 đến 72 món, thêm 10 màn tủ lớn tùy chọn: 101–105 có 96 món, 106–110 có 144 món. Sau đó là 120 màn nâng cao, 111–230, chia 12 chương từ Khó tới Chuyên gia.
+Mở **Phòng 2D** hoặc **Phòng 3D** từ trang chủ hoặc danh sách màn. Hai phòng có cùng các màn và dùng chung tiến độ; vào rồi vẫn đổi được bằng nút 2D | 3D. Có 100 thử thách từ 12 đến 72 món, thêm 10 màn tủ lớn tùy chọn: 101–105 có 96 món, 106–110 có 144 món. Sau đó là 120 màn nâng cao, 111–230, chia 12 chương từ Khó tới Chuyên gia.
 
 **Chơi thế nào**
 

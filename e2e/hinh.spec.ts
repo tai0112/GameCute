@@ -257,3 +257,14 @@ test('màn tổng hợp giải thích luật riêng từng khoang và mở khoan
   await page.locator('.pinned .rulesButton').click()
   await expect(guide.getByText(/Đếm tầng từ trên xuống/)).toBeVisible()
 })
+
+test('Phòng 2D và Phòng 3D ở trang chủ và danh sách màn: vào đúng kiểu hình, chung màn và tiến độ', async ({ page }) => {
+  const g = puzzle(111), half = solved(111).map((x, i) => (i < 4 ? x : null)), n = `4/${g.target.length}`
+  await load(page, { studio: { level: 111, drafts: { 111: half }, sealed: [] } }); await canvas(page).waitFor()
+  for (const from of ['', 'man']) for (const v of ['2D', '3D'] as const) {
+    await page.goto('/#/' + from); const b = page.getByRole('button', { name: new RegExp(`^Phòng ${v}`) }), r = (await b.boundingBox())!
+    expect(r.height).toBeGreaterThanOrEqual(44); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    await b.click(); await expect(page).toHaveURL(/#\/studio$/); await expect(page.locator(`.layer[data-pic="${v.toLowerCase()}"][data-at=top]`).first()).toBeVisible({ timeout: 20_000 })
+    await expect(tally(page)).toHaveText(n); await expect(page.getByLabel('Chọn màn')).toHaveValue('111')
+  }
+})

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { failed, pick, setGrid, useView, type View } from './view'
 import { play } from './audio'
+import { go } from './store'
 import './views.css'
 
 type Pic = View['pic']
@@ -47,15 +48,17 @@ export function Views({ calm, solid, plane }: { calm: boolean; solid: (ready: ()
 export function ViewSwitch() {
   const v = useView(), [told, tell] = useState(false), broken = v.fault && v.want === '3d', shown = v.pic === '3d' ? '3d' : '2d'
   useEffect(() => { if (!broken) { tell(false); return } tell(true); const t = setTimeout(() => tell(false), 7000); return () => clearTimeout(t) }, [broken])
-  const go = (k: '2d' | '3d') => { play('tap'); pick(k) }
+  const choose = (k: '2d' | '3d') => { play('tap'); pick(k) }
   return (
     <div className="view23" role="group" aria-label="Kiểu hình ảnh">
-      <button type="button" aria-pressed={!v.grid && shown === '2d'} onClick={() => go('2d')}>2D</button>
-      <button type="button" aria-pressed={!v.grid && shown === '3d'} aria-label={broken ? 'Thử lại 3D' : '3D'} data-broken={broken || undefined} onClick={() => go('3d')}>3D{broken && <i aria-hidden="true">↻</i>}</button>
-      {told && <p role="status">Cảnh 3D đang tạm nghỉ, mình chơi tiếp bằng 2D nhé.<button type="button" onClick={() => go('3d')}>Thử lại 3D</button></p>}
+      <button type="button" aria-pressed={!v.grid && shown === '2d'} onClick={() => choose('2d')}>2D</button>
+      <button type="button" aria-pressed={!v.grid && shown === '3d'} aria-label={broken ? 'Thử lại 3D' : '3D'} data-broken={broken || undefined} onClick={() => choose('3d')}>3D{broken && <i aria-hidden="true">↻</i>}</button>
+      {told && <p role="status">Cảnh 3D đang tạm nghỉ, mình chơi tiếp bằng 2D nhé.<button type="button" onClick={() => choose('3d')}>Thử lại 3D</button></p>}
     </div>
   )
 }
+/** Hai lối vào cùng một phòng: chọn sẵn kiểu hình rồi mở. Màn đang chơi, sao và quà dùng chung. */
+export const enterStudio = (k: '2d' | '3d') => { pick(k); go('studio') }
 /** Lưới là chế độ trợ năng, tách khỏi lựa chọn 2D và 3D. */
 export function GridTool() {
   const v = useView(), [open, set] = useState(false)
