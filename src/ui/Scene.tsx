@@ -4,7 +4,7 @@ import type { Hit, Mode, Show, ViewInfo } from '../art/world'
 import type { Tool } from '../engine/cat'
 import type { Aim, V3 } from '../engine/orbit'
 import { play, purr } from './audio'
-import { FEEL, HELP, TOOLS } from './CatNook'
+import { careMark, careStatus, HELP, TOOLS } from './CatNook'
 import { useOwnedOutfit } from './outfit'
 import { update } from './store'
 import { ViewSwitch } from './Views'
@@ -51,6 +51,7 @@ export function Scene(p: Props) {
   const [info, setInfo] = useState<ViewInfo>({ bay: 0, all: false, zoom: 1, back: false, turned: false }), [near, setNear] = useState(false), [tool, setTool] = useState<Tool>('tay'), [open, setOpen] = useState(false), [bare, setBare] = useState(false)
   const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false)
   const lookBag = useRef<(() => { x: number; y: number }) | undefined>(undefined), nearRef = useRef(near), toolRef = useRef(tool), canvas = useRef<HTMLCanvasElement | null>(null)
+  const mark = useRef<HTMLSpanElement>(null)
   const saved = useOwnedOutfit()
   live.current = p; nearRef.current = near; toolRef.current = tool
   const mode: Mode = near ? 'meo' : p.base
@@ -105,7 +106,15 @@ export function Scene(p: Props) {
   useLayoutEffect(() => { if (canvas.current) { const w = world(); w.show(full()); place() } })
   useEffect(() => { live.current.onSolo?.(near || !!look) }, [near, look])
   useEffect(() => { if (canvas.current) world().tool(near ? tool : 'tay') }, [near, tool])
-  useEffect(() => { if (!near) return; setSay(HELP[tool]); const t = setInterval(() => { const c = world().cat; if (c.stroke > 0.55 && c.touching) setSay(c.touching.brush && c.touching.zone === 'lung' ? `Lông gọn ${Math.round((c.tidy.reduce((a, b) => a + b) / c.tidy.length) * 100)}%.` : FEEL[c.touching.zone]) }, 700); return () => clearInterval(t) }, [near, tool])
+  useEffect(() => {
+    if (!near) return
+    setSay(HELP[tool])
+    const timer = setInterval(() => {
+      const cat = world().cat
+      if (cat.touching || cat.treat || cat.mode === 'an') setSay(careStatus(cat, tool))
+    }, 250)
+    return () => clearInterval(timer)
+  }, [near, tool])
   useEffect(() => { if (!look && !near) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (look) closeLook(); else setNear(false) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [look, near])
   useImperativeHandle(p.api, () => ({ inspect(id, model, name, from, bagAt) { if (!canvas.current) return; lookBag.current = bagAt; world().inspect(id, model, from); setLook({ name }); play('lift') }, cat: setNear }), [])
   function closeLook() { world().done(lookBag.current?.()); setLook(null); play('back') }
@@ -164,8 +173,8 @@ export function Scene(p: Props) {
     const h = w.pick(at.x, at.y), t = toolRef.current
     if (nearRef.current && (t === 'can-cau' || t === 'banh')) { w.lure(at.x, at.y); track(e, (m) => { const q = local(m); w.lure(q.x, q.y) }, () => w.unlure()); return }
     if (h?.t === 'meo') {
-      w.feel(at.x, at.y)
-      track(e, (m) => { const q = local(m); w.feel(q.x, q.y) }, (m, on) => { w.unfeel(); if (m && !on && m.timeStamp - e.timeStamp < 600 && !nearRef.current) { if (live.current.show.still) w.cat.cheer(); else setNear(true) } })
+      careMark(mark.current, t, e, w.feel(at.x, at.y))
+      track(e, (m) => { const q = local(m); careMark(mark.current, t, m, w.feel(q.x, q.y)) }, (m, on) => { careMark(mark.current, t); w.unfeel(); if (m && !on && m.timeStamp - e.timeStamp < 600 && !nearRef.current) { if (live.current.show.still) w.cat.cheer(); else setNear(true) } })
       return
     }
     if (h?.t === 'bong') {
@@ -219,13 +228,17 @@ export function Scene(p: Props) {
       </div>}
       {mode === 'tu' && info.back && !look && <button className="toFront" onClick={() => w().front()}>Về mặt xếp</button>}
       {near && !look && (
+        <>
+        <span className="careMark" ref={mark} hidden aria-hidden="true" />
         <section className="catBar" aria-label="Chơi với Mochi">
           <p aria-live="polite">{say}</p>
+          {tool === 'banh' && <div><button onClick={() => { if (w().offerTreat()) setSay(careStatus(w().cat, 'banh')) }}>Đưa bánh</button></div>}
           <div>
             {TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => setTool(k)}><i aria-hidden="true">{mark}</i>{name}</button>)}
             <button className="leave" onClick={() => { setNear(false); setTool('tay') }}>Xong</button>
           </div>
         </section>
+        </>
       )}
       {look && (
         <section className="lookBar" aria-label={`Đang soi ${look.name}`}>

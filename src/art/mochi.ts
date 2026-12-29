@@ -10,7 +10,7 @@ const KEYS = {
   stand: [[0, 0.56, -0.44], [0, 0.6, 0.24], [0, 1.02, 0.52]], sit: [[0, 0.37, -0.26], [0, 0.72, 0.1], [0, 1.24, 0.24]],
   lie: [[0, 0.33, -0.44], [0, 0.31, 0.2], [0, 0.62, 0.5]], crouch: [[0, 0.52, -0.5], [0, 0.36, 0.22], [0, 0.6, 0.62]],
 } as const
-export const CAT_CAPS = { ball: 46, bead: 34, pill: 18, slab: 8, tube: 4, tip: 26 }
+export const CAT_CAPS = { ball: 46, bead: 38, pill: 18, slab: 8, tube: 4, tip: 26 }
 
 /** Phần vẽ của Mochi. Dáng lấy từ `Cat`; chân luôn nối từ thân xuống đúng mặt đỡ nên không trượt hay lơ lửng. */
 export function makeMochi() {
@@ -65,7 +65,7 @@ export function makeMochi() {
         const s = (i + 0.5) / PATCHES, r = 0.335, mess = 1 - cat.tidy[i]
         spine(s, c); c.y += ny * r * 0.98; c.z += nx * r
         if (i % 2 === 0) blob(c, 0.5, 0.09, 0.15, ORANGE, -tilt)
-        for (let k = -1; k <= 1; k++) { const j = Math.sin(i * 5.3 + k * 2.1); o3.copy(c); o3.x += k * 0.16; o3.y += -Math.abs(k) * 0.05 + mess * 0.045; blob(o3, 0.12, 0.05 + mess * 0.2, 0.12, i % 2 ? CREAM : ORANGE, -tilt + (0.9 - mess * 0.9) * -1.2 + j * mess * 0.7, 'tip', j * mess * 0.8) }
+        for (let k = -1; k <= 1; k++) { const j = Math.sin(i * 5.3 + k * 2.1); o3.copy(c); o3.x += k * 0.16; o3.y += -Math.abs(k) * 0.05 + mess * 0.045; blob(o3, 0.12, 0.045 + mess * 0.27, 0.12, i % 2 ? CREAM : ORANGE, -tilt + (0.9 - mess * 0.9) * -1.2 + j * mess * 0.7, 'tip', j * mess * 0.8) }
       }
       // Bốn chân: bàn chân đặt trên mặt đỡ, thân đi tới đâu chân nối tới đó.
       for (const s of [-1, 1]) {
@@ -89,6 +89,10 @@ export function makeMochi() {
         if (i) limb(pile, tail[i - 1], t, 0.13 - i * 0.004, i > 4 ? CREAM : i % 2 ? '#f5a94f' : ORANGE, 'gloss', R)
       })
       rig.draw(pile)
+      const fleck = Math.max(0, 1 - cat.clean)
+      if (fleck > 0.01) for (const side of [-1, 1]) {
+        pile.add('bead', mat(side * 0.34, -0.16, 0.375, 0.075 * fleck, 0.052 * fleck, 0.038).premultiply(head.matrixWorld), '#b98358', 'matte')
+      }
       const air = cat.mode === 'vo' ? cat.y : 0
       shade.add('blob', mat(cat.x, floor + cat.y - air + 0.09, cat.z, 1.5 * scale, 1.7 * scale, 1, -Math.PI / 2, 0, cat.yaw), '#6b3f58', 0.42 - air * 0.3)
     },

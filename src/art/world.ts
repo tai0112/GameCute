@@ -94,7 +94,7 @@ export function createWorld() {
     body = bake(kit, closet, (put) => drawFrame(put, frame, chest)); lining = drawLining(closet, frame); doors = drawDoors(kit, closet, frame); opened = 0
     hall = buildHall(kit, scene, frame, bottom)
     still = low = shade = null; room = 0; stock(plan.loose ? 40 : frame.slots.length)
-    const old = cat; cat = new Cat(hall.ground); cat.tidy = old.tidy; cat.stroke = 0
+    const old = cat; cat = new Cat(hall.ground); cat.tidy = old.tidy; cat.clean = old.clean; cat.stroke = 0
     cat.put(hall.ground.spots.ghe, 1.15); Object.assign(cat.ball, { x: 1.9, z: 5.9 })
     scene.background = new T.Color(plan.accent !== undefined ? ACCENT[plan.accent % ACCENT.length] : '#fff1ea').lerp(new T.Color('#ffffff'), 0.35)
     things.clear(); sparks.length = 0; hand = look = null; press = null; over = null; seen = ''; epoch = ''; dirty = true; drawn = false
@@ -169,8 +169,8 @@ export function createWorld() {
   // ───── Chọn vật theo tia nhìn
   const inMap = (px: number, py: number) => px >= 0 && py >= 0 && px <= orbit.W && py <= orbit.H
   const roomy = () => !!view && !view.bare && view.mode !== 'may'
-  const catShown = () => !!view && !view.bare && view.mode !== 'may', dollShown = () => !!view && !view.bare && (view.mode !== 'tu' || dollK > 0.5)
-  let dollK = 1, closetK = 1
+  const catShown = () => !!view && !view.bare && view.mode !== 'may', dollShown = () => !!view && !view.bare && dollShownInView
+  let dollShownInView = true, closetK = 1
   function pick(px: number, py: number): Hit {
     if (!view || !inMap(px, py)) return null
     const { o, d } = orbit.ray(px, py), m = view.mode
@@ -317,7 +317,7 @@ export function createWorld() {
     if (changed) h.draw()
     // Nhìn gần tủ thì Mây hoặc đứng trọn trong khung, hoặc ra hẳn ngoài; không để mép màn hình cắt ngang người.
     const px = orbit.project([h.doll.x, bottom + 2.5, h.doll.z]).x, half = (1.15 * orbit.H) / orbit.now.span, cut = m === 'tu' && !all && !view!.whole && (px - half < 0 || px + half > orbit.W)
-    const d = { k: dollK }; move(d, cut || hides(h.doll.x, bottom, h.doll.z, 0.7, 5) ? 0 : 1); dollK = d.k
+    dollShownInView = !cut && !hides(h.doll.x, bottom, h.doll.z, 0.7, 5)
     // Nhìn gần mèo mà tủ chắn giữa thì cất tủ đi.
     const c = { k: closetK }; closetK = m === 'may' ? 0 : m === 'meo' && hitBox([cat.x, bottom + 0.8, cat.z], o, [-hw - 0.8, bottom, BACK - 0.6], [hw + 0.8, frame.top + 1, 1]) !== null ? 0 : 1
     if (c.k !== closetK) run = true
@@ -335,7 +335,7 @@ export function createWorld() {
     let run = orbit.step(dt, v.calm)
     lens(camera, orbit.W, orbit.H)
     if (roomy()) run = lower(Math.min(400, wide), v.calm) || run
-    else { dollK = v.bare ? 0 : 1; closetK = v.mode === 'may' ? 0 : 1 }
+    else { dollShownInView = !v.bare; closetK = v.mode === 'may' ? 0 : 1 }
     hall.hide(!roomy()); closet.visible = closetK > 0.5
     set?.show(v.mode === 'may', orbit.now.yaw)
 
@@ -412,10 +412,10 @@ export function createWorld() {
       if (cat.treat) { const [x, y, z] = cat.treat; living.add('star', mat(x, y + bottom, z, 0.4, 0.4, 0.16, 0, orbit.now.yaw), '#e8a86a', 'matte'); living.add('bead', mat(x, y + bottom + 0.02, z, 0.13, 0.13, 0.24), '#ff8cae', 'gloss') }
       if (comb) { const [x, y, z] = comb, o = orbit.out(), q = 0.16, yaw = orbit.now.yaw; living.add('box', mat(x + o[0] * q, y + o[1] * q + 0.1, z + o[2] * q, 0.62, 0.24, 0.2, 0, yaw), '#c9b9ff', 'gloss'); living.add('pill', mat(x + o[0] * (q + 0.1), y + 0.32, z + o[2] * (q + 0.1), 0.17, 0.55, 0.15, 0, yaw), '#b9a5f2', 'gloss') }
     }
-    if (!v.bare && dollK > 0.02) {
+    if (dollShown()) {
       const k = JSON.stringify(v.outfit)
       if (k !== worn) { worn = k; doll.dress(v.outfit, null) }
-      const p = hall.doll; doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z); doll.root.rotation.y = p.yaw + turned; doll.root.scale.y = doll.root.scale.x * Math.max(0.001, dollK)
+      const p = hall.doll; doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z); doll.root.rotation.y = p.yaw + turned
       doll.draw(living, under, now, v.pose, v.calm)
     }
     living.end(); busy.end(); touch.end(); under.end()
@@ -557,7 +557,7 @@ export function createWorld() {
     get turned() { return turned }, set turned(v: number) { turned = v },
 
     // ── Mochi
-    tool(t: Tool) { tool = t; wand = comb = null; cat.feather = null; cat.treat = null; wake() },
+    tool(t: Tool) { tool = t; rub = null; cat.feel(null); wand = comb = null; cat.feather = null; cat.treat = null; wake() },
     /** Tay hoặc lược đang ở điểm này. Trả về vùng chạm, null nếu trượt khỏi mèo. */
     feel(px: number, py: number): Zone | null {
       const { o, d } = orbit.ray(px, py), old = cat.touching
@@ -571,7 +571,12 @@ export function createWorld() {
         if (old) { const u = orbit.now.span / orbit.H; h.touch.p = [old.p[0] + (px - rub.lx) * u, old.p[1] - (py - rub.ly) * u, old.p[2]] }
         rub.lx = px; rub.ly = py
       }
-      cat.feel(h?.touch ?? null); comb = h && tool === 'luoc' ? [o[0] + d[0] * h.t, o[1] + d[1] * h.t, o[2] + d[2] * h.t] : null; wake(); return h?.touch.zone ?? null },
+      const contact = h?.touch && (tool === 'luoc' && h.touch.zone !== 'lung' || tool === 'khan' && ['lung', 'duoi'].includes(h.touch.zone)) ? null : h?.touch ?? null
+      cat.feel(contact ? { ...contact, wipe: tool === 'khan' } : null)
+      comb = h && contact && tool === 'luoc' ? mochi.point('lung', contact.s) : null
+      wake(); return contact?.zone ?? null
+    },
+    offerTreat() { const ok = cat.offerTreat(); if (ok) wake(); return ok },
     unfeel() { rub = null; cat.feel(null); comb = null; wake() },
     /** Đưa cần câu hoặc bánh theo ngón tay, trong mặt phẳng đi qua mèo. */
     lure(px: number, py: number) {

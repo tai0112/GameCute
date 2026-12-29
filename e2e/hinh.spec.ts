@@ -268,3 +268,19 @@ test('Phòng 2D và Phòng 3D ở trang chủ và danh sách màn: vào đúng k
     await expect(tally(page)).toHaveText(n); await expect(page.getByLabel('Chọn màn')).toHaveValue('111')
   }
 })
+
+for (const mode of ['2d', '3d'] as const) {
+  test(`cho Mochi ăn bằng nút Đưa bánh và thấy hướng dẫn chăm sóc trong ${mode}`, async ({ page }) => {
+    await prefer(page, mode)
+    await page.goto('/#/studio')
+    await page.getByRole('button', { name: 'Tới chỗ Mochi', exact: true }).click()
+    const care = page.getByRole('region', { name: 'Chơi với Mochi' }).first()
+    await care.getByRole('button', { name: 'Lau mặt', exact: true }).click()
+    await expect(care.getByText(/Vuốt khăn nhẹ/)).toBeVisible()
+    await care.getByRole('button', { name: 'Chải lông', exact: true }).click()
+    await expect(care.getByText(/từ vai về phía đuôi/)).toBeVisible()
+    await care.getByRole('button', { name: 'Cho ăn', exact: true }).click()
+    await care.getByRole('button', { name: 'Đưa bánh', exact: true }).click()
+    await expect(care.getByText(/Ngon quá/)).toBeVisible({ timeout: 15_000 })
+  })
+}
