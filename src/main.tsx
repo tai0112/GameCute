@@ -27,7 +27,7 @@ function App() {
   const { settings } = useSave()
   useEffect(() => { document.documentElement.classList.toggle('calm', settings.calm) }, [settings.calm])
   switch (page) {
-    case 'studio': return <Suspense fallback={<p>Đang mở phòng 3D…</p>}><Studio /></Suspense>
+    case 'studio': return <Suspense fallback={<p>Đang mở phòng…</p>}><Studio /></Suspense>
     case 'choi-chung': case 'phong': case 'may-chu': return <Suspense fallback={<p>Đang mở sảnh…</p>}><Online page={page} code={id} /></Suspense>
     case 'man': return LEVEL.has(Number(id)) && Number(id) < 1000 ? <Play key={id} id={Number(id)} /> : <Levels />
     case 'trang-tri': return <DecorRoute id={id} />

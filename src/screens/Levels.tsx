@@ -4,7 +4,7 @@ import type { Item } from '../art/world'
 import { levelPlan } from '../engine/plan'
 import { LAST } from '../engine/studio'
 import { CasePicture } from '../art/Case'
-import { Views, ViewSwitch } from '../ui/Views'
+import { enterStudio, Views, ViewSwitch } from '../ui/Views'
 import { CHAPTERS, LEVELS, type Level } from '../data/levels'
 import { uid, type Layout } from '../engine/save'
 import { slotX, toU } from '../engine/shelf'
@@ -39,7 +39,7 @@ export function Levels() {
           <div><Views calm={settings.calm} plane={() => <CasePicture plan={plan} items={items} title={`Tủ của màn ${sel}`} />} solid={(ready, fail) => <Scene base="tu" plain label={`Tủ của màn ${sel} trong 3D, kéo để xoay`} calm={settings.calm} onReady={ready} onFail={fail} show={{ plan, items, epoch: `chon:${sel}`, still: true, whole: true }} />} /></div>
           <div className="row"><Btn label="‹" disabled={sel <= 1} onClick={() => pick(sel - 1)} /><b>Màn {sel} · {level.title}{ok && ' ✓'}</b><Btn label="›" disabled={sel >= next} onClick={() => pick(sel + 1)} /><Btn icon="play" kind="main" label={ok ? 'Chơi lại' : 'Chơi'} onClick={() => go(`man/${sel}`)} /></div>
         </section>
-        <Btn kind="soft" label={`${LAST} màn Studio · Phòng 3D`} onClick={() => go('studio')} />
+        <div className="row" style={{ marginBottom: 12 }}><Btn kind="soft" label={`Phòng 2D · ${LAST} màn`} onClick={() => enterStudio('2d')} /><Btn kind="soft" label={`Phòng 3D · ${LAST} màn`} onClick={() => enterStudio('3d')} /></div>
         {CHAPTERS.map((c, i) => (
           <section key={c.name}>
             <h2>Chương {i + 1}: {c.name}</h2><p>{c.desc}</p>
