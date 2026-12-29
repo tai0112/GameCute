@@ -34,10 +34,11 @@ export function Mochi2({ api }: { api: Ref<Figure> }) {
       for (let i = 0; i < 4; i++) { const el = at('leg' + i), x = [-0.24, 0.16, 0.86, 1.2][i], q = (i % 2 ? st : -st) * 0.16; el.setAttribute('d', `M${n(x)} ${n(-lift - 0.12)}L${n(x + q)} -.09`); at('legc' + i).setAttribute('d', `M${n(x)} ${n(-lift - 0.12)}L${n(x + q)} -.09`); el.style.opacity = at('legc' + i).style.opacity = lift > 0.05 ? '1' : '0' }
       at('paws').style.display = lift > 0.05 ? 'none' : ''
       at('paw').setAttribute('transform', `translate(${n(-0.2 + p.paw * -0.1)} ${n(-0.07 - p.paw * 0.75)}) scale(${n(1 + p.paw * 0.25)})`)
-      for (let i = 0; i < PATCHES; i++) { const s = i / (PATCHES - 1), x = 0.34 + s * 0.9, y = -(chest + (hip - chest) * Math.min(1, s * 1.4)) - a1 * (1 - s) - a2 * s + 0.14, el = at('tuft' + i); el.setAttribute('transform', `translate(${n(x)} ${n(y)})`); el.style.opacity = String(Math.max(0, 0.85 - c.tidy[i])) }
+      for (let i = 0; i < PATCHES; i++) { const s = i / (PATCHES - 1), x = 0.34 + s * 0.9, y = -(chest + (hip - chest) * Math.min(1, s * 1.4)) - a1 * (1 - s) - a2 * s + 0.14, el = at('tuft' + i); el.setAttribute('transform', `translate(${n(x)} ${n(y)})`); el.style.opacity = String(Math.min(1, Math.max(0, (1 - c.tidy[i]) * 1.35))) }
       const h = headAt(c)
       // Đầu nghiêng quanh cổ, nên má được chạm áp vào tay.
       at('head').setAttribute('transform', `translate(${n(h.x)} ${n(h.y + p.pitch * 0.14)}) rotate(${n(deg(-p.roll))} 0 .34)`)
+      at('flecks').style.opacity = String(1 - c.clean)
       at('face').setAttribute('transform', `translate(${n(Math.max(-0.2, Math.min(0.2, p.yaw * 0.24)))} ${n(p.pitch * 0.24)})`)
       at('earL').setAttribute('transform', `translate(.36 -.3) rotate(${n(20 + deg(p.earL * 0.75))})`); at('earR').setAttribute('transform', `translate(-.36 -.3) rotate(${n(-20 - deg(p.earR * 0.75))})`)
       const shut = p.lid > 0.62; at('open').style.display = shut ? 'none' : ''; at('shut').style.display = shut ? '' : 'none'; at('open').setAttribute('transform', `scale(1 ${n(1 - p.lid * 0.8)})`)
@@ -66,7 +67,7 @@ export function Mochi2({ api }: { api: Ref<Figure> }) {
       <g data-k="head">
         {(['earL', 'earR'] as const).map((k) => <g key={k} data-k={k}><path d="M-.23 .1Q-.12 -.34 0 -.4Q.12 -.34 .23 .1Z" fill={ORANGE} {...line} /><path d="M-.11 .06Q-.06 -.2 0 -.24Q.06 -.2 .11 .06Z" fill={EAR} /></g>)}
         <ellipse rx=".575" ry=".455" fill={CREAM} {...line} /><path d="M-.5 -.17Q-.4 -.44 0 -.44Q.4 -.44 .5 -.17Q.3 -.24 .16 -.1Q0 -.02 -.16 -.1Q-.3 -.24 -.5 -.17Z" fill={ORANGE} /><path d="M-.13 -.36v.12M0 -.39v.15M.13 -.36v.12" stroke="#f09a3e" strokeWidth=".045" strokeLinecap="round" />
-        <g data-k="face">
+        <g data-k="face"><g data-k="flecks" fill="#b98358"><circle cx="-.33" cy=".17" r=".042" /><circle cx=".34" cy=".17" r=".038" /></g>
           <g data-k="open">{[-1, 1].map((s) => <g key={s}><ellipse cx={s * 0.21} rx=".06" ry=".082" fill={INK} /><circle cx={s * 0.21 + 0.018} cy="-.03" r=".022" fill="#fff" /></g>)}</g>
           <g data-k="shut">{[-1, 1].map((s) => <path key={s} d={`M${s * 0.21 - 0.075} .0Q${s * 0.21} .075 ${s * 0.21 + 0.075} 0`} fill="none" {...line} strokeWidth={0.036} />)}</g>
           {[-1, 1].map((s) => <g key={s}><ellipse cx={s * 0.36} cy=".12" rx=".09" ry=".05" fill={ROSE} opacity=".75" /><path d={`M${s * 0.43} .1L${s * 0.66} .06M${s * 0.43} .15L${s * 0.65} .17`} stroke="#b99a86" strokeWidth=".016" strokeLinecap="round" /></g>)}

@@ -61,3 +61,29 @@ test('vùng mặt: đúng vùng khi mới chạm, tay lệch nhẹ không nhảy
   for (const [x, y] of [[0.45, 0.35], [0.4, -0.45], [0.9, 0.2]]) expect(faceZone(x, y, 0.6, 'ma-trai')).toBe('ma-trai')
   expect(faceZone(0, 0.8, 0.5, 'ma-trai')).toBe('tran'); expect(faceZone(-0.6, -0.1, 0.6, 'ma-trai')).toBe('ma-phai')
 })
+
+test('nút Đưa bánh cho ăn một lần và chặn bấm trùng', () => {
+  const c = make()
+  expect(c.offerTreat()).toBe(true)
+  expect(c.offerTreat()).toBe(false)
+  for (let i = 0; i < 180; i++) c.tick(1 / 60)
+  expect(c.treat).toBeNull()
+  expect(count(c, 'an')).toBe(1)
+})
+
+test('khăn làm sạch khi vuốt mặt, giữ khăn yên hoặc vuốt lưng không tăng tiến độ', () => {
+  const c = make()
+  function wipe(zone: Zone, moving: boolean) {
+    for (let i = 0; i < 60; i++) {
+      c.feel({ zone, p: [0.3, moving ? (i % 2) * 0.03 : 0, 0.3], s: 0, brush: false, wipe: true })
+      c.tick(1 / 60)
+    }
+    c.feel(null)
+  }
+  wipe('ma-trai', false)
+  wipe('lung', true)
+  expect(c.clean).toBe(0)
+  wipe('ma-trai', true)
+  expect(c.clean).toBeGreaterThan(0.25)
+  expect(c.clean).toBeLessThanOrEqual(1)
+})

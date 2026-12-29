@@ -14,3 +14,15 @@
 .home .viewTools { top: calc(62px + env(safe-area-inset-top)); right: 12px; } .home:has(.scene3[data-near]) :is(.hud, .continue) { display: none; }
 .model .scene3 .viewTools { top: auto; bottom: 8px; right: 8px; }
 .clothes.sets { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } .clothes.sets img { height: 150px; }
+
+.careMark { position: absolute; z-index: 1; top: 0; left: 0; pointer-events: none; color: #a43e66; font: 800 23px Nunito, sans-serif; text-shadow: 0 0 5px white, 0 0 9px white; }
+.careMark:not([hidden]) { display: grid; place-items: center; width: 32px; height: 32px; margin: -16px 0 0 -16px; border: 2px solid #fff9; border-radius: 50%; background: #fff4; }
+.careMark[data-tool='khan'] { color: #276587; background: #c5eeff88; }
+.careMark[data-tool='luoc'] { color: #7551ac; background: #efe6ff88; }
+.nook2 .catBar button[aria-pressed='true'] { background: #a43e66; color: white; border-color: #8a3457; }
+.catBar button i { display: block; margin: 0; }
+.catBar button { font-size: 12px; }
+.careMark:is([data-tool='luoc'], [data-tool='khan']):not([hidden])::after { content: '✦'; position: absolute; top: -9px; right: -5px; font-size: 14px; animation: care-shine 520ms ease-in-out infinite alternate; }
+@keyframes care-shine { from { opacity: .25; transform: translate(0, 2px) scale(.7); } to { opacity: 1; transform: translate(3px, -5px) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .careMark::after { animation: none !important; } }
+.calm .careMark::after { animation: none; }

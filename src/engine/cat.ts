@@ -6,9 +6,9 @@ import { clamp, nearest, type V3 } from './orbit'
  * Trục của mèo: +z là phía trước, +x là bên trái của chính mèo.
  */
 export type Zone = 'tran' | 'ma-trai' | 'ma-phai' | 'cam' | 'lung' | 'duoi'
-export type Tool = 'tay' | 'luoc' | 'can-cau' | 'banh'
+export type Tool = 'tay' | 'luoc' | 'khan' | 'can-cau' | 'banh'
 /** Điểm chạm: vùng, tọa độ trong hệ của đầu hoặc thân mèo, và `s` là vị trí dọc lưng 0 (vai) đến 1 (mông). */
-export interface Touch { zone: Zone; p: V3; s: number; brush: boolean }
+export interface Touch { zone: Zone; p: V3; s: number; brush: boolean; wipe?: boolean }
 export type Mode = 'nam' | 'ngoi' | 'di' | 'rinh' | 'vo' | 'vuon' | 'an' | 'mung'
 export type Event = 'tim' | 'meo' | 'an' | 'vo' | 'day'
 export interface Pose {
@@ -36,6 +36,7 @@ export class Cat {
   pose: Pose = { sit: 1, lie: 0, crouch: 0, lid: 0, yaw: 0, pitch: 0, roll: 0, earL: 0, earR: 0, arch: 0, archAt: 0.4, wag: 0.3, curl: 0.4, paw: 0, chew: 0, lean: 0 }
   /** Mức hưởng ứng 0 đến 1, tăng khi vuốt đều, giảm khi dừng hoặc buông. */
   stroke = 0; purr = 0
+  clean = 0
   tidy = [0.45, 0.25, 0.5, 0.3, 0.55, 0.35]
   ball = { x: 0, z: 0, y: 0.26, vx: 0, vz: 0, held: false, spin: 0 }
   feather: V3 | null = null
@@ -57,6 +58,12 @@ export class Cat {
     if (t && this.touch && t.zone !== this.touch.zone && (t.zone === 'lung') !== (this.touch.zone === 'lung')) this.from = null
     this.touch = t
     if (t) this.last = t
+  }
+  offerTreat(): boolean {
+    if (this.still || this.busy || this.treat) return false
+    this.feather = null
+    this.treat = this.mouth()
+    return true
   }
   get touching() { return this.touch }
   /** Nhìn theo một điểm trong phòng một lúc, ví dụ món vừa đặt lên kệ. */
@@ -106,6 +113,7 @@ export class Cat {
       if (this.given < FEEL.full - 0.5 && this.joy > FEEL.heart + FEEL.more * this.given) { this.joy = 0; this.given++; this.events.push('tim') }
     } else if (!on) this.joy = Math.max(0, this.joy - h * 0.5)
     if (this.touch?.brush && this.touch.zone === 'lung' && good > 0.2) { const at = this.touch.s * (PATCHES - 1); for (let i = 0; i < PATCHES; i++) this.tidy[i] = Math.min(1, this.tidy[i] + (Math.max(0, 1 - Math.abs(i - at)) * good * h) / 0.9) }
+    if (this.touch?.wipe && this.touch.zone !== 'lung' && this.touch.zone !== 'duoi' && good > 0.2) this.clean = Math.min(1, this.clean + good * h / 1.6)
     this.flick = Math.max(0, this.flick - h / 0.35); this.turned = Math.max(0, this.turned - h); this.gazeFor = Math.max(0, this.gazeFor - h)
 
     this.roll(h)
