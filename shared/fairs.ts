@@ -27,10 +27,10 @@ export const FAIRS: FairDesign[] = [
   { title: 'Một nhỏ, một lớn', note: 'Cỡ nhỏ và cỡ lớn xen kẽ, đọc từng dòng nhé.', size: 'xen', flag: ['#ffc77a', '#c9b3f5'], deco: 'sao', hero: 'banhquy:0 banhquy:2' },
   { title: 'Chợ phiên cuối tuần', note: 'Có món cần lấy hai phần. Đếm số lượng trước khi về quầy.', must: ['cam', 'phomai', 'banhgau'], max: 2, flag: ['#ff8cae', '#8fdccb'], deco: 'long', hero: 'cam:1 phomai:0 banhgau:0' },
   // C11–20 · Chợ phố: bốn khu, sáu dòng
-  { title: 'Chợ phố lên đèn', note: 'Có thêm khu nước. Món ở khu bạn đứng được đưa lên đầu danh sách.', must: ['nuoccam', 'tao'], flag: ['#ffcf7a', '#c9b3f5'], deco: 'long', hero: 'nuoccam:2' },
+  { title: 'Chợ phố lên đèn', note: 'Có thêm khu nước. Món ở khu bé đứng được đưa lên đầu danh sách.', must: ['nuoccam', 'tao'], flag: ['#ffcf7a', '#c9b3f5'], deco: 'long', hero: 'nuoccam:2' },
   { title: 'Đọc kỹ dung tích', note: 'Ba chai nước, mỗi chai một dung tích.', must: ['nuoccam:0', 'tradao:1', 'nuocsuoi:2'], flag: ['#8fdccb', '#7cc4f2'], deco: 'bong', hero: 'nuoccam:0 tradao:1 nuocsuoi:2' },
   { title: 'Mua đôi', note: 'Dòng nào cũng cần hai phần.', bulk: true, flag: ['#ff9dbb', '#ffd894'], deco: 'tim', hero: 'bonglan:0 bonglan:0' },
-  { title: 'Tiệc trà chiều', note: 'Trà, bánh và dâu cho sáu bạn.', must: ['tradao', 'bonglan', 'banhquy', 'dautay', 'suachua'], flag: ['#f58b6b', '#fff6e8'], deco: 'hoa', hero: 'tradao:1 bonglan:1' },
+  { title: 'Tiệc trà chiều', note: 'Trà, bánh và dâu cho sáu bé.', must: ['tradao', 'bonglan', 'banhquy', 'dautay', 'suachua'], flag: ['#f58b6b', '#fff6e8'], deco: 'hoa', hero: 'tradao:1 bonglan:1' },
   { title: 'Nước cam ba chai', note: 'Cùng là nước cam nhưng cần hai dung tích khác nhau.', must: ['nuoccam:0', 'nuoccam:2'], flag: ['#ffa53d', '#fff6e8'], deco: 'bong', hero: 'nuoccam:0 nuoccam:2' },
   { title: 'Cùng giá khác món', note: 'Quầy có món cùng giá nhưng khác loại. Tiền khớp chưa chắc đã đúng.', must: ['banhgau', 'banhtho'], same: true, flag: ['#b9805a', '#ffe8cf'], deco: 'sao', hero: 'banhgau:2' },
   { title: 'Dồn một góc phố', note: 'Phần lớn món nằm ở hai khu. Đi một vòng thôi là đủ.', must: ['suadau', 'suachuoi', 'phomai', 'tao', 'cam'], flag: ['#9fc8f5', '#ff9d9d'], deco: 'hoa', hero: 'cam:1 suachuoi:1' },

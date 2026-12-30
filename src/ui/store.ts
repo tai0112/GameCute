@@ -22,7 +22,7 @@ export async function loadSave() {
     raw = await wrap(db.transaction(STORE).objectStore(STORE).get(KEY))
   } catch {
     db = null
-    saveProblem = 'Trình duyệt đang chặn lưu dữ liệu. Bạn vẫn chơi được, nhưng tiến độ sẽ mất khi đóng trang.'
+    saveProblem = 'Trình duyệt đang chặn lưu dữ liệu. Bé vẫn chơi được, nhưng tiến độ sẽ mất khi đóng trang.'
     return
   }
   // Có bản tạm nghĩa là trang đã đóng trước khi IndexedDB ghi xong, nên bản tạm mới hơn.
@@ -32,7 +32,7 @@ export async function loadSave() {
   try { state = parseSave(raw) } catch {
     // Không ghi đè bản lưu chưa đọc được: có thể nó đến từ phiên bản mới hơn.
     db = null
-    saveProblem = 'Chưa đọc được bản lưu trên máy này, nên game tạm chơi mà không lưu. Bạn thử tải lại trang nhé.'
+    saveProblem = 'Chưa đọc được bản lưu trên máy này, nên game tạm chơi mà không lưu. Bé thử tải lại trang nhé.'
   }
 }
 const PENDING = 'bbisummer-princes-pending'
@@ -48,7 +48,7 @@ function persist() {
   try {
     const tx = db.transaction(STORE, 'readwrite')
     tx.objectStore(STORE).put(state, KEY)
-    tx.onerror = tx.onabort = () => { saveProblem = 'Máy đã hết chỗ lưu. Bạn xóa bớt ảnh trong album hoặc xuất bản lưu nhé.'; listeners.forEach((l) => l()) }
+    tx.onerror = tx.onabort = () => { saveProblem = 'Máy đã hết chỗ lưu. Bé xóa bớt ảnh trong album hoặc xuất bản lưu nhé.'; listeners.forEach((l) => l()) }
     tx.oncomplete = () => { saveProblem = ''; if (mine === turn) try { localStorage.removeItem(PENDING) } catch { /* bỏ qua */ } }
   } catch { saveProblem = 'Chưa lưu được thay đổi vừa rồi.' }
 }

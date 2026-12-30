@@ -202,7 +202,7 @@ describe('phòng', () => {
   it('làm sạch biệt danh và từ chối lệnh dị dạng', () => {
     expect(cleanName('  Mây\u202e\n\u0000 xinh  ')).toBe('Mây xinh')
     expect(cleanName('a'.repeat(500))).toHaveLength(14)
-    expect(cleanName(null)).toBe('Bạn nhỏ')
+    expect(cleanName(null)).toBe('Bé nhỏ')
     const t = newTable(1, 1)
     for (const a of [null, {}, { kind: 'place', item: -1, to: 0, other: null }, { kind: 'place', item: 0, to: 1.5, other: null }, { kind: 'place', item: 0, to: '0', other: null }, { kind: 'place', item: 0, to: 0 }, { kind: 'bay', item: 0 }]) expect(judge(t, a as unknown as Action, 0)).toMatchObject({ reason: 'bad' })
     const { room, g } = setup(2)

@@ -14,10 +14,10 @@ export function Sample({ level, board, firstBay, ok, onGo, onClose }: { level: n
   return (
     <Dialog title={`${g.title} · Màn ${g.level}`} onClose={onClose}>
       {tip && <dl className="goal"><dt>Mục tiêu</dt><dd>{tip.goal}</dd><dt>Bắt đầu</dt><dd>{tip.start}</dd><dt>Ví dụ</dt><dd>{tip.example}</dd></dl>}
-      {!tip && many && <p>Mỗi khoang có luật riêng. Làm từng tầng theo ghi chú bên dưới. Bạn có thể xếp khoang nào trước cũng được. Khi thấy ổn, bấm <b>Kiểm tra</b>.</p>}
+      {!tip && many && <p>Mỗi khoang có luật riêng. Làm từng tầng theo ghi chú bên dưới. Bé có thể xếp khoang nào trước cũng được. Khi thấy ổn, bấm <b>Kiểm tra</b>.</p>}
       {g.cells && <p>Đếm tầng từ trên xuống và đếm ô từ trái sang phải. Nếu một ô có hai dấu hiệu, món đặt vào phải khớp cả hai.</p>}
       {!g.cells && <p>{g.parts[0].note}{g.rule !== 'Đúng mẫu' && ' Đây là một cách xếp đúng.'}</p>}
-      {!tip && g.extra > 0 && <p>Giỏ có {g.extra} món dư. Bạn cứ để chúng lại trong giỏ.</p>}
+      {!tip && g.extra > 0 && <p>Giỏ có {g.extra} món dư. Bé cứ để chúng lại trong giỏ.</p>}
       {large && onGo && <ol className="legs" aria-label="Tóm tắt các khoang">{g.parts.map((p, k) => <li key={k} data-ok={ok?.includes(k) || undefined}><span><b>{p.name ? `Chặng ${k + 1} · ${p.name}` : `Khoang ${BAY_NAMES[k]}`}</b><small>{p.rule} · {put(k)}/{p.n}{ok?.includes(k) ? ' · đã xong ✓' : ''}</small></span><button type="button" aria-label={`Tới khoang ${BAY_NAMES[k]}`} onClick={() => go(k)}>Tới {BAY_NAMES[k]}</button></li>)}</ol>}
       {order.map((k, nth) => {
         const p = g.parts[k], name = `Khoang ${BAY_NAMES[k]}${p.name ? ` · ${p.name}` : ''} · đã đặt ${put(k)}/${p.n}`
@@ -56,7 +56,7 @@ export function HowTo({ onClose, race }: { onClose: () => void; race?: boolean }
         <li>Món nào cũng nhấc lại được. Thả lên món khác để đổi chỗ, kéo về giỏ để cất.</li>
         <li>Kéo nền để dời khung nhìn, chụm hai ngón hoặc chạm hai lần để phóng to.</li>
         <li>Giữ món sát mép tủ một chút để sang khoang bên cạnh.</li>
-        <li>{race ? 'Xếp xong thì bấm Kiểm tra. Bạn được sửa thoải mái.' : 'Bấm Kiểm tra khi muốn biết đã đúng bao nhiêu món.'}</li>
+        <li>{race ? 'Xếp xong thì bấm Kiểm tra. Bé được sửa thoải mái.' : 'Bấm Kiểm tra khi muốn biết đã đúng bao nhiêu món.'}</li>
       </ul>
       <div className="row end"><Btn kind="main" label="Bé hiểu rồi" onClick={onClose} /></div>
     </Dialog>

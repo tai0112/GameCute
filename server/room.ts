@@ -28,7 +28,7 @@ export interface Wire {
 export function cleanName(v: unknown) {
   // Bỏ ký tự điều khiển, ký tự ẩn và đảo chiều chữ; React lo phần thoát HTML.
   const s = typeof v === 'string' ? v.slice(0, 200).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim() : ''
-  return [...new Intl.Segmenter('vi').segment(s)].slice(0, NAME_MAX).map((x) => x.segment).join('').slice(0, 60) || 'Bạn nhỏ'
+  return [...new Intl.Segmenter('vi').segment(s)].slice(0, NAME_MAX).map((x) => x.segment).join('').slice(0, 60) || 'Bé nhỏ'
 }
 export const cleanBadge = (v: unknown): Badge => (typeof v === 'string' && Object.hasOwn(BADGES, v) ? (v as Badge) : 'tho')
 export const clockText = (ms: number) => `${Math.floor(ms / 60_000)}:${((ms % 60_000) / 1000).toFixed(2).padStart(5, '0').replace('.', ',')}`
@@ -75,10 +75,10 @@ export class Room {
   private get online() { return this.seats.filter((s) => !s.left && s.offAt === null) }
 
   join(name: unknown, badge: unknown, now: number, look?: unknown): Seat | string {
-    if (this.phase !== 'lobby' && this.phase !== 'result') return 'Phòng đang chơi dở. Bạn đợi hết ván rồi vào nhé.'
+    if (this.phase !== 'lobby' && this.phase !== 'result') return 'Phòng đang chơi dở. Bé đợi hết ván rồi vào nhé.'
     if (this.phase === 'result') this.purge()
     const free = Array.from({ length: SEATS }, (_, i) => i).find((i) => !this.seats.some((s) => s.seat === i))
-    if (free === undefined) return 'Phòng đã đủ 4 bạn rồi.'
+    if (free === undefined) return 'Phòng đã đủ 4 bé rồi.'
     const s: Seat = { seat: free, name: cleanName(name), badge: cleanBadge(badge), key: randomBytes(24).toString('base64url'), since: now, offAt: null, left: false, ready: false, loaded: false, look: cleanLook(look) }
     this.seats.push(s)
     this.seats.sort((a, b) => a.seat - b.seat)
@@ -113,7 +113,7 @@ export class Room {
     if (!s) return
     s.left = true; s.key = ''; s.offAt ??= now; s.ready = false
     if (this.phase === 'lobby') this.purge()
-    else if (this.phase === 'loading' && this.here.length < 2) this.toLobby('Chưa đủ hai bạn để bắt đầu.')
+    else if (this.phase === 'loading' && this.here.length < 2) this.toLobby('Chưa đủ hai bé để bắt đầu.')
     if (!this.online.length) this.emptyAt ??= now
     this.pickHost()
     if (this.phase === 'countdown' || this.phase === 'playing') { if (!this.here.length) this.toLobby(''); else this.maybeEnd(now) }
@@ -325,7 +325,7 @@ export class Room {
     const won = mode === 'market' ? [...m.players.values()].some((p) => p.shop!.paid) : race || mode === 'free' || grade(m.level, m.shared!.board).ok
     const list: Rank[] = this.progress().map((p) => {
       const s = this.seats.find((x) => x.seat === p.seat)
-      return { seat: p.seat, name: s?.name ?? 'Bạn cũ', badge: s?.badge ?? 'tho', rank: null, count: mode === 'race' || mode === 'blitz' ? this.score(m.players.get(p.seat)!) : p.count, time: mode === 'race' || mode === 'market' ? p.finished : null, left: !s || s.left }
+      return { seat: p.seat, name: s?.name ?? 'Bé cũ', badge: s?.badge ?? 'tho', rank: null, count: mode === 'race' || mode === 'blitz' ? this.score(m.players.get(p.seat)!) : p.count, time: mode === 'race' || mode === 'market' ? p.finished : null, left: !s || s.left }
     })
     // Bạn đã về đích rồi mới rời phòng vẫn giữ thứ hạng.
     const out = (r: Rank) => Number(r.left && r.time === null)

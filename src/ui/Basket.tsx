@@ -87,7 +87,7 @@ export function Basket(p: Props) {
                 {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}
               </button>
             ) : <i key={m} aria-hidden="true" />
-          }) : p.empty ?? <p>Giỏ đã trống. Bấm Kiểm tra khi bạn thấy ổn nhé.</p>}
+          }) : p.empty ?? <p>Giỏ đã trống. Bấm Kiểm tra khi bé thấy ổn nhé.</p>}
           {p.goods.length > 0 && Array.from({ length: blanks }, (_, k) => <i key={'trong' + k} aria-hidden="true" />)}
         </div>
       </div>

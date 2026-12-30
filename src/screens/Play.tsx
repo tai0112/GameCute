@@ -93,7 +93,7 @@ export function Play({ id }: { id: number }) {
       </header>
       <Stage api={stage} plan={plan} items={items} goods={goods} epoch={`man:${no}`} held={held} onHeld={hold} modelOf={(n) => list[n].model} nameOf={nameOf} send={send} locked={locked} hint={glow ? cellNo.get(glow)! : null} calm={save.settings.calm} pins={pins}
         sample={(v) => <Pinned sheet={sheet} v={v} id={`man${id}`} onBig={() => setSample(true)} />}
-        empty={<p className="empty">{locked ? 'Kệ xong rồi!' : 'Giỏ đã trống. Bấm Kiểm tra khi bạn thấy ổn nhé.'}</p>}
+        empty={<p className="empty">{locked ? 'Kệ xong rồi!' : 'Giỏ đã trống. Bấm Kiểm tra khi bé thấy ổn nhé.'}</p>}
         line={
           <section className="sayline">
             <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{sheet.rule}</small><b>{held ? `${nameOf(held.id)}. Chạm chỗ trống để đặt.` : msg}</b></span>
@@ -113,7 +113,7 @@ export function Play({ id }: { id: number }) {
       {win && (
         <Dialog title="Xếp xong rồi!" onClose={() => go('man')}>
           <div className="flash photo"><ShelfShot big layout={levelLayout(level, placement)} /><MochiIcon pose="clap" /></div>
-          {win.first ? <><p>Quà cho bạn đây. Ảnh kệ đã nằm trong album. Phòng tiệc của Mây có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bạn đã nhận quà của màn này rồi.</p>}
+          {win.first ? <><p>Quà cho bé đây. Ảnh kệ đã nằm trong album. Phòng tiệc của Mây có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bé đã nhận quà của màn này rồi.</p>}
           <div className="row end">
             <Btn label="Mang sang góc trang trí" onClick={() => { const l = levelLayout(level, placement); update((s) => ({ layouts: [l, ...s.layouts], favorite: s.favorite ?? l.id })); go(`trang-tri/${l.id}`) }} />
             {next ? <Btn icon="play" kind="main" label="Màn tiếp theo" onClick={() => go(`man/${next.id}`)} /> : <Btn kind="main" label="Về phòng" onClick={() => go('')} />}

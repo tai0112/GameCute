@@ -26,7 +26,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   const { level, board } = view.table, g = level ? puzzle(level) : null
   const now = stillHeld(held, level, board, s.seat), model = now ? modelOf(level, now.id) : null
   const mine = m.progress.find((p) => p.seat === s.seat), done = mine?.finished != null, locked = !!m.result || done
-  const nameOfSeat = (seat?: number) => { const p = room.seats.find((x) => x.seat === seat); return p ? (p.seat === s.seat ? 'Bạn' : `Bạn ${p.name}`) : 'Một bạn khác' }
+  const nameOfSeat = (seat?: number) => { const p = room.seats.find((x) => x.seat === seat); return p ? (p.seat === s.seat ? 'Bé' : `Bé ${p.name}`) : 'Một bé khác' }
 
   useEffect(() => { hold(null); setPast([]); ask(null); point(null); say(m.round ? `Kệ số ${m.round + 1}: ${puzzle(m.level).title}` : ''); setSheet(null) }, [m.id, m.round, m.level])
   const me = room.seats.find((x) => x.seat === s.seat)
@@ -88,7 +88,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
   useEffect(() => { if (s.pets) stage.current?.cheer() }, [s.pets])
   const love = () => { net.love(); play('tap') }
   const total = board.length, count = placed(view.table), checking = s.pending.some((p) => p.op.act.kind === 'check')
-  const line = done && !m.result ? 'Bạn về đích rồi! Đợi các bạn nhé.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : g ? 'Xếp theo bảng Mẫu nhé' : 'Bày thế nào cũng được')
+  const line = done && !m.result ? 'Bé về đích rồi! Đợi các bé khác nhé.' : msg || (model ? `${COSMETIC.get(model)!.name}${g && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === total && g ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : !count ? 'Kéo thẳng món lên kệ' : g ? 'Xếp theo bảng Mẫu nhé' : 'Bày thế nào cũng được')
   const mau = useMemo(() => (level ? studioSheet(level) : null), [level])
   return (
     <main className="studio net" data-mode={m.mode}>
@@ -127,7 +127,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
       {m.result && <Results net={net} s={s} onQuit={onQuit} />}
       {sheet === 'sample' && g && <Sample level={level} board={board} firstBay={stage.current?.at()} onGo={(b) => stage.current?.bay(b)} onClose={() => setSheet(null)} />}
       {sheet === 'howto' && <HowTo race={race} onClose={() => setSheet(null)} />}
-      {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bạn có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bạn không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
+      {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bé có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bé không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <Confirm title={free ? 'Phòng đã xinh rồi?' : 'Kết thúc ván này?'} text={free ? 'Cả nhóm sẽ dừng trang trí và xem thành quả.' : 'Cả nhóm sẽ dừng xếp ở đây.'} yes="Hoàn tất" onYes={net.finish} onClose={() => setSheet(null)} />}
       {sheet === 'stats' && <Stats net={net} stage={stage} resp={resp} light={light} onLight={setLight} info={`${m.progress.length} người, ${count}/${total} món`} onGuide={() => setSheet('howto')} onEnd={host && !race && !free && !m.result ? () => setSheet('finish') : undefined} onClose={() => setSheet(null)} />}
     </main>

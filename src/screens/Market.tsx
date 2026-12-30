@@ -88,7 +88,7 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
   useEffect(() => { if (won !== undefined) { play(won ? 'win' : 'back'); if (won) stir((q) => q.cheer()) } }, [won, m.id])
   useEffect(() => { if (s.pets) stir((q) => q.cheer()) }, [s.pets])
   useEffect(() => {
-    net.onRefused = (r) => { play('back'); say(r.reason === 'away' ? 'Bạn cần đi tới đúng khu trước nhé.' : r.reason === 'full' ? 'Giỏ đã đầy 40 món.' : r.reason === 'stale' ? 'Giỏ vừa thay đổi. Bạn xem lại rồi bấm Thanh toán nhé.' : r.reason === 'late' ? 'Ván đã kết thúc.' : r.reason === 'early' ? 'Đợi đếm ngược xong nhé!' : 'Chưa làm được, bạn thử lại nhé.') }
+    net.onRefused = (r) => { play('back'); say(r.reason === 'away' ? 'Bé cần đi tới đúng khu trước nhé.' : r.reason === 'full' ? 'Giỏ đã đầy 40 món.' : r.reason === 'stale' ? 'Giỏ vừa thay đổi. Bé xem lại rồi bấm Thanh toán nhé.' : r.reason === 'late' ? 'Ván đã kết thúc.' : r.reason === 'early' ? 'Đợi đếm ngược xong nhé!' : 'Chưa làm được, bé thử lại nhé.') }
     return () => { net.onRefused = () => {} }
   }, [net])
   useEffect(() => { if (s.issues) { open(null); play('back'); stir((q) => q.puzzled(s.seat)) } }, [s.issues, s.seat])
@@ -108,7 +108,7 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
   tapped.current = (x, y) => touch(scene.current?.pick(x, y) ?? null)
   const total = priceOf(cart), left = fair.budget - total, need = fair.list.reduce((n, l) => n + l.qty, 0), got = matched(fair.list, cart), units = unitsOf(cart)
   const loose = units >= need && got < need
-  const line = s.paying ? 'Đang gửi hóa đơn…' : s.issues ? 'Chưa đúng rồi, bạn xem lại nhé:' : msg || (walking ? `Đang đi tới ${nameOf(trip.to)}…` : loose ? 'Giỏ đủ số lượng rồi nhưng chưa khớp. Bạn kiểm tra lại nhãn nhé!' : got === need && units === need ? 'Đủ đồ rồi! Về quầy thanh toán thôi.' : here === 'quay' ? 'Đã tới quầy. Kiểm tra giỏ rồi thanh toán.' : here === 'cua' ? `${fairOf(fair.level).note} Chạm một khu để đi tới đó.` : 'Chạm món để bỏ vào giỏ.')
+  const line = s.paying ? 'Đang gửi hóa đơn…' : s.issues ? 'Chưa đúng rồi, bé xem lại nhé:' : msg || (walking ? `Đang đi tới ${nameOf(trip.to)}…` : loose ? 'Giỏ đủ số lượng rồi nhưng chưa khớp. Bé kiểm tra lại nhãn nhé!' : got === need && units === need ? 'Đủ đồ rồi! Về quầy thanh toán thôi.' : here === 'quay' ? 'Đã tới quầy. Kiểm tra giỏ rồi thanh toán.' : here === 'cua' ? `${fairOf(fair.level).note} Chạm một khu để đi tới đó.` : 'Chạm món để bỏ vào giỏ.')
   const zone = here && here !== 'quay' && here !== 'cua' && here !== shut ? here : null
   const minus = (sku: string) => <button className="minus" aria-label={`Trả một ${PRODUCT.get(sku)!.name} ${PRODUCT.get(sku)!.size}`} disabled={!cart[sku] || !!m.result} onClick={() => buy({ kind: 'drop', sku })}>−</button>
 
@@ -159,7 +159,7 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
       )}
       <aside className="papers" data-open={panel ?? undefined}>
         <div className="paper list"><h2>Danh sách · {got}/{need}</h2>{list}</div>
-        <div className="paper basket"><h2>Giỏ của bạn · {units} món</h2>{basket}</div>
+        <div className="paper basket"><h2>Giỏ của bé · {units} món</h2>{basket}</div>
       </aside>
       <nav className="shopbar">
         <button className="tab" aria-expanded={panel === 'list'} onClick={() => open(panel === 'list' ? null : 'list')}>Danh sách <b>{got}/{need}</b></button>
@@ -168,8 +168,8 @@ export function Market({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =
       </nav>
       {m.result && <Results net={net} s={s} onQuit={onQuit} />}
       {sheet === 'howto' && <Dialog title="Đi chợ cùng Mochi" onClose={() => setSheet(null)}><ol className="tips">
-        <li>Chạm một khu để đi tới. Tới nơi thì quầy hàng mở ra.</li><li>Kéo để xoay chợ, hai ngón để dời và phóng.</li><li>Chạm món trên quầy hoặc trên thẻ để lấy một đơn vị, bấm − để trả lại ở bất kỳ đâu.</li><li>Nhìn kỹ tên và quy cách: cùng là sữa dâu nhưng 180 ml khác 250 ml.</li><li>Ví vừa đủ cho đúng danh sách. Về quầy rồi bấm Thanh toán.</li><li>Hóa đơn đúng đầu tiên tới máy chủ là thắng. Đồng hồ vẫn chạy khi bạn đọc bảng này.</li></ol></Dialog>}
-      {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bạn có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bạn không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
+        <li>Chạm một khu để đi tới. Tới nơi thì quầy hàng mở ra.</li><li>Kéo để xoay chợ, hai ngón để dời và phóng.</li><li>Chạm món trên quầy hoặc trên thẻ để lấy một đơn vị, bấm − để trả lại ở bất kỳ đâu.</li><li>Nhìn kỹ tên và quy cách: cùng là sữa dâu nhưng 180 ml khác 250 ml.</li><li>Ví vừa đủ cho đúng danh sách. Về quầy rồi bấm Thanh toán.</li><li>Hóa đơn đúng đầu tiên tới máy chủ là thắng. Đồng hồ vẫn chạy khi bé đọc bảng này.</li></ol></Dialog>}
+      {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bé có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bé không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
       {sheet === 'stats' && <Stats net={net} stage={stage} resp={resp} light={light} onLight={setLight} info={`đi chợ, ${m.progress.length} người, ${fair.zones.length * fair.shelves[fair.zones[0]]!.length} mặt hàng`} onClose={() => setSheet(null)} />}
     </main>
   )

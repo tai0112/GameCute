@@ -58,7 +58,7 @@ function Receipt({ s }: { s: NetState }) {
   const { fair, cart } = shop, bill = audit(fair, cart), extra = Object.keys(cart).filter((k) => !fair.list.some((l) => l.sku === k))
   const row = (sku: string, need: number) => { const p = PRODUCT.get(sku)!, n = cart[sku] ?? 0; return <tr key={sku} data-ok={n === need || undefined}><td>{n === need ? '✓' : '✗'} {p.name} <small>{p.size}</small></td><td>{n}/{need}</td><td>{money(p.price * n)}</td></tr> }
   return (
-    <details className="receipt"><summary>Hóa đơn của bạn · {matched(fair.list, cart)}/{fair.list.reduce((n, l) => n + l.qty, 0)} món đúng</summary>
+    <details className="receipt"><summary>Hóa đơn của bé · {matched(fair.list, cart)}/{fair.list.reduce((n, l) => n + l.qty, 0)} món đúng</summary>
       <table><tbody>{fair.list.map((l) => row(l.sku, l.qty))}{extra.map((k) => row(k, 0))}<tr><th>Tổng</th><td /><th>{money(priceOf(cart))}</th></tr><tr><th>Ví</th><td /><th>{money(fair.budget)}</th></tr></tbody></table>
       {bill.issues.length > 0 && <ul className="tips">{bill.issues.map((x) => <li key={x}>{x}</li>)}</ul>}
     </details>
@@ -69,7 +69,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
   const r = s.match!.result!, room = s.room!, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat, race = isRace(r.mode)
   const first = r.ranks.filter((x) => x.rank === 1)
   const [hide, setHide] = useState(false)
-  const title = !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bạn thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
+  const title = !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
   const waiting = room.seats.filter((x) => !x.left && !x.ready)
   if (hide) return <button className="showresult" onClick={() => setHide(false)}>Xem kết quả</button>
   return (
@@ -86,7 +86,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
       </ol>
       <Receipt s={s} />
       {r.record && <p className="record">{r.record.fresh ? 'Kỷ lục mới của phòng: ' : 'Kỷ lục phòng: '}{r.record.text}</p>}
-      <p role="status">{room.seats.filter((x) => !x.left).length < 2 ? 'Cần thêm một bạn để chơi lại.' : me?.ready ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : ''}</p>
+      <p role="status">{room.seats.filter((x) => !x.left).length < 2 ? 'Cần thêm một bé để chơi lại.' : me?.ready ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : ''}</p>
       <div className="row end">
         <Btn label="Về sảnh" onClick={onQuit} />
         <Btn label={r.mode === 'market' ? 'Xem chợ' : 'Xem tủ'} onClick={() => setHide(true)} />

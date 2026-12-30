@@ -7,7 +7,7 @@ import { update } from './store'
 
 export const TOOLS: [Tool, string, string][] = [['tay', 'Vuốt ve', '✋'], ['luoc', 'Chải lông', '🪮'], ['khan', 'Lau mặt', '💧'], ['can-cau', 'Cần câu', '🎣'], ['banh', 'Cho ăn', '🍪']]
 export const HELP: Record<Tool, string> = { tay: 'Vuốt nhẹ trên trán, má hoặc dưới cằm.', luoc: 'Đặt lược lên lưng, vuốt chậm từ vai về phía đuôi.', khan: 'Vuốt khăn nhẹ trên trán hoặc má để lau mặt.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Bấm Đưa bánh hoặc kéo bánh đến gần miệng và giữ một lát.' }
-export const FEEL: Record<Zone, string> = { tran: 'Mochi lim dim mắt.', 'ma-trai': 'Mochi nghiêng má trái vào tay bạn.', 'ma-phai': 'Mochi nghiêng má phải vào tay bạn.', cam: 'Mochi ngẩng cằm lên.', lung: 'Mochi cong lưng theo tay bạn.', duoi: 'Mochi ve vẩy đuôi.' }
+export const FEEL: Record<Zone, string> = { tran: 'Mochi lim dim mắt.', 'ma-trai': 'Mochi nghiêng má trái vào tay bé.', 'ma-phai': 'Mochi nghiêng má phải vào tay bé.', cam: 'Mochi ngẩng cằm lên.', lung: 'Mochi cong lưng theo tay bé.', duoi: 'Mochi ve vẩy đuôi.' }
 export function careStatus(c: Cat, tool: Tool): string {
   if (tool === 'banh') return c.mode === 'an' ? 'Mochi đang nhai bánh…' : c.treat ? 'Mochi đang ngửi bánh…' : HELP.banh
   if (tool === 'khan') return c.clean >= 1 ? 'Mặt Mochi sạch rồi!' : `Mặt sạch ${Math.floor(c.clean * 100)}%. ${HELP.khan}`
