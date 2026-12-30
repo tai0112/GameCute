@@ -129,7 +129,7 @@ function Decor({ layout }: { layout: Layout }) {
       </Stage>
 
       {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'shelf', title: layout.name, layout }} onClose={() => setOpen(null)} />}
-      {open === 'clear' && <Confirm title="Dọn cả kệ?" text="Mọi món đồ và hình trang trí sẽ được cất đi. Bạn vẫn có thể bấm Hoàn tác." yes="Dọn kệ" onYes={() => { commit({ items: [], stickers: [] }); hold(null) }} onClose={() => setOpen(null)} />}
+      {open === 'clear' && <Confirm title="Dọn cả kệ?" text="Mọi món đồ và hình trang trí sẽ được cất đi. Bé vẫn có thể bấm Hoàn tác." yes="Dọn kệ" onYes={() => { commit({ items: [], stickers: [] }); hold(null) }} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Dialog title="Kệ và tường" onClose={() => setOpen(null)}>
           <h3>Kiểu kệ</h3>

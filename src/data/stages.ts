@@ -17,9 +17,9 @@ const FIRST: Design[] = [
   one('Ba dải kem đào', 'mo', 'Dải màu', 'Mỗi tầng một dải màu, dải giữa ngắn hơn.', ['h h h h', 'd d d', 'k k k k']),
   one('Quầy kem ba vị', 'nhieu', 'Ba khay ba vị', 'Mỗi khay một vị: dâu, kem, bạc hà. Trong khay xếp sao cũng đúng.', ['d d d', 'k k k', 'x x x']),
   one('Soi gương', 'bien', 'Gương trên dưới', 'Hàng trên theo màu. Hàng dưới đảo lại như trong gương.', ['h h k k x x', '< 0 tone']),
-  one('Khay của riêng bạn', 'nghi', 'Mỗi tầng một màu', 'Mỗi tầng chọn một màu bạn thích, cả tầng cùng màu đó.', ['? ? ? | all tone', '? ? ? | all tone', '? ? ? | all tone']),
+  one('Khay của riêng bé', 'nghi', 'Mỗi tầng một màu', 'Mỗi tầng chọn một màu bé thích, cả tầng cùng màu đó.', ['? ? ? | all tone', '? ? ? | all tone', '? ? ? | all tone']),
   one('Mặt nước đào', 'bien', 'Tầng trên in bóng', 'Hai tầng dưới lặp lại màu của tầng đầu: một tầng y hệt, một tầng đảo ngược.', ['h k x t', '= 0 tone', '< 0 tone']),
-  one('Đừng đứng cạnh nhau', 'nhieu', 'Cạnh nhau khác màu', 'Hai món đứng sát nhau phải khác màu. Còn lại tùy bạn.', ['? ? ? ? | apart tone', '? ? ? ? | apart tone', '? ? ? ? | apart tone']),
+  one('Đừng đứng cạnh nhau', 'nhieu', 'Cạnh nhau khác màu', 'Hai món đứng sát nhau phải khác màu. Còn lại tùy bé.', ['? ? ? ? | apart tone', '? ? ? ? | apart tone', '? ? ? ? | apart tone']),
   one('Cặp đôi trong gương', 'hop', 'Cặp và gương', 'Tầng một ghép cặp cùng loại. Tầng hai theo màu, tầng ba là gương của tầng hai.', ['1 1 2 2', 'h k k h', '< 1 tone'], { same: 'kind' }),
   one('Quầy Kem đào mở cửa', 'ket', 'Dải màu, loại và gương', 'Tầng một theo màu, tầng hai theo loại, tầng ba soi gương tầng một.', ['h h h k k k', 'P P N N S S', '< 0 tone']),
 
@@ -28,7 +28,7 @@ const FIRST: Design[] = [
   one('Nắp nào hộp nấy', 'mo', 'Đúng kiểu nắp', 'Nhìn hình nắp trên nhãn rồi chọn món đội đúng nắp đó.', ['^no ^no ^tim ^tim', '^la ^la ^tho ^tho'], { split: true }),
   one('Hộp kẹo tự gói', 'nghi', 'Mỗi tầng một kiểu nắp', 'Mỗi tầng tự chọn một kiểu nắp cho cả hai món.', ['? ? | all topper', '? ? | all topper', '? ? | all topper', '? ? | all topper']),
   one('Nửa còn lại', 'bien', 'Hoàn thiện nửa kia', 'Cánh trái đã gói sẵn. Gói cánh phải cho nắp soi gương cánh trái.', ['1! 2! 3! 3 2 1', '4! 5! 6! 6 5 4'], { same: 'topper', split: true }),
-  one('Đổi cánh chéo nhau', 'bien', 'Nắp chéo góc', 'Tìm bạn cùng nắp nằm chéo ở tầng dưới.', ['1 2 3 4', '4 3 2 1', '5 6 6 5'], { same: 'topper', split: true }),
+  one('Đổi cánh chéo nhau', 'bien', 'Nắp chéo góc', 'Tìm món cùng nắp nằm chéo ở tầng dưới.', ['1 2 3 4', '4 3 2 1', '5 6 6 5'], { same: 'topper', split: true }),
   one('Cặp màu tự do', 'nhieu', 'Cặp cùng màu', 'Sáu cặp cùng màu. Cặp nào vào chỗ nào cũng được.', ['1 1 2 2 3 3', '4 4 5 5 6 6'], { same: 'tone' }),
   one('Cùng nắp, khác màu', 'hop', 'Cặp nắp, màu xen kẽ', 'Mỗi cặp cùng nắp, nhưng hai món cạnh nhau phải khác màu.', ['1 1 2 2 | apart tone', '3 3 4 4 | apart tone', '5 5 6 6 | apart tone'], { same: 'topper' }),
   one('Ruy băng đan', 'bien', 'Nơ và tim đan nhau', 'Nơ và tim đan chéo như ruy băng quấn quanh hộp.', ['^no ^tim ^no', '^tim ^no ^tim', '^no ^tim ^no', '^tim ^no ^tim']),
@@ -38,7 +38,7 @@ const FIRST: Design[] = [
   // ───── S21–30 · Trà sữa: ly cao thấp, phiếu gọi món
   one('Ly cao, ly thấp', 'mo', 'Tầng theo chiều cao', 'Món cao đứng tầng trên, món thấp đứng tầng dưới.', ['cao cao cao cao', 'thap thap thap thap']),
   one('Bậc thang trân châu', 'bien', 'Thấp dần, cao dần', 'Tầng một thấp tới cao, tầng hai cao xuống thấp. Bằng nhau vẫn được.', ['? ? ? ? ? | up', '? ? ? ? ? | down']),
-  one('Phiếu gọi món', 'mo', 'Đủ món theo phiếu', 'Mỗi tầng là một phiếu: một son, một phấn, một nước hoa. Thứ tự tùy bạn.', ['[S P N]', '[S P N]', '[S P N]']),
+  one('Phiếu gọi món', 'mo', 'Đủ món theo phiếu', 'Mỗi tầng là một phiếu: một son, một phấn, một nước hoa. Thứ tự tùy bé.', ['[S P N]', '[S P N]', '[S P N]']),
   one('Ba cỡ thẳng hàng', 'bien', 'Cột theo chiều cao', 'Mỗi cột một cỡ: thấp, vừa, cao.', ['thap vua cao', 'thap vua cao', 'thap vua cao', 'thap vua cao']),
   one('Khách quen, khách lạ', 'nhieu', 'Bốn phiếu khác nhau', 'Mỗi nửa tầng là một phiếu riêng. Đọc phiếu rồi bày đủ món.', ['[S S N] [P M D]', '[O O E] [A K K]'], { split: true }),
   one('Ly dâu, ly kem', 'hop', 'Chiều cao và màu', 'Mỗi ô cần đúng cả chiều cao lẫn màu.', ['cao+h cao+h cao+k cao+k', 'thap+h thap+h thap+k thap+k']),
@@ -62,7 +62,7 @@ const FIRST: Design[] = [
   // ───── S41–50 · Biển ngọc: sắc độ, cặp trái phải
   one('Sóng ba sắc', 'mo', 'Sắc độ từ đậm tới nhạt', 'Đỏ dâu, hồng rồi kem: màu nhạt dần như sóng vào bờ.', ['d d h h k k', 'd d h h k k']),
   one('Vỏ sò khép đôi', 'bien', 'Màu đối xứng', 'Hai nửa vỏ sò cùng màu, gặp nhau ở giữa.', ['1 2 3 3 2 1', '4 5 5 4'], { same: 'tone' }),
-  one('Hạt ngọc nào cũng xinh', 'nghi', 'Hai đầu cùng loại', 'Hai hạt ngoài cùng cùng loại. Bên trong tùy bạn.', ['1 ? ? ? 1', '2 ? ? ? 2', '3 ? ? ? 3'], { same: 'kind' }),
+  one('Hạt ngọc nào cũng xinh', 'nghi', 'Hai đầu cùng loại', 'Hai hạt ngoài cùng cùng loại. Bên trong tùy bé.', ['1 ? ? ? 1', '2 ? ? ? 2', '3 ? ? ? 3'], { same: 'kind' }),
   one('Dòng biển ngược', 'bien', 'Sắc độ đảo chiều', 'Tầng dưới chảy ngược tầng trên. Tầng cuối lại xuôi dòng.', ['n d h k x t', '< 0 tone', '= 0 tone']),
   one('Bạch tuộc đếm ngọc', 'nhieu', 'Mỗi tầng đủ sáu màu', 'Mỗi tầng có đủ sáu màu, không màu nào lặp lại.', ['? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone']),
   one('Thềm san hô', 'mo', 'Sắc độ theo cột', 'Mỗi cột một màu, đậm bên trái, nhạt bên phải.', ['n d h k', 'n d h k', 'n d h k', 'n d h k']),
@@ -85,9 +85,9 @@ const FIRST: Design[] = [
 
   // ───── S61–70 · Hồ thiên nga: tủ đôi, bóng, khoang mẫu
   many('Bóng trên mặt hồ', 'mo', [bay('Nhìn bóng đoán món', 'Mẫu chỉ còn bóng. Nhìn nắp và dáng để tìm đúng món.', ['* * *', '* * *'], { shade: true }), bay('Cùng loại khoang bên', 'Mỗi ô cùng loại với ô tương ứng ở khoang bên cạnh.', ['= 0.0 kind', '= 0.1 kind'])]),
-  many('Khoang mẫu, khoang mình', 'mo', [bay('Khoang mẫu bày sẵn', 'Khoang này đã bày sẵn cho bạn nhìn. Sang khoang bên nhé.', ['h! h! k! k!', 'x! t! t! x!']), bay('Cùng màu khoang mẫu', 'Cùng màu với khoang mẫu, đúng từng ô.', ['= 0.0 tone', '= 0.1 tone'])]),
+  many('Khoang mẫu, khoang mình', 'mo', [bay('Khoang mẫu bày sẵn', 'Khoang này đã bày sẵn cho bé nhìn. Sang khoang bên nhé.', ['h! h! k! k!', 'x! t! t! x!']), bay('Cùng màu khoang mẫu', 'Cùng màu với khoang mẫu, đúng từng ô.', ['= 0.0 tone', '= 0.1 tone'])]),
   one('Thiên nga soi bóng', 'bien', 'Bóng và gương', 'Tầng một nhìn bóng. Tầng hai cùng nắp với tầng một, tầng ba cùng nắp nhưng đảo chiều.', ['* * * * *', '= 0 topper', '< 0 topper'], { shade: true }),
-  many('Đôi cánh trắng', 'nhieu', [bay('Cánh trái', 'Mỗi tầng một màu do bạn chọn.', ['? ? ? | all tone', '? ? ? | all tone', '? ? ? | all tone']), bay('Cánh phải', 'Cùng màu với cánh trái, đối xứng qua giữa.', ['< 0.0 tone', '< 0.1 tone', '< 0.2 tone'])]),
+  many('Đôi cánh trắng', 'nhieu', [bay('Cánh trái', 'Mỗi tầng một màu do bé chọn.', ['? ? ? | all tone', '? ? ? | all tone', '? ? ? | all tone']), bay('Cánh phải', 'Cùng màu với cánh trái, đối xứng qua giữa.', ['< 0.0 tone', '< 0.1 tone', '< 0.2 tone'])]),
   many('Chiều yên bên hồ', 'nghi', [bay('Tự do một nửa', 'Khoang này bày gì cũng được, miễn mỗi tầng cùng bộ.', ['? ? ? | all theme', '? ? ? | all theme']), bay('Chỉ nhìn cỡ', 'Tầng trên đồ cao, tầng dưới đồ thấp.', ['cao cao cao', 'thap thap thap'])]),
   many('Lông vũ đổi chỗ', 'bien', [bay('Bóng bên trái', 'Tầng đầu nhìn bóng, tầng sau theo loại.', ['* * * *', 'S N S N'], { shade: true }), bay('Đổi tầng', 'Tầng một giống loại tầng hai bên kia, tầng hai giống tầng một.', ['= 0.1 kind', '= 0.0 kind'])]),
   many('Hai chị em thiên nga', 'nhieu', [bay('Chị thích dâu', 'Danh sách chung cả khoang: ba son, ba nước hoa, hai phấn, đều bộ Sữa dâu.', ['[a: S+@dau S+@dau S+@dau P+@dau]', '[a: N+@dau N+@dau N+@dau P+@dau]']), bay('Em thích bánh', 'Danh sách chung cả khoang: ba bảng mắt, ba sơn móng, hai kẻ mắt, đều bộ Bánh thỏ.', ['[a: M+@banh M+@banh M+@banh K+@banh]', '[a: O+@banh O+@banh O+@banh K+@banh]'])]),
@@ -100,7 +100,7 @@ const FIRST: Design[] = [
   one('Túi nhỏ ven biển', 'mo', 'Chỉ mang màu của biển', 'Biển hợp màu bạc hà, tím và kem. Món màu khác để lại nhé.', ['x x t t', 'k k x x'], { extra: 4 }),
   one('Hai ngăn vali', 'bien', 'Mỗi ngăn một người', 'Ngăn trái đồ bộ Sữa dâu, ngăn phải đồ bộ Bánh thỏ. Không mang phấn má.', ['[S+@dau N+@dau O+@dau] [S+@banh N+@banh O+@banh]', '[M+@dau D+@dau E+@dau] [M+@banh D+@banh E+@banh]'], { split: true, extra: 5 }),
   one('Vali tự chọn', 'nghi', 'Mỗi hàng một bộ', 'Mang gì cũng được, miễn mỗi hàng cùng một bộ. Thừa thì để nhà.', ['? ? ? ? | all theme', '? ? ? ? | all theme', '? ? ? | all theme'], { extra: 6 }),
-  one('Quà cho cô hàng xóm', 'nhieu', 'Ba gói, mỗi gói ba màu', 'Mỗi hàng là một gói quà có ba màu khác nhau. Có món thừa để bạn lựa.', ['? ? ? | diff tone', '? ? ? | diff tone', '? ? ? | diff tone'], { extra: 5 }),
+  one('Quà cho cô hàng xóm', 'nhieu', 'Ba gói, mỗi gói ba màu', 'Mỗi hàng là một gói quà có ba màu khác nhau. Có món thừa để bé lựa.', ['? ? ? | diff tone', '? ? ? | diff tone', '? ? ? | diff tone'], { extra: 5 }),
   many('Vali đôi', 'bien', [bay('Vali của Mây', 'Chai cao một hàng, phấn và bảng mắt một hàng.', ['cao cao cao cao', '[P P M M]']), bay('Vali của Mochi', 'Toàn nắp tai thỏ và nắp tim.', ['^tho ^tho ^tho ^tho', '^tim ^tim ^tim ^tim'])], { extra: 6 }),
   one('Xếp sao cho vừa', 'bien', 'Khoang theo cỡ', 'Vali có chỗ cao chỗ thấp. Chọn món vừa từng khoang.', ['cao thap cao thap cao', 'thap cao thap cao thap', 'vua vua vua'], { extra: 5 }),
   one('Thư viết bằng mực tím', 'nhieu', 'Đủ danh sách, khác màu', 'Cả vali cần bốn son và bốn sơn móng, cạnh nhau phải khác màu.', ['[a: S S S S] | apart tone', '[b: O O O O] | apart tone'], { extra: 5 }),
@@ -115,7 +115,7 @@ const FIRST: Design[] = [
   many('Câu đố hàng xóm', 'bien', [bay('Son đứng giữa', 'Giữa là son, hai bên cùng một loại.', ['1 1 S 1 1', '2 2 S 2 2', '3 3 S 3 3'], { same: 'kind' }), bay('Kem đứng hai đầu', 'Hai đầu màu kem, ở giữa ba màu khác nhau và không có kem.', ['k [h x t] k', 'k [d x n] k', 'k [h t n] k'])]),
   many('Bốn mặt pha lê', 'nhieu', [bay('Khác màu, khác loại', 'Mỗi tầng không trùng màu, cũng không trùng loại.', ['? ? ? ? | diff tone, diff kind', '? ? ? ? | diff tone, diff kind', '? ? ? ? | diff tone, diff kind']), bay('Khác nắp, cùng bộ', 'Mỗi tầng cùng bộ mà không trùng nắp.', ['? ? ? ? | all theme, diff topper', '? ? ? ? | all theme, diff topper', '? ? ? ? | all theme, diff topper'])]),
   many('Cao nhất đứng đâu?', 'bien', [bay('Đỉnh núi ở giữa', 'Leo dần tới giữa: thấp, vừa, cao rồi xuống lại.', ['thap vua cao vua thap', 'thap vua cao vua thap', '1 2 3 2 1'], { same: 'tone' }), bay('Thung lũng', 'Hai đầu cao, giữa thấp. Tầng cuối cùng màu đỉnh núi bên kia.', ['cao vua thap vua cao', 'cao vua thap vua cao', '= 0.2 tone'])]),
-  many('Tủ kính hai chìa', 'nhieu', [bay('Chìa vàng', 'Đủ danh sách, mỗi món hai dấu hiệu, thứ tự tùy bạn.', ['[S+k N+k P+k D+k]', '[S+t N+t P+t D+t]', '? ? ? ? | all kind, diff tone']), bay('Chìa bạc', 'Mỗi tầng một nắp, không trùng loại.', ['? ? ? ? | all topper, diff kind', '? ? ? ? | all topper, diff kind', '? ? ? ? | all topper, diff kind'])]),
+  many('Tủ kính hai chìa', 'nhieu', [bay('Chìa vàng', 'Đủ danh sách, mỗi món hai dấu hiệu, thứ tự tùy bé.', ['[S+k N+k P+k D+k]', '[S+t N+t P+t D+t]', '? ? ? ? | all kind, diff tone']), bay('Chìa bạc', 'Mỗi tầng một nắp, không trùng loại.', ['? ? ? ? | all topper, diff kind', '? ? ? ? | all topper, diff kind', '? ? ? ? | all topper, diff kind'])]),
   many('Mật mã viền vàng', 'hop', [bay('Hai dấu và bậc thang', 'Màu cho sẵn, chiều cao phải tăng dần.', ['h k x n | up', 'S+h N+k S+x N+n', '1 2 2 1 | diff kind'], { same: 'tone' }), bay('Đọc ngược mật mã', 'Tầng một đảo màu bên kia, tầng hai cùng loại, tầng ba đảo màu.', ['< 0.0 tone', '= 0.1 kind', '< 0.2 tone'])]),
   many('Tủ Pha lê hoàn chỉnh', 'ket', [bay('Mặt trước', 'Hai dấu hiệu, bậc thang, đủ màu và cặp nắp.', ['cao+h cao+k cao+x cao+n cao+t', '? ? ? ? ? | up, all theme', '? ? ? ? ? | diff tone', '1 2 3 2 1'], { same: 'topper' }), bay('Mặt sau', 'Mặt sau in bóng mặt trước rồi thêm hai luật riêng.', ['< 0.0 tone', '? ? ? ? ? | down, all theme', '= 0.2 tone', '? ? ? ? ? | diff topper'])]),
 
@@ -123,13 +123,13 @@ const FIRST: Design[] = [
   many('Bàn chào khách', 'mo', [bay('Khăn hồng', 'Hai đầu bàn màu hồng, giữa màu kem.', ['h k k h', 'h k k h']), bay('Bàn quà', 'Mỗi phần quà một son và một nước hoa.', ['[S N] [S N]', '[S N] [S N]']), bay('Bàn nến', 'Món cao đứng thẳng hàng như nến.', ['cao cao cao cao', '? ? ? ? | all tone'])]),
   many('Bữa tiệc dưới trăng', 'mo', [bay('Cánh đối chiếu', 'Đặt đúng món như trong ảnh.', ['* * *', '* * *']), bay('Cánh ghép cặp', 'Ghép cặp cùng nắp qua trục giữa.', ['1 2 2 1', '3 4 4 3'], { same: 'topper' }), bay('Cánh chia nhóm', 'Hai món tím, hai món kem, đứng đâu cũng được.', ['[a: t k]', '[a: t k]'])]),
   many('Đèn lồng xếp hàng', 'bien', [bay('Đèn bậc thang', 'Mỗi dây đèn thấp tới cao.', ['? ? ? ? | up', '? ? ? ? | up', '? ? ? ? | up']), bay('Đèn hai màu', 'Hai màu xen kẽ.', ['d k d k', 'k d k d', 'd k d k']), bay('Đèn soi hồ', 'Soi lại màu của bàn giữa.', ['< 1.0 tone', '< 1.1 tone', '< 1.2 tone'])]),
-  many('Bàn trà cho Mochi', 'nghi', [bay('Đồ có tai thỏ', 'Mochi chỉ thích nắp tai thỏ.', ['^tho ^tho ^tho', '^tho ^tho ^tho']), bay('Bàn bánh', 'Bày bộ Bánh thỏ, loại nào cũng được.', ['@banh @banh @banh', '@banh @banh @banh']), bay('Bàn tùy ý', 'Mỗi tầng một loại do bạn chọn.', ['? ? ? | all kind', '? ? ? | all kind'])]),
+  many('Bàn trà cho Mochi', 'nghi', [bay('Đồ có tai thỏ', 'Mochi chỉ thích nắp tai thỏ.', ['^tho ^tho ^tho', '^tho ^tho ^tho']), bay('Bàn bánh', 'Bày bộ Bánh thỏ, loại nào cũng được.', ['@banh @banh @banh', '@banh @banh @banh']), bay('Bàn tùy ý', 'Mỗi tầng một loại do bé chọn.', ['? ? ? | all kind', '? ? ? | all kind'])]),
   many('Thực đơn ba món', 'nhieu', [bay('Khai vị', 'Phiếu cả bàn: ba son, ba phấn, hai bảng mắt.', ['[a: S S S P]', '[a: P P M M]']), bay('Món chính', 'Mỗi tầng đủ bốn loại khác nhau.', ['? ? ? ? | diff kind', '? ? ? ? | diff kind']), bay('Tráng miệng', 'Mỗi tầng đủ bốn màu khác nhau.', ['? ? ? ? | diff tone', '? ? ? ? | diff tone'])], { extra: 4 }),
   many('Khăn trải so le', 'bien', [bay('Chéo trái', 'Dải màu chạy chéo sang trái.', ['h k x t', 'k x t h', 'x t h k', 't h k x']), bay('Chéo nắp', 'Kiểu nắp chạy chéo sang phải.', ['1 2 3 4', '4 1 2 3', '3 4 1 2', '2 3 4 1'], { same: 'topper' }), bay('Cột loại', 'Mỗi cột một loại.', ['S P N O', 'S P N O', 'S P N O', 'S P N O'])]),
   many('Người giữ nhịp', 'bien', [bay('Nhịp ba', 'Lặp lại nhịp ba màu.', ['h k x h k x', 'x k h x k h']), bay('Nhịp đôi', 'Cặp loại đi đôi, cạnh nhau khác màu.', ['1 1 2 2 3 3 | apart tone', '4 4 5 5 6 6 | apart tone'], { same: 'kind' }), bay('Nhịp lặng', 'Nhìn bóng rồi lặp lại nắp.', ['* * * * *', '= 0 topper'], { shade: true })]),
   many('Ai ngồi cạnh ai?', 'nhieu', [bay('Bàn tròn', 'Cạnh nhau khác màu, cả tầng cùng bộ.', ['? ? ? ? ? | apart tone, all theme', '? ? ? ? ? | apart tone, all theme']), bay('Bàn dài', 'Cạnh nhau khác loại, cả tầng cùng cỡ cao thấp.', ['? ? ? ? ? | apart kind, all co', '? ? ? ? ? | apart kind, all co']), bay('Bàn nhỏ', 'Không trùng nắp trong một tầng.', ['? ? ? ? | diff topper', '? ? ? ? | diff topper', '? ? ? ? | diff topper'])]),
   many('Tổng duyệt', 'hop', [bay('Hai dấu hiệu', 'Loại và màu, rồi cặp nắp đối xứng.', ['S+h N+k N+k S+h', '1 2 2 1', '? ? ? ? | up'], { same: 'topper' }), bay('Danh sách và gương', 'Đủ danh sách, rồi soi gương bàn bên.', ['[P P O O]', '< 0.0 tone', '? ? ? ? | diff tone, diff kind']), bay('Nửa đã dọn', 'Nửa trái dọn sẵn. Hoàn thiện nửa phải cùng loại.', ['1! 2! 2 1', '3! 4! 4 3', '? ? ? ? | down, all theme'], { same: 'kind' })]),
-  many('Buổi tiệc đầu tiên của Mây', 'ket', [bay('Bàn danh dự', 'Ảnh mẫu, dải màu và cặp nắp của những ngày đầu.', ['* * * * *', 'h h k x x', '1 2 3 2 1', 'cao cao cao cao cao'], { same: 'topper' }), bay('Bàn bạn bè', 'Phiếu gọi món, bậc thang và đủ sáu màu.', ['[S S P N O D]', '? ? ? ? ? ? | up', '? ? ? ? ? ? | diff tone']), bay('Bàn của trăng', 'Soi gương bàn danh dự, rồi buộc nơ cho Mochi.', ['< 0.1 tone', '= 0.2 topper', '^no ^tho ^sao ^tho ^no', '? ? ? ? ? | all theme, diff kind'])]),
+  many('Buổi tiệc đầu tiên của Mây', 'ket', [bay('Bàn danh dự', 'Ảnh mẫu, dải màu và cặp nắp của những ngày đầu.', ['* * * * *', 'h h k x x', '1 2 3 2 1', 'cao cao cao cao cao'], { same: 'topper' }), bay('Bàn tiệc chung', 'Phiếu gọi món, bậc thang và đủ sáu màu.', ['[S S P N O D]', '? ? ? ? ? ? | up', '? ? ? ? ? ? | diff tone']), bay('Bàn của trăng', 'Soi gương bàn danh dự, rồi buộc nơ cho Mochi.', ['< 0.1 tone', '= 0.2 topper', '^no ^tho ^sao ^tho ^no', '? ? ? ? ? | all theme, diff kind'])]),
 
   // ───── S101–105 · XL: bốn khoang, bốn nhiệm vụ riêng, 96 món
   many('Bốn gian hàng', 'mo', [
@@ -142,7 +142,7 @@ const FIRST: Design[] = [
     bay('Đôi cùng loại', 'Ô cùng chữ thì cùng loại.', ['1 1 2 2 3 3', '4 4 5 5 6 6', '7 7 8 8 9 9', '1 2 3 4 5 6'], { same: 'kind' }),
     bay('Đôi đối diện', 'Nắp cùng kiểu gặp nhau qua trục giữa.', ['1 2 3 3 2 1', '4 5 6 6 5 4', '1 3 2 2 3 1', '6 4 5 5 4 6'], { same: 'topper', split: true }),
     bay('Đôi trên dưới', 'Tầng chẵn soi gương tầng lẻ theo màu.', ['h k x t d n', '< 0 tone', 'n d t x k h', '< 2 tone']),
-    bay('Đôi có sẵn', 'Một nửa đã bày. Tìm bạn cùng màu cho mỗi món.', ['1! 2! 3! 3 2 1', '4! 5! 6! 6 5 4', '1 2 3 4 5 6', '6 5 4 3 2 1'], { same: 'tone' }),
+    bay('Đôi có sẵn', 'Một nửa đã bày. Tìm món cùng màu cho mỗi món.', ['1! 2! 3! 3 2 1', '4! 5! 6! 6 5 4', '1 2 3 4 5 6', '6 5 4 3 2 1'], { same: 'tone' }),
   ]),
   many('Bốn câu đố', 'hop', [
     bay('Đố hai dấu hiệu', 'Đúng cả loại lẫn màu.', ['S+h S+d S+t N+h N+d N+t', 'P+h P+d P+k D+h D+d D+k', '? ? ? ? ? ? | up', '? ? ? ? ? ? | diff tone']),
@@ -151,10 +151,10 @@ const FIRST: Design[] = [
     bay('Đố hàng xóm', 'Cạnh nhau không giống nhau.', ['? ? ? ? ? ? | apart tone, apart kind', '? ? ? ? ? ? | apart tone, apart kind', '? ? ? ? ? ? | diff tone', '= 0.3 tone']),
   ]),
   many('Đi đường nào cũng tới', 'nhieu', [
-    bay('Tự chọn màu', 'Mỗi tầng một màu bạn thích.', ['? ? ? ? ? ? | all tone', '? ? ? ? ? ? | all tone', '? ? ? ? ? ? | all tone', '? ? ? ? ? ? | all tone']),
-    bay('Tự chọn loại', 'Mỗi tầng một loại bạn thích.', ['? ? ? ? | all kind', '? ? ? ? | all kind', '? ? ? ? ? ? | all theme', '? ? ? ? ? ? ', ]),
+    bay('Tự chọn màu', 'Mỗi tầng một màu bé thích.', ['? ? ? ? ? ? | all tone', '? ? ? ? ? ? | all tone', '? ? ? ? ? ? | all tone', '? ? ? ? ? ? | all tone']),
+    bay('Tự chọn loại', 'Mỗi tầng một loại bé thích.', ['? ? ? ? | all kind', '? ? ? ? | all kind', '? ? ? ? ? ? | all theme', '? ? ? ? ? ? ', ]),
     bay('Danh sách chung', 'Đủ danh sách là xong, tầng nào cũng được.', ['[a: S S S N N N]', '[a: P P P O O O]', '[a: h h h h k k]', '[a: x x t t d n]']),
-    bay('Đủ màu mỗi tầng', 'Mỗi tầng sáu màu, thứ tự của bạn.', ['? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone']),
+    bay('Đủ màu mỗi tầng', 'Mỗi tầng sáu màu, thứ tự của bé.', ['? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone']),
   ], { salt: 1 }),
   many('Trung tâm Kem đào', 'ket', [
     bay('Kem và kẹo', 'Dải màu và gương như những màn đầu.', ['h h h k k k', '< 0 tone', '1 2 3 3 2 1', '^no ^no ^tim ^tim ^la ^la'], { same: 'topper' }),
@@ -178,7 +178,7 @@ const FIRST: Design[] = [
     bay('Đôi trên dưới', 'Hai tầng một, cùng loại từng cột.', ['1 2 3 4 5 6', '1 2 3 4 5 6', '6 5 4 3 2 1', '6 5 4 3 2 1'], { same: 'kind' }),
     bay('Đôi cách khoang', 'Cùng màu với khoang Tim, đảo chiều.', ['< 1.0 tone', '< 1.1 tone', '< 1.2 tone', '< 1.3 tone']),
     bay('Đôi cao thấp', 'Mỗi đôi một cao, một thấp.', ['[cao thap] [cao thap] [cao thap]', '[cao vua] [cao vua] [cao vua]', '[cao thap] [cao thap] [cao thap]', '[vua thap] [vua thap] [vua thap]']),
-    bay('Đôi có sẵn', 'Một nửa đã bày, tìm bạn cùng loại.', ['1! 2! 3! 3 2 1', '4! 5! 6! 6 5 4', '1 2 3 4 5 6', '6 5 4 3 2 1'], { same: 'kind' }),
+    bay('Đôi có sẵn', 'Một nửa đã bày, tìm món cùng loại.', ['1! 2! 3! 3 2 1', '4! 5! 6! 6 5 4', '1 2 3 4 5 6', '6 5 4 3 2 1'], { same: 'kind' }),
   ]),
   many('Thám tử cửa tiệm', 'hop', [
     bay('Manh mối bóng', 'Tầng một chỉ còn bóng.', ['* * * * * *', '= 0 topper', '= 0 kind', '< 0 topper'], { shade: true }),
@@ -193,7 +193,7 @@ const FIRST: Design[] = [
     bay('Mỗi tầng đủ màu', 'Sáu màu một tầng.', ['? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone', '? ? ? ? ? ? | diff tone']),
     bay('Mỗi tầng đủ loại', 'Không trùng loại.', ['? ? ? ? ? ? | diff kind', '? ? ? ? ? ? | diff kind', '? ? ? ? ? ? | diff kind', '? ? ? ? ? ? | diff kind']),
     bay('Danh sách lớn', 'Đủ danh sách là xong.', ['[a: S S S S N N]', '[a: N N P P P P]', '[a: D D D D O O]', '[a: O O M M M M]']),
-    bay('Mỗi tầng một bộ', 'Dâu hoặc bánh, bạn quyết.', ['? ? ? ? ? ? | all theme', '? ? ? ? ? ? | all theme', '? ? ? ? ? ? | all theme', '? ? ? ? ? ? | all theme']),
+    bay('Mỗi tầng một bộ', 'Dâu hoặc bánh, bé quyết.', ['? ? ? ? ? ? | all theme', '? ? ? ? ? ? | all theme', '? ? ? ? ? ? | all theme', '? ? ? ? ? ? | all theme']),
     bay('Tránh trùng màu', 'Chỉ cần cạnh nhau khác màu.', ['? ? ? ? ? ? | apart tone', '? ? ? ? ? ? | apart tone', '? ? ? ? ? ? | apart tone', '? ? ? ? ? ? | apart tone']),
   ], { salt: 2 }),
   many('Ngày khai trương lớn', 'ket', [

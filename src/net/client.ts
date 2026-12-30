@@ -176,8 +176,8 @@ export class Net {
 
   private async ask(f: (s: Socket<ToClient, ToServer>) => Promise<Joined>) {
     const s = this.s
-    if (!s?.connected) { this.set({ error: 'Chưa nối được với máy chủ. Bạn đợi vài giây rồi thử lại nhé.' }); return false }
-    try { return this.enter(await f(s)) } catch { this.set({ error: 'Máy chủ chưa trả lời. Bạn thử lại nhé.' }); return false }
+    if (!s?.connected) { this.set({ error: 'Chưa nối được với máy chủ. Bé đợi vài giây rồi thử lại nhé.' }); return false }
+    try { return this.enter(await f(s)) } catch { this.set({ error: 'Máy chủ chưa trả lời. Bé thử lại nhé.' }); return false }
   }
   create = (name: string, badge: Badge, look?: string) => this.ask((s) => s.timeout(6000).emitWithAck('create', { name, badge, look, data: dataVersion() }))
   join = (code: string, name: string, badge: Badge, look?: string) => this.ask((s) => s.timeout(6000).emitWithAck('join', { code, name, badge, look, data: dataVersion() }))

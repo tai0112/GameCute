@@ -96,7 +96,7 @@ function readLayout(v: unknown): Layout {
 export function parseSave(raw: unknown): Save {
   const o = obj(raw)
   if (typeof o.version !== 'number' || !Array.isArray(o.done)) throw new Error('Tệp này không phải bản lưu của game.')
-  if (o.version > SAVE_VERSION) throw new Error('Bản lưu này đến từ phiên bản game mới hơn. Bạn tải lại trang rồi thử lại nhé.')
+  if (o.version > SAVE_VERSION) throw new Error('Bản lưu này đến từ phiên bản game mới hơn. Bé tải lại trang rồi thử lại nhé.')
   if (![1, 2, 3, SAVE_VERSION].includes(o.version)) throw new Error('Phiên bản của bản lưu không được hỗ trợ.')
   const base = newSave()
   const drafts: Save['drafts'] = {}

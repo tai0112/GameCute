@@ -50,7 +50,7 @@ export function tierNotes(g: Puzzle, bay: number, row: number): string[] {
   if (told.length) {
     const traits = (c: Spec) => c.clues.map((x) => TRAIT_NAMES[x.on]).join(' và '), kinds = uniq(told.map(traits)), names2 = uniq(told.map((c) => c.clues.map(clueName).join(' + ')))
     if (told.length === free.length && !mirror && names2.length === 1 && told.length > 1) out.push(told[0].clues.length > 1 ? `Món nào ở tầng này cũng phải đủ cả ${list(told[0].clues.map((x) => low(clueName(x))))}.` : `Cả tầng: ${told[0].clues.map(clueName)[0]}.`)
-    else if (told.length === free.length && !mirror && kinds.length === 1) out.push(told[0].clues.length > 1 ? `Món đặt vào mỗi ô phải khớp cả ${traits(told[0])} ghi trên ô.` : `Mỗi ô đúng ${kinds[0]} ghi trên mẫu. Các đặc điểm khác tùy bạn.`)
+    else if (told.length === free.length && !mirror && kinds.length === 1) out.push(told[0].clues.length > 1 ? `Món đặt vào mỗi ô phải khớp cả ${traits(told[0])} ghi trên ô.` : `Mỗi ô đúng ${kinds[0]} ghi trên mẫu. Các đặc điểm khác tùy bé.`)
     else for (const name of names2) { const at = told.filter((c) => c.clues.map(clueName).join(' + ') === name); out.push(`Ô ${list(at.map((c) => c.col + 1))}${mirror || at[0].links.some((l) => l.t === 'same' && l.tag) ? ' còn' : ''} cần ${at[0].clues.length > 1 ? `đủ cả ${list(at[0].clues.map((x) => low(clueName(x))))}` : low(name)}.`) }
   }
   const pairs = links.filter((l): l is Same => l.t === 'same' && !!l.tag)
@@ -70,7 +70,7 @@ export function tierNotes(g: Puzzle, bay: number, row: number): string[] {
   const slope = links.find((l) => l.t === 'up' || l.t === 'down'), side = (t: Link['t']) => links.filter((l) => l.t === t).map((l) => TRAIT_NAMES[(l as { on: Trait }).on])
   const apart = side('apart'), diff = side('diff'), whole = links.filter((l): l is Same => l.t === 'same' && !!l.whole).map((l) => TRAIT_NAMES[l.on])
   if (slope) out.push(`Xếp từ trái sang phải, ${slope.t === 'up' ? 'thấp đến cao' : 'cao đến thấp'}. Hai món cùng cỡ có thể đứng cạnh nhau${apart.length ? `, miễn khác ${list(apart)}` : diff.length ? `, miễn không trùng ${list(diff)}` : ''}.`)
-  if (whole.length) out.push(`Các món trong tầng phải cùng ${list(whole)}. ${given.length ? 'Nhìn món bày sẵn để biết.' : 'Bạn có thể tự chọn đặc điểm chung.'}`)
+  if (whole.length) out.push(`Các món trong tầng phải cùng ${list(whole)}. ${given.length ? 'Nhìn món bày sẵn để biết.' : 'Bé có thể tự chọn đặc điểm chung.'}`)
   if (diff.length) out.push(`Trong tầng, mỗi món phải khác ${list(diff)} với tất cả các món còn lại.`)
   if (apart.length) out.push(`Hai món đứng cạnh nhau phải khác ${list(apart)}. Những món cách nhau có thể trùng.`)
   return out.length ? out : ['Tầng này bày món nào cũng được.']
@@ -80,10 +80,10 @@ export function winNotes(g: Puzzle): string[] {
   const given = g.start.filter((x) => x !== null).length, all = g.cells
   return [
     `Đặt đủ ${g.target.length - given} món rồi bấm Kiểm tra.`,
-    ...(given ? [`${given} món đã bày sẵn cũng được tính, bạn không phải đặt lại.`] : []),
-    ...(g.extra ? [`Giỏ có ${g.extra} món dư. Bạn cứ để chúng lại trong giỏ.`] : []),
+    ...(given ? [`${given} món đã bày sẵn cũng được tính, bé không phải đặt lại.`] : []),
+    ...(g.extra ? [`Giỏ có ${g.extra} món dư. Bé cứ để chúng lại trong giỏ.`] : []),
     ...(all?.some((c) => !c.exact) ? ['Món nào đúng luật cũng được nhận, không cần giống một đáp án có sẵn.'] : []),
-    `Chưa đúng thì bạn sẽ thấy tổng số món đúng và số món sai hoặc thiếu${g.parts.length > 1 ? ', cùng tên những khoang đã xong' : ''}. Sửa rồi kiểm tra lại, bao nhiêu lần cũng được.`,
+    `Chưa đúng thì bé sẽ thấy tổng số món đúng và số món sai hoặc thiếu${g.parts.length > 1 ? ', cùng tên những khoang đã xong' : ''}. Sửa rồi kiểm tra lại, bao nhiêu lần cũng được.`,
   ]
 }
 /** Bản ghi đủ của một màn, dùng để xuất tài liệu. */

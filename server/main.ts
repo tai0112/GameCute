@@ -27,7 +27,7 @@ function terminalQr(text: string) {
   return out
 }
 async function start() {
-  if (!existsSync(join(dist, 'index.html'))) throw new Error('Chưa có bản build. Bạn chạy "npm run lan" để game tự build trước nhé.')
+  if (!existsSync(join(dist, 'index.html'))) throw new Error('Chưa có bản build. Bé chạy "npm run lan" để game tự build trước nhé.')
   const first = wanted || PORT
   // Cổng tự chọn thì giữ đúng; cổng mặc định bận thì thử vài cổng kế tiếp.
   for (let port = first; port <= first + (wanted ? 0 : 9); port++) {
@@ -37,7 +37,7 @@ async function start() {
       console.log(`Cổng ${port} đang được chương trình khác dùng.`)
     }
   }
-  throw new Error('Không mở được cổng nào. Bạn thử: npm run lan -- --port 5000')
+  throw new Error('Không mở được cổng nào. Bé thử: npm run lan -- --port 5000')
 }
 try {
   const hub = await start()
@@ -49,7 +49,7 @@ try {
     const url = `http://${best}:${hub.port}/`
     console.log(terminalQr(url))
     console.log(`  iPhone, iPad cùng Wi-Fi: quét mã trên hoặc mở  ${url}`)
-  } else console.log('  Máy này chưa nối mạng nội bộ nào. Bạn nối Wi-Fi rồi chạy lại nhé.')
+  } else console.log('  Máy này chưa nối mạng nội bộ nào. Bé nối Wi-Fi rồi chạy lại nhé.')
   console.log(`  Trang quản lý trên máy này:                    ${home}`)
   if (list.length > 1) {
     console.log('\n  Không vào được? Thử địa chỉ khác của máy này:')

@@ -58,7 +58,7 @@ function NoLan() {
   return (
     <main className="page"><Bar title="Chơi cùng nhau" back={() => go('')} />
       <div className="scroll guide">
-        <p>Chơi cùng nhau cần một máy tính trong nhà chạy dịch vụ game. Trang bạn đang mở là bản chơi đơn nên chưa có dịch vụ đó.</p>
+        <p>Chơi cùng nhau cần một máy tính trong nhà chạy dịch vụ game. Trang bé đang mở là bản chơi đơn nên chưa có dịch vụ đó.</p>
         <ol>
           <li>Trên máy tính, mở thư mục game và chạy <code>npm run lan</code>.</li>
           <li>Nối iPhone, iPad vào cùng Wi-Fi với máy tính.</li>
@@ -76,7 +76,7 @@ function HostPage({ base }: { base: Base }) {
     <main className="page"><Bar title="Mời cả nhà cùng chơi" back={() => go('')} />
       <div className="scroll hostpage">
         {base.base ? <section className="card center"><Qr text={`${base.base}/`} /><p>Mở Camera trên iPhone hoặc iPad rồi quét mã, hoặc gõ địa chỉ này vào Safari:</p><Address url={`${base.base}/`} /></section>
-          : <section className="card"><p>Máy này chưa nối mạng nội bộ. Bạn nối Wi-Fi rồi tải lại trang nhé.</p></section>}
+          : <section className="card"><p>Máy này chưa nối mạng nội bộ. Bé nối Wi-Fi rồi tải lại trang nhé.</p></section>}
         <section className="card">
           {base.list.length > 1 && <><h2>Địa chỉ của máy này</h2><p>Quét xong không mở được? Chọn địa chỉ khác, ưu tiên dòng ghi Wi-Fi.</p>
             <div className="ips">{base.list.map((a) => <label key={a.ip}><input type="radio" name="ip" checked={a.ip === base.ip} onChange={() => base.choose(a.ip)} /><span><b>{a.ip}</b><small>{a.name} · {a.note}</small></span></label>)}</div></>}
@@ -108,7 +108,7 @@ function LookPicker({ onPick }: { onPick?: (look: string) => void }) {
 function Party({ s }: { s: NetState }) {
   const { settings } = useSave(), { seats } = s.room!
   return <div className="party"><Views calm={settings.calm} solid={(ready, fail) => <Party3 s={s} ready={ready} fail={fail} />} plane={() => (
-    <div className="party2d" role="img" aria-label="Các bạn trong phòng">{seats.map((x) => <figure key={x.seat} data-ready={x.ready || undefined} data-off={!x.online || undefined}><svg viewBox="0 0 240 372"><ellipse cx="120" cy="358" rx="66" ry="11" fill={COLORS[x.seat].hex} opacity=".5" /><Princess outfit={readLook(x.look)} /></svg><figcaption style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.name}</figcaption></figure>)}</div>)} /></div>
+    <div className="party2d" role="img" aria-label="Các bé trong phòng">{seats.map((x) => <figure key={x.seat} data-ready={x.ready || undefined} data-off={!x.online || undefined}><svg viewBox="0 0 240 372"><ellipse cx="120" cy="358" rx="66" ry="11" fill={COLORS[x.seat].hex} opacity=".5" /><Princess outfit={readLook(x.look)} /></svg><figcaption style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.name}</figcaption></figure>)}</div>)} /></div>
 }
 function Party3({ s, ready, fail }: { s: NetState; ready: () => void; fail: () => void }) {
   const box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createParty> | null>(null), { settings } = useSave(), { seats } = s.room!
@@ -116,7 +116,7 @@ function Party3({ s, ready, fail }: { s: NetState; ready: () => void; fail: () =
     let drop = () => {}
     try {
       const p = createParty(box.current!, (x, y) => { [...(tags.current?.children ?? [])].forEach((el) => { (el as HTMLElement).style.transform = `translate(-50%,0) translate(${x[Number((el as HTMLElement).dataset.seat)].toFixed(1)}px,${y.toFixed(1)}px)` }) }, fail)
-      stage.current = p; ready(); p.canvas.setAttribute('role', 'img'); p.canvas.setAttribute('aria-label', 'Các bạn trong phòng. Kéo ngang để xoay cả nhóm.')
+      stage.current = p; ready(); p.canvas.setAttribute('role', 'img'); p.canvas.setAttribute('aria-label', 'Các bé trong phòng. Kéo ngang để xoay cả nhóm.')
       // Kéo ngang để xoay; kéo dọc vẫn cuộn trang như thường.
       const move = (e: PointerEvent) => { if (e.buttons) { p.orbit.turn(e.movementX, 0); p.wake() } }, up = () => { p.orbit.let(true); p.wake() }
       p.canvas.addEventListener('pointermove', move); addEventListener('pointerup', up)
@@ -144,7 +144,7 @@ function Session({ code, base }: { code: string; base: Base }) {
   return (
     <>
       {s.match && s.room.phase !== 'lobby' && s.table ? (s.match.mode === 'market' ? <Market net={net} s={s} onQuit={quit} /> : <Match net={net} s={s} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
-      {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bạn được giữ 30 giây…</p>}
+      {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bé được giữ 30 giây…</p>}
     </>
   )
 }
@@ -168,13 +168,13 @@ function Entry({ net, s, code }: { net: Net; s: NetState; code: string }) {
         <section className="card">
           <label className="field"><span>Biệt danh</span><input value={me.name} maxLength={NAME_MAX} placeholder={BADGES[me.badge].name + ' nhỏ'} autoComplete="off" onChange={(e) => setMe({ ...me, name: e.target.value })} /></label>
           <div className="badges" role="group" aria-label="Huy hiệu">{(Object.keys(BADGES) as Badge[]).map((b) => <button key={b} type="button" aria-pressed={me.badge === b} onClick={() => setMe({ ...me, badge: b })}><i aria-hidden="true">{BADGES[b].icon}</i>{BADGES[b].name}</button>)}</div>
-          <p>Nhân vật của bạn</p><LookPicker />
+          <p>Nhân vật của bé</p><LookPicker />
         </section>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (on && !busy && typed.length === 6) void run(() => net.join(typed, name, me.badge, lookOf(chosen()))) }}>
           <label className="field"><span>Mã phòng sáu số</span><input className="code" inputMode="numeric" autoComplete="off" value={typed} placeholder="000000" onChange={(e) => { net.clearError(); setTyped(e.target.value.replace(/\D/g, '').slice(0, 6)) }} /></label>
           <button type="submit" className={`btn ${code ? 'main' : ''}`} disabled={!on || busy || typed.length !== 6}>Vào phòng</button>
         </form>
-        <section className="card"><p>Chưa có phòng? Tạo một phòng rồi cho bạn quét mã.</p><Btn kind={code ? '' : 'main'} label="Tạo phòng" disabled={!on || busy} onClick={() => void run(() => net.create(name, me.badge, lookOf(chosen())))} /></section>
+        <section className="card"><p>Chưa có phòng? Tạo phòng rồi mời người chơi khác quét mã.</p><Btn kind={code ? '' : 'main'} label="Tạo phòng" disabled={!on || busy} onClick={() => void run(() => net.create(name, me.badge, lookOf(chosen())))} /></section>
         {!on && <p role="status">Đang nối với máy chủ…</p>}
       </div>
     </main>
@@ -194,13 +194,13 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           <div><p>Quét mã để vào phòng, hoặc nhập</p><b className="bigcode">{room.code}</b>{url && <Address url={url} />}</div>
         </section>
         <section className="card">
-          <h2>{room.seats.length}/{SEATS} bạn</h2>
+          <h2>{room.seats.length}/{SEATS} bé</h2>
           <Party s={s} />
           <ul className="seats">
             {Array.from({ length: SEATS }, (_, i) => {
               const p = room.seats.find((x) => x.seat === i)
               return p ? (
-                <li key={i} style={{ borderColor: COLORS[i].hex }} data-ready={p.ready || undefined}><i aria-hidden="true">{BADGES[p.badge].icon}</i><span><b>{p.name}{p.seat === s.seat && ' (bạn)'}</b>{room.host === i && <small>Chủ phòng</small>}<small style={{ color: COLORS[i].hex }}>{COLORS[i].mark} {!p.online ? 'mất kết nối' : p.ready ? 'sẵn sàng' : 'đang chờ'}</small></span></li>
+                <li key={i} style={{ borderColor: COLORS[i].hex }} data-ready={p.ready || undefined}><i aria-hidden="true">{BADGES[p.badge].icon}</i><span><b>{p.name}{p.seat === s.seat && ' (bé)'}</b>{room.host === i && <small>Chủ phòng</small>}<small style={{ color: COLORS[i].hex }}>{COLORS[i].mark} {!p.online ? 'mất kết nối' : p.ready ? 'sẵn sàng' : 'đang chờ'}</small></span></li>
               ) : <li key={i} className="free"><span>Ghế trống</span></li>
             })}
           </ul>
@@ -219,7 +219,7 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
         </section>
       </div>
       <div className="readybar">
-        <p role="status">{room.seats.length < 2 ? 'Cần ít nhất hai bạn để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
+        <p role="status">{room.seats.length < 2 ? 'Cần ít nhất hai bé để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
         <Btn kind={me?.ready ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} disabled={s.link !== 'on'} onClick={() => net.ready(!me?.ready)} />
       </div>
     </main>

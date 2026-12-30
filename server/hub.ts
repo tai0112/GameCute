@@ -16,7 +16,7 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 }
 const MAX_ROOMS = 40
-const STALE = 'Game trên máy này khác phiên bản với máy chủ. Bạn tải lại trang nhé.'
+const STALE = 'Game trên máy này khác phiên bản với máy chủ. Bé tải lại trang nhé.'
 const loopback = (ip = '') => ip === '::1' || ip.replace('::ffff:', '').startsWith('127.')
 
 export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => performance.now() }: { dist: string; port: number; host?: string; /** Địa chỉ được chọn bằng tay. */ ip?: string; now?: () => number }) {
@@ -114,7 +114,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     on('create', (p, ack) => {
       if (p?.data !== dataVersion()) return ack({ ok: false, error: STALE })
       const q = quota(s)
-      if (++q.made > 30 || rooms.size >= MAX_ROOMS) return ack({ ok: false, error: 'Đang có nhiều phòng quá. Bạn đợi một phút rồi thử lại nhé.' })
+      if (++q.made > 30 || rooms.size >= MAX_ROOMS) return ack({ ok: false, error: 'Đang có nhiều phòng quá. Bé đợi một phút rồi thử lại nhé.' })
       quit()
       const room = makeRoom()
       const seat = room.join(p.name, p.badge, now(), p.look)
@@ -123,9 +123,9 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     on('join', (p, ack) => {
       if (p?.data !== dataVersion()) return ack({ ok: false, error: STALE })
       const q = quota(s)
-      if (q.bad >= 8) return ack({ ok: false, error: 'Bạn nhập sai mã nhiều lần quá. Đợi một phút rồi thử lại nhé.' })
+      if (q.bad >= 8) return ack({ ok: false, error: 'Bé nhập sai mã nhiều lần quá. Đợi một phút rồi thử lại nhé.' })
       const room = rooms.get(String(p.code))
-      if (!room) { q.bad++; return ack({ ok: false, error: 'Không tìm thấy phòng này. Bạn xem lại mã sáu số nhé.' }) }
+      if (!room) { q.bad++; return ack({ ok: false, error: 'Không tìm thấy phòng này. Bé xem lại mã sáu số nhé.' }) }
       quit()
       const seat = room.join(p.name, p.badge, now(), p.look)
       ack(typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
@@ -135,7 +135,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
       const q = quota(s)
       const room = q.bad < 8 ? rooms.get(String(p.code)) : undefined
       const seat = room?.resume(p.key, now())
-      if (!room || !seat) { q.bad++; return ack({ ok: false, error: 'Ghế của bạn đã hết hạn giữ. Bạn vào lại bằng mã phòng nhé.' }) }
+      if (!room || !seat) { q.bad++; return ack({ ok: false, error: 'Ghế của bé đã hết hạn giữ. Bé vào lại bằng mã phòng nhé.' }) }
       ack(enter(room, seat.seat, seat.key))
     })
     on('sync', (ack) => ack(s.data.room ? { room: s.data.room.view(), match: s.data.room.matchView(s.data.seat!) } : null))

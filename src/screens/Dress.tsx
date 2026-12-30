@@ -71,7 +71,7 @@ export function Dress({ invite }: { invite?: Invite }) {
       {win && invite && (
         <Dialog title="Mây đẹp quá!" onClose={() => go('thu-moi')}>
           <div className="flash photo"><DollShot outfit={shown} backdrop={s.backdrop} /><MochiIcon pose="clap" /></div>
-          {win.first ? <><p>Món quà này bày lên kệ được đấy.</p><RewardList reward={INVITE_REWARDS[invite.id]} /></> : <p>Bạn đã nhận quà của thư mời này rồi.</p>}
+          {win.first ? <><p>Món quà này bày lên kệ được đấy.</p><RewardList reward={INVITE_REWARDS[invite.id]} /></> : <p>Bé đã nhận quà của thư mời này rồi.</p>}
           <div className="row end"><Btn label="Các thư mời" onClick={() => go('thu-moi')} /><Btn kind="main" label="Bày quà lên kệ" onClick={() => go('trang-tri')} /></div>
         </Dialog>
       )}
