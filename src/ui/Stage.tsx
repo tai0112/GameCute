@@ -8,7 +8,7 @@ import { COSMETIC } from '../data/cosmetics'
 import type { Plan } from '../engine/plan'
 import { BAY_NAMES, copyOf, modelOf, remaining, type Board } from '../engine/studio'
 import { play } from './audio'
-import { Basket } from './Basket'
+import { Basket, type Browse } from './Basket'
 import { Plane, type Board as Flat } from './Plane'
 import { Scene, type Pin, type SceneApi } from './Scene'
 import { GridTool, Layered, useLayers } from './Views'
@@ -147,13 +147,14 @@ export function Stage(p: Props) {
   const flatCell = (x: number, y: number) => { const e = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-i]'); return e && box.current?.contains(e) ? Number(e.dataset.i) : null }
 
   /** Nghe trên window vì nút trong giỏ có thể biến mất giữa chừng khi bạn khác lấy mất món. */
-  function follow(e: RPE, h: Held, tap: () => void, flip?: (dir: 1 | -1) => void) {
+  function follow(e: RPE, h: Held, tap: () => void, browse?: Browse) {
     stop.current(); dragged.current = false
     const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, mouse = e.pointerType === 'mouse', lift = mouse ? 0 : LIFT, model = live.current.modelOf(h.id)
     let paging = false, on = false, edge = 0, side = 0, over: Element | null = null
     const mark = (el: Element | null) => { if (el === over) return; over?.removeAttribute('data-over'); el?.setAttribute('data-over', ''); over = el }
+    const bounds = browse ? basket.current?.getBoundingClientRect() : null
     const horizontalInBasket = (x: number, y: number) =>
-      !!flip && inside(basket.current, x, y) && Math.abs(x - x0) > Math.abs(y - y0) * 1.5
+      !!browse && !!bounds && y >= bounds.top && y <= bounds.bottom && x >= bounds.left && x <= bounds.right && Math.abs(x - x0) > Math.abs(y - y0) * 1.5
     const move = (m: PointerEvent) => {
       if (m.pointerId !== id) return
       const x = m.clientX, y = m.clientY
@@ -161,8 +162,8 @@ export function Stage(p: Props) {
         // Vuốt ngang trong giỏ để đổi trang. Đi ra khỏi giỏ hoặc kéo chéo vào kệ thì cầm món.
         if (Math.hypot(x - x0, y - y0) < START) return
         if (live.current.locked) return
-        paging = horizontalInBasket(x, y)
-        if (paging) return
+        if (horizontalInBasket(x, y)) { paging = true; browse?.slide(x - x0); return }
+        if (paging) { browse?.cancel(); paging = false }
         on = dragged.current = true
         // Nút trong giỏ có thể đổi giữa chừng; giao con trỏ cho cả giỏ để không mất dấu ngón tay.
         if (h.from === null) try { basket.current?.setPointerCapture(id) } catch { /* Con trỏ vừa nhấc. */ }
@@ -199,8 +200,9 @@ export function Stage(p: Props) {
       if (!on) {
         if (drop && paging) {
           const dx = drop.clientX - x0
-          if (Math.abs(dx) >= 32 && horizontalInBasket(drop.clientX, drop.clientY)) flip?.(dx < 0 ? 1 : -1)
-        } else if (drop && Math.hypot(drop.clientX - x0, drop.clientY - y0) < START) flushSync(tap)
+          browse?.release(dx, drop.timeStamp - e.timeStamp)
+        } else if (paging) browse?.cancel()
+        else if (drop && Math.hypot(drop.clientX - x0, drop.clientY - y0) < START) flushSync(tap)
         r?.press(null)
         return
       }
@@ -283,7 +285,7 @@ export function Stage(p: Props) {
       )}
       {p.line}
       {p.foot ?? (
-        <Basket box={basket} goods={p.goods} heldModel={p.held?.from === null ? heldModel : null} gone={fromBag ? carried : null} drop={!!carried} locked={p.locked} fresh={p.epoch} top={p.shelfTop} empty={p.empty} thumb={(m) => <Thumb model={m} />}
+        <Basket calm={p.calm} box={basket} goods={p.goods} heldModel={p.held?.from === null ? heldModel : null} gone={fromBag ? carried : null} drop={!!carried} locked={p.locked} fresh={p.epoch} top={p.shelfTop} empty={p.empty} thumb={(m) => <Thumb model={m} />}
           onDown={(e, g, flip) => follow(e, { id: g.id, from: null }, () => { const now = live.current.goods.find((x) => x.model === g.model); if (now) tapGood(now) }, flip)}
           // Chạm đã xử lý lúc nhấc tay: giữ lâu rồi nhả thì điện thoại không phát click. Ở đây chỉ còn bàn phím và trình đọc màn hình.
           onTap={(e, g) => { if (!e.detail) tapGood(g) }}

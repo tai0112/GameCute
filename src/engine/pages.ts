@@ -32,3 +32,9 @@ export function turn(old: Pages, models: string[], dir: 1 | -1): Pages {
   const list = dir > 0 ? next : [...next].reverse()
   return pack(old.slots, has, old.per, list.find((m) => has.has(m)))
 }
+
+/** A short flick commits sooner than a slow drag. No wrap at either edge. */
+export function swipeDirection(dx: number, elapsed: number): -1 | 0 | 1 {
+  const flick = Math.abs(dx) / Math.max(16, elapsed) > 0.42
+  return Math.abs(dx) < (flick ? 20 : 32) ? 0 : dx < 0 ? 1 : -1
+}

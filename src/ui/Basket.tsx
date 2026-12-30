@@ -1,19 +1,25 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
 import { COSMETIC, KIND_NAMES, type Kind } from '../data/cosmetics'
-import { onPage, pageCount, settle, turn, type Pages } from '../engine/pages'
+import { onPage, pageCount, settle, swipeDirection, turn, type Pages } from '../engine/pages'
 import type { Good } from './Stage'
 import { play } from './audio'
 
 /** Bề ngang nhỏ nhất của thẻ, kể cả khe. */
 const CARD = 74
+export interface Browse {
+  slide: (dx: number) => void
+  release: (dx: number, elapsed: number) => void
+  cancel: () => void
+}
 interface Props {
+  calm: boolean
   box: Ref<HTMLElement>
   goods: Good[]; heldModel: string | null; gone: string | null; drop: boolean; locked?: boolean
   /** Đổi thì lật giỏ về trang đầu. */
   fresh: string
   thumb: (model: string) => ReactNode
   top?: ReactNode; empty?: ReactNode
-  onDown: (e: RPE, g: Good, flip?: (dir: 1 | -1) => void) => void; onTap: (e: { detail: number }, g: Good) => void; onBlank: () => void
+  onDown: (e: RPE, g: Good, browse?: Browse) => void; onTap: (e: { detail: number }, g: Good) => void; onBlank: () => void
   /** Soi món đang chọn. */
   onLook?: () => void
 }
@@ -41,26 +47,98 @@ export function Basket(p: Props) {
   const pages = settle(mem.key === key ? mem.pages : null, models, fit.cols * fit.rows), count = pageCount(pages), at = new Map(list.map((g) => [g.model, g]))
   // Ghi nhớ trang ngay lúc vẽ để lần sau so với đúng trang đang thấy.
   if (mem.key !== key || mem.pages !== pages) setMem({ key, pages })
-  const flip = (dir: 1 | -1) => { const next = turn(pages, models, dir); if (next !== pages) { play('tap'); setMem({ key, pages: next }) } }
+  // Move a single composited track. Pointer motion never updates React state.
+  const track = useRef<HTMLDivElement>(null)
+  const motion = useRef({ dx: 0, frame: 0, width: 0, animation: null as Animation | null, enter: 0 })
+  const state = motion.current
+  const reduced = p.calm || typeof matchMedia === "undefined" || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const translate = (x: number) => `translate3d(${x}px,0,0)`
+  function reset() {
+    cancelAnimationFrame(state.frame)
+    state.animation?.cancel()
+    state.animation = null
+    state.dx = state.frame = state.width = 0
+    if (track.current) track.current.style.transform = ''
+  }
+  function glide(x: number) {
+    reset()
+    if (!track.current || !x || reduced) return
+    state.animation = track.current.animate([{ transform: translate(x) }, { transform: translate(0) }],
+      { duration: Math.min(265, 145 + Math.abs(x) * 0.34), easing: 'cubic-bezier(.18,.76,.26,1)' })
+  }
+  useLayoutEffect(() => {
+    glide(state.enter)
+    state.enter = 0
+    return reset
+  }, [pages, key, reduced])
+  function flip(dir: 1 | -1) {
+    const next = turn(pages, models, dir)
+    if (next === pages) { glide(state.dx); return }
+    state.enter = dir * (state.width || area.current?.clientWidth || 0) + state.dx
+    play('tap')
+    setMem({ key, pages: next })
+  }
+  const browse: Browse = {
+    slide(dx) {
+      if (reduced || !track.current) return
+      if (!state.width) {
+        reset()
+        state.width = track.current.clientWidth
+      }
+      const edge = dx > 0 ? pages.page === 0 : pages.page === count - 1
+      state.dx = Math.sign(dx) * (edge ? Math.min(30, Math.abs(dx) * 0.18) : Math.min(Math.abs(dx), state.width))
+      if (!state.frame) state.frame = requestAnimationFrame(() => {
+        state.frame = 0
+        if (track.current) track.current.style.transform = translate(state.dx)
+      })
+    },
+    release(dx, elapsed) {
+      const dir = swipeDirection(dx, elapsed)
+      if (dir) flip(dir)
+      else glide(state.dx)
+    },
+    cancel: () => glide(state.dx),
+  }
   // Chạm ngay sau một lượt vuốt thì trình duyệt không phát click, nên ngón tay được nhận lúc nhấc lên.
   const hot = useRef(0), press = (f: () => void) => ({ onPointerUp: (e: RPE) => { if (e.pointerType !== 'touch') return; hot.current = performance.now(); f() }, onClick: () => { if (performance.now() - hot.current > 700) f() } })
   const grow = (up: boolean) => setSize(up ? 'mo' : 'vua')
 
   /** Dải giữa: vuốt ngang đổi trang, vuốt dọc mở hoặc thu giỏ. */
   function swipe(e: RPE) {
+    if (!e.isPrimary || e.button) return
+    const start = e.timeStamp
     const x = e.clientX, y = e.clientY, id = e.pointerId, el = e.currentTarget
     try { el.setPointerCapture(id) } catch { /* Con trỏ vừa nhấc. */ }
+    const move = (m: Event) => {
+      const q = m as PointerEvent
+      if (q.pointerId === id && Math.abs(q.clientX - x) > Math.abs(q.clientY - y)) browse.slide(q.clientX - x)
+    }
     const end = (m: Event) => {
       const q = m as PointerEvent
       if (q.pointerId !== id) return
+      el.removeEventListener('pointermove', move); el.removeEventListener('lostpointercapture', end)
       el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end)
       const dx = q.clientX - x, dy = q.clientY - y
-      if (q.type !== 'pointerup' || Math.max(Math.abs(dx), Math.abs(dy)) < 24) return
-      if (Math.abs(dx) > Math.abs(dy)) flip(dx < 0 ? 1 : -1); else if (!fit.side) grow(dy < 0)
+      if (q.type === 'pointerup' && Math.abs(dx) > Math.abs(dy)) browse.release(dx, q.timeStamp - start)
+      else { browse.cancel(); if (q.type === 'pointerup' && Math.abs(dy) >= 24 && !fit.side) grow(dy < 0) }
     }
+    el.addEventListener('pointermove', move); el.addEventListener('lostpointercapture', end)
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
   }
-  const rolled = useRef(0)
+  const rolled = useRef({ time: -Infinity, delta: 0, last: -Infinity })
+  function preview(dir: 1 | -1) {
+    const next = turn(pages, models, dir)
+    if (reduced || next === pages) return null
+    return <div className="bagPreview bagGrid" inert aria-hidden="true" style={{ left: dir * 100 + '%', gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))` }}>
+      {onPage(next).map(m => {
+        const g = at.get(m)
+        return g && <button className="bagCard" key={m} tabIndex={-1} aria-pressed={p.heldModel === m}>
+          <span className="goodsArt">{p.thumb(m)}</span><span className="goodsName">{g.name}</span>
+          {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}
+        </button>
+      })}
+    </div>
+  }
   const cards = onPage(pages), blanks = Math.max(0, fit.cols * fit.rows - cards.length)
   return (
     <footer ref={p.box} data-size={size} data-drop={p.drop || undefined} aria-label="Giỏ đồ">
@@ -75,13 +153,25 @@ export function Basket(p: Props) {
           {kinds.length > 1 && (count > 1 || only) && <select aria-label="Lọc loại" value={only} onChange={(e) => setKind(e.target.value as Kind | '')}><option value="">Mọi loại</option>{kinds.map((k) => <option key={k} value={k}>{KIND_NAMES[k]}</option>)}</select>}
           {p.onLook && <button aria-label="Soi món đang chọn" title="Soi món đang chọn" onClick={p.onLook}>🔍</button>}
         </div>
-        <div className="goods3" ref={area} style={{ gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))` }} onClick={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === 'I') p.onBlank() }}
-          onWheel={(e) => { const now = performance.now(), d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || now - rolled.current < 260) return; rolled.current = now; flip(d > 0 ? 1 : -1) }}>
+        <div className="bagWindow"><div className="bagTrack" ref={track}>
+        {preview(-1)}
+        <div className="goods3 bagGrid" ref={area} style={{ gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))` }} onClick={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === 'I') p.onBlank() }}
+          onWheel={(e) => {
+            if (e.ctrlKey || count < 2) return
+            const now = performance.now(), w = rolled.current
+            const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+            if (now - w.last > 100 || w.delta * d < 0) w.delta = 0
+            w.last = now
+            if (now - w.time < 210) return
+            w.delta += d * (e.deltaMode ? 24 : 1)
+            if (Math.abs(w.delta) < 18) return
+            w.time = now; w.delta = 0; flip(d > 0 ? 1 : -1)
+          }}>
           {p.goods.length ? cards.map((m) => {
             const g = at.get(m)
             return g ? (
-              <button key={m} data-model={m} aria-label={g.name} title={g.name} aria-pressed={p.heldModel === m} data-gone={(p.gone === m && g.n === 1) || undefined}
-                onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; p.onDown(e, g, count > 1 && e.pointerType !== 'mouse' ? flip : undefined) }} onContextMenu={(e) => e.preventDefault()} onClick={(e) => p.onTap(e, g)}>
+              <button className="bagCard" key={m} data-model={m} aria-label={g.name} title={g.name} aria-pressed={p.heldModel === m} data-gone={(p.gone === m && g.n === 1) || undefined}
+                onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; p.onDown(e, g, count > 1 && e.pointerType !== 'mouse' ? browse : undefined) }} onContextMenu={(e) => e.preventDefault()} onClick={(e) => p.onTap(e, g)}>
                 <span className="goodsArt">{p.thumb(m)}</span>
                 <span className="goodsName">{g.name}</span>
                 {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}
@@ -90,6 +180,8 @@ export function Basket(p: Props) {
           }) : p.empty ?? <p>Giỏ đã trống. Bấm Kiểm tra khi bé thấy ổn nhé.</p>}
           {p.goods.length > 0 && Array.from({ length: blanks }, (_, k) => <i key={'trong' + k} aria-hidden="true" />)}
         </div>
+        {preview(1)}
+        </div></div>
       </div>
     </footer>
   )
