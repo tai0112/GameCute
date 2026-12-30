@@ -254,3 +254,21 @@ it('theo thứ tự từ chối lấy trước dòng sau', () => {
     expect(send(0, {kind:'take',sku}).ok).toBe(i === 0)
   }
 })
+
+it('chọn màn tiếp ngay trong kết quả, không trộn phiếu chơi lại', () => {
+  const { room, g, solve } = setup(2)
+  solve(0)
+  expect(room.phase).toBe('result')
+  const id = room.match!.id
+  room.nextLevel(1, id, true, g.t)
+  room.ready(0, true, g.t)
+  expect(room.phase).toBe('result')
+  room.nextLevel(1, id, false, g.t)
+  room.nextLevel(0, id, true, g.t)
+  room.nextLevel(1, 'old', true, g.t)
+  expect(room.phase).toBe('result')
+  room.nextLevel(1, id, true, g.t)
+  expect(room.phase).toBe('loading')
+  expect(room.match!.level).toBe(2)
+  expect(room.view().seats.every(s => s.online && !s.next)).toBe(true)
+})

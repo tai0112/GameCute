@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import {
-  BADGES, BLITZ_LIMIT, COUNTDOWN, EMPTY_LIMIT, HOLD, IDLE_LIMIT, isRace, levelsOf, LOAD_LIMIT, MODES, SIZES, NAME_MAX, RACE_LIMIT, RACE_TAIL, SEATS, TICK,
+  BADGES, BLITZ_LIMIT, COUNTDOWN, EMPTY_LIMIT, HOLD, IDLE_LIMIT, isRace, following, levelsOf, LOAD_LIMIT, MODES, SIZES, NAME_MAX, RACE_LIMIT, RACE_TAIL, SEATS, TICK,
   type Action, type Badge, type Config, type MatchView, type Op, type OpAck, type Grade, type Phase, type Progress, type ShopAction, type Rank, type Result, type RoomView, type ToClient,
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
@@ -10,6 +10,7 @@ import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
 interface Seat {
+  next?: boolean
   seat: number; name: string; badge: Badge; key: string
   since: number; offAt: number | null; left: boolean; ready: boolean; loaded: boolean; look: string
 }
@@ -55,7 +56,7 @@ export class Room {
   view(): RoomView {
     return {
       code: this.code, phase: this.phase, config: this.config, host: this.host, notice: this.notice,
-      seats: this.seats.map((s) => ({ seat: s.seat, name: s.name, badge: s.badge, online: s.offAt === null, ready: s.ready, loaded: s.loaded, left: s.left, look: s.look })),
+      seats: this.seats.map((s) => ({ seat: s.seat, name: s.name, badge: s.badge, online: s.offAt === null, ready: s.ready, next: s.next, loaded: s.loaded, left: s.left, look: s.look })),
     }
   }
   matchView(seat: number): MatchView | null {
@@ -104,7 +105,7 @@ export class Room {
     const s = this.here.find((x) => x.seat === seat)
     if (!s || s.offAt !== null) return
     s.offAt = now
-    if (this.phase === 'lobby' || this.phase === 'result') s.ready = false
+    if (this.phase === 'lobby' || this.phase === 'result') { s.ready = false; s.next = false }
     if (!this.online.length) this.emptyAt = now
     this.changed()
   }
@@ -141,10 +142,23 @@ export class Room {
     this.notice = ''
     this.changed()
   }
+  nextLevel(seat: number, id: string, on: boolean, now: number) {
+    const m = this.match, player = this.online.find(p => p.seat === seat)
+    if (!player || this.phase !== 'result' || !m?.result || m.id !== id || typeof on !== 'boolean') return
+    const level = following(m.result, m.config.size)
+    if (!level) return
+    player.ready = false
+    player.next = on
+    this.active = now
+    if (this.online.length >= 2 && this.here.every(p => p.next && p.offAt === null)) {
+      this.config = { ...m.config, level }
+      this.begin(now)
+    } else this.changed()
+  }
   ready(seat: number, on: unknown, now: number) {
     const s = this.here.find((x) => x.seat === seat)
     if (!s || (this.phase !== 'lobby' && this.phase !== 'result')) return
-    s.ready = on === true; this.active = now; this.notice = ''
+    s.next = false; s.ready = on === true; this.active = now; this.notice = ''
     this.changed()
     this.advance(now)
   }
@@ -181,7 +195,7 @@ export class Room {
       id: randomBytes(6).toString('hex'), config: { ...this.config }, level: first, levels, start: null, end: null, shared, fair, result: null, loadBy: now + LOAD_LIMIT,
       players: new Map(this.seats.map((s) => [s.seat, { table: shared ?? table(), round: 0, bank: 0, tick: null, seen: new Map(), shop: market ? { cart: {}, trip: standAt('cua', now), rev: 0, paid: false } : null }])),
     }
-    for (const s of this.seats) { s.ready = false; s.loaded = false }
+    for (const s of this.seats) { s.next = false; s.ready = false; s.loaded = false }
     this.phase = 'loading'; this.notice = ''; this.active = now
     this.sendMatch(); this.changed()
   }
@@ -196,7 +210,7 @@ export class Room {
   private toLobby(notice: string) {
     this.phase = 'lobby'; this.match = null; this.notice = notice
     this.purge()
-    for (const s of this.seats) { s.ready = false; s.loaded = false }
+    for (const s of this.seats) { s.next = false; s.ready = false; s.loaded = false }
     this.pickHost()
     this.changed()
   }
@@ -361,7 +375,7 @@ export class Room {
       } else if (old) m.result.record = { text: old.text, fresh: false }
     }
     this.phase = 'result'; this.active = now
-    for (const s of this.seats) { s.ready = false; s.loaded = false }
+    for (const s of this.seats) { s.next = false; s.ready = false; s.loaded = false }
     this.dirty = false
     this.sendMatch(); this.changed()
   }

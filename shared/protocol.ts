@@ -7,7 +7,7 @@ import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 4
+export const PROTOCOL = 5
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -48,7 +48,7 @@ export const shoppingRules = {
 export type ShoppingRule = keyof typeof shoppingRules
 export interface Config { rule?: ShoppingRule; mode: Mode; size: number; level: number }
 export type Phase = 'lobby' | 'loading' | 'countdown' | 'playing' | 'result'
-export interface SeatView { seat: number; name: string; badge: Badge; online: boolean; ready: boolean; loaded: boolean; left: boolean; /** Mã các món Mây của bạn này đang mặc. */ look: string }
+export interface SeatView { next?: boolean; seat: number; name: string; badge: Badge; online: boolean; ready: boolean; loaded: boolean; left: boolean; /** Mã các món Mây của bạn này đang mặc. */ look: string }
 export interface RoomView { code: string; phase: Phase; config: Config; host: number; seats: SeatView[]; notice: string }
 /** count là số món đã đặt, không nói đúng hay sai. bank là điểm các kệ đã chốt. Đi chợ: count là số đơn vị đã lấy đúng danh sách. */
 export interface Progress { seat: number; count: number; total: number; bank: number; round: number; finished: number | null; trip?: Trip }
@@ -93,6 +93,7 @@ export interface ToServer {
   op: (op: Op, ack: (r: OpAck) => void) => void
   heart: () => void
   finish: () => void
+  nextLevel: (id: string, on: boolean) => void
   stopRound: (id: string) => void
   lobby: () => void
   leave: () => void
@@ -122,4 +123,11 @@ export function dataVersion() {
   const text = JSON.stringify([PROTOCOL, CAP, COSMETICS, PRODUCTS, FAIRS, levelsFor(5).map((n) => [puzzle(n).target, puzzle(n).bag, STAGES[n - 1]])])
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
   return (version = `${PROTOCOL}-${(h >>> 0).toString(36)}`)
+}
+
+/** Dùng đề thực tế kể cả khi phòng chọn bốc thăm. */
+export function following(result: Result, size: number) {
+  if (!result.won || result.mode === 'free') return undefined
+  const levels = levelsOf(result.mode, size)
+  return levels.find(n => n > result.level) ?? levels[0]
 }

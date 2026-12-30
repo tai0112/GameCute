@@ -146,6 +146,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     on('op', (o, ack) => { if (typeof ack === 'function') ack(s.data.room ? s.data.room.op(s.data.seat!, o, now()) : { ok: false, reason: 'old', rev: 0 }) })
     on('heart', () => withRoom((r, seat) => { if (s.data.hearts >= 1) { s.data.hearts--; io.to(r.code).volatile.emit('heart', seat) } }))
     on('finish', () => withRoom((r, seat, t) => r.finish(seat, t)))
+    on('nextLevel', (id, on) => withRoom((r, seat, t) => r.nextLevel(seat, id, on, t)))
     on('stopRound', (id) => withRoom((r, seat) => r.stopRound(seat, id)))
     on('lobby', () => withRoom((r, seat) => r.backToLobby(seat)))
     on('leave', quit)

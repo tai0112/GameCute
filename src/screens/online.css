@@ -118,3 +118,6 @@
   .market .shelfcards { max-height:42dvh; overflow:auto; }
   .studio.net .restRound { font-size:13px; padding-inline:6px; }
 }
+.results .nextRound { display:grid; gap:5px; text-align:center; padding:12px; margin:10px 0; border-radius:18px; background:#ffedf2; }
+.results .nextRound .btn.main { min-height:50px; background:#a43e66; color:white; font-size:17px; }
+.results .nextRound .btn.main[aria-pressed=true] { background:var(--mint); color:var(--plum); }
