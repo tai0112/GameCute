@@ -104,7 +104,7 @@ export function PhotoDialog({ shot, onClose, saved, onDelete, snap }: { shot: Sh
   const [kept, setKept] = useState(!!saved), [note, setNote] = useState(''), [live, setLive] = useState(false)
   const photo = (saved ? shot : { ...shot, id: '', at: 0, ...(snap ? {} : { tranh: true }) }) as Photo
   const png = async () => {
-    try { const img = box.current!.querySelector<HTMLImageElement>('img:not(.thumb)'), svg = box.current!.querySelector('svg'); if (img?.src) await dataPng(img.src, 'bbisummer-princes'); else await savePng(svg!, 'bbisummer-princes') } catch { setNote('Chưa tạo được ảnh. Bé thử lại nhé.') }
+    try { const img = box.current!.querySelector<HTMLImageElement>('img:not(.thumb)'), svg = box.current!.querySelector('svg'); if (img?.src) await dataPng(img.src, 'bbisummer-princess'); else await savePng(svg!, 'bbisummer-princess') } catch { setNote('Chưa tạo được ảnh. Bé thử lại nhé.') }
   }
   return (
     <Dialog title={shot.title} onClose={onClose}>

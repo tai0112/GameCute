@@ -29,13 +29,13 @@ export function Home() {
   useEffect(() => { if (pic === '3d') setNook(false) }, [pic])
   return (
     <main className="home">
-      <h1 className="sr">bbisummer princes, căn phòng nhỏ của công chúa</h1>
+      <h1 className="sr">BBiSummer Princess, căn phòng nhỏ của công chúa</h1>
       <Views calm={s.settings.calm} plane={() => <Room2 feast={feast} shelf={shelf} onMochi={() => setNook(true)} />}
         solid={(ready, fail) => <Scene base="phong" plain label={`Căn phòng 3D của ${s.princess}. Phím mũi tên để xoay, cộng và trừ để phóng.`} calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onReady={ready} onFail={fail}
           pins={DOORS.map(([id, name, to]) => ({ id, at: doorAt(plan, id), node: <button type="button" className="tagbtn" onClick={() => go(to)}>{name}</button> }))}
           onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />} />
       {nook && <CatNook calm={s.settings.calm} onClose={() => setNook(false)} />}
-      <div className="hud"><strong className="logo">bbisummer princes{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
+      <div className="hud"><strong className="logo">BBiSummer Princess{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue"><Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} /><Btn label="Phòng 2D" onClick={() => enterStudio('2d')} /><Btn label="Phòng 3D" onClick={() => enterStudio('3d')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
       {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'room', title: `Căn phòng của ${s.princess}`, layout: shelf, outfit: s.outfit, room: s.room, feast }} onClose={() => setOpen(null)} />}

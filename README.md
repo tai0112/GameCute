@@ -1,4 +1,4 @@
-# bbisummer princes · Căn phòng nhỏ của công chúa
+# BBiSummer Princess · Căn phòng nhỏ của công chúa
 
 Web game 3D tiếng Việt: xếp kệ mỹ phẩm theo mẫu, tự trang trí và thay đồ cho công chúa Mây. Chạy trên trình duyệt điện thoại và máy tính, không cần đăng nhập.
 

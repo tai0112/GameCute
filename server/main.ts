@@ -44,7 +44,7 @@ try {
   const list = addresses()
   const best = ip ?? list[0]?.ip
   const home = `http://localhost:${hub.port}/#/may-chu`
-  console.log('\n  bbisummer princes · Chơi chung qua Wi-Fi\n')
+  console.log('\n  BBiSummer Princess · Chơi chung qua Wi-Fi\n')
   if (best) {
     const url = `http://${best}:${hub.port}/`
     console.log(terminalQr(url))
