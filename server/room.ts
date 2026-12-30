@@ -5,7 +5,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -136,7 +136,7 @@ export class Room {
     if (typeof c.mode !== 'string' || !Object.hasOwn(MODES, c.mode) || !Number.isInteger(c.size) || !SIZES[c.size! - 1]) return
     const level = c.level!
     if (level !== 0 && !levelsOf(c.mode, c.size!).includes(level)) return
-    const rule = c.mode === 'market' && (c.rule === 'rush' || c.rule === 'order') ? c.rule : undefined
+    const rule = c.mode === 'market' && (c.rule === 'math' || c.rule === 'rush' || c.rule === 'order') ? c.rule : undefined
     this.config = { mode: c.mode, size: c.size!, level, ...(rule ? { rule } : {}) }
     for (const s of this.seats) s.ready = false
     this.notice = ''
@@ -323,6 +323,8 @@ export class Room {
     if (o.rev !== s.rev) return fail('stale')
     const bill = audit(fair, s.cart)
     if (!bill.ok) return fail('bill', bill.issues)
+    if (m.config.rule === 'math' && a.answer !== receiptQuiz(fair).answer)
+      return fail('bill', ['Bé tính lại các dòng bí mật nhé!'])
     s.paid = true
     p.tick = Math.floor((now - m.start!) / TICK)
     this.end(now)

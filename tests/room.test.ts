@@ -272,3 +272,17 @@ it('chọn màn tiếp ngay trong kết quả, không trộn phiếu chơi lại
   expect(room.match!.level).toBe(2)
   expect(room.view().seats.every(s => s.online && !s.next)).toBe(true)
 })
+
+import { PRODUCT, receiptQuiz } from '../shared/market'
+it.each([1, 11, 21])('hóa đơn bí mật màn %i kiểm tra tiền tại máy chủ', level => {
+  const { room, send } = setup(2, { mode: 'market', rule: 'math', level })
+  const m = room.match!, f = m.fair!, shop = m.players.get(0)!.shop!
+  shop.trip.to = 'quay'
+  shop.cart = Object.fromEntries(f.list.map(l => [l.sku, l.qty]))
+  const { rows } = receiptQuiz(f)
+  expect(rows.length).toBe(level > 10 ? 3 : 2)
+  const answer = rows.reduce((sum, l) => sum + PRODUCT.get(l.sku)!.price * l.qty, 0)
+  expect(send(0, { kind: 'pay' }).reason).toBe('bill')
+  expect(send(0, { kind: 'pay', answer: answer + 1 }).reason).toBe('bill')
+  expect(send(0, { kind: 'pay', answer }).ok).toBe(true)
+})

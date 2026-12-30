@@ -7,7 +7,7 @@ import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 5
+export const PROTOCOL = 6
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -42,6 +42,7 @@ export { SIZES }
 /** level = 0 nghĩa là bốc thăm. size là thứ tự trong SIZES. */
 export const shoppingRules = {
   classic: { name: 'Tự chọn', text: 'Chọn đường đi tùy ý. Mua đúng và thanh toán trước trong 5 phút.' },
+  math: { name: 'Hóa đơn bí mật', text: 'Danh sách xáo trộn, bé lấy món nào trước cũng được. Ở quầy, tính tổng 2–3 dòng được hỏi để thắng nhé!' },
   rush: { name: 'Chớp nhoáng', text: 'Chỉ có 90–180 giây tùy số món. Không được lấy món vượt số tiền còn lại.' },
   order: { name: 'Theo thứ tự', text: 'Lấy đủ từng dòng từ trên xuống. Muốn sửa, trả món cuối trước.' },
 }
@@ -68,7 +69,7 @@ export type Action =
   | { kind: 'place'; item: number; to: number; other: number | null }
   | { kind: 'move'; item: number; from: number; to: number; other: number | null }
   | { kind: 'store'; item: number; from: number }
-export type ShopAction = { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay' }
+export type ShopAction = { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay'; answer?: number }
 export type Act = Action | { kind: 'check' } | ShopAction
 export interface Op { match: string; round: number; id: string; rev: number; act: Act }
 export type Reason = 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'

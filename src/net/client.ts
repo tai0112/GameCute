@@ -249,12 +249,14 @@ export class Net {
     }
     return { ...s, trip: this.state.trips[this.state.seat] ?? s.trip, cart, waiting }
   }
+  private billAnswer?: number
   buy(act: ShopAction) {
     const { match, issues } = this.state
     if (!match?.shop || !this.running) return
     if (act.kind === 'pay') {
       if (this.state.paying) return
       // Đợi mọi lần nhặt, trả được xác nhận rồi mới gửi đúng một hóa đơn.
+      this.billAnswer = act.answer
       this.set({ paying: true, issues: null }); this.bill()
       return
     }
@@ -265,7 +267,7 @@ export class Net {
     const { paying, pending, match } = this.state
     if (!paying || !match?.shop || pending.length) return
     if (!this.running) { this.set({ paying: false }); return }
-    this.push({ kind: 'pay' }, match.shop.rev)
+    this.push({ kind: 'pay', answer: this.billAnswer }, match.shop.rev)
   }
   private flush() {
     const s = this.s

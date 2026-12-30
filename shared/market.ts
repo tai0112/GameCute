@@ -205,3 +205,9 @@ export function audit(f: Pick<Fair, 'list' | 'budget'>, cart: Cart): Bill {
   for (const e of extra) if (e.qty) { const p = PRODUCT.get(e.sku)!; issues.push(need.has(e.sku) ? `Dư ${e.qty} × ${p.name} ${p.size}` : `${p.name} ${p.size} không có trong danh sách`) }
   return { ok: !issues.length && diff === 0, total, diff, issues }
 }
+
+// Danh sách đã xáo theo seed. Cả phòng cùng tính những dòng này.
+export function receiptQuiz(fair: Fair) {
+  const rows = fair.list.slice(0, fair.level > 10 ? 3 : 2).reverse()
+  return { rows, answer: rows.reduce((sum, l) => sum + PRODUCT.get(l.sku)!.price * l.qty, 0) }
+}
