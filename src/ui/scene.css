@@ -26,3 +26,22 @@
 @keyframes care-shine { from { opacity: .25; transform: translate(0, 2px) scale(.7); } to { opacity: 1; transform: translate(3px, -5px) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .careMark::after { animation: none !important; } }
 .calm .careMark::after { animation: none; }
+.careTrail { pointer-events: none; position: absolute; z-index: 1; font: bold 22px sans-serif; text-shadow: 0 0 4px white; }
+.careMark:not([hidden]) { margin-top: -37px; font-size: 26px; background: #fff9; }
+.catBar progress { display:block; width: min(210px, 68vw); height: 9px; margin: 5px auto 0; accent-color: #c14378; }
+.catBar > div:last-child { background: #fffaf5ed; border-radius: 22px; padding: 6px; box-shadow: 0 4px 18px #77405f24; }
+.catBar button i { font-size: 20px; }
+:is(.scene3,.nook2) .catBar button { padding: 4px 9px; touch-action: manipulation; }
+@media(max-width: 480px) {
+  .catBar > div:last-child { display:grid; grid-template-columns: repeat(3,1fr); width:min(100%,340px); }
+  :is(.scene3,.nook2) .catBar button { padding: 3px; }
+  .catBar button i { display:inline; font-size: 16px; }
+  .catBar p { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 490px) {
+  .catBar { right: auto; width: min(29%, 195px); padding-inline: 5px; }
+  .catBar > div:last-child { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .catBar button i { font-size: 15px; }
+  .catBar p { font-size: 12px; padding: 4px 6px; }
+  .catBar progress { width: 95%; }
+}

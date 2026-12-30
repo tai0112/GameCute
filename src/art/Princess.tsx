@@ -140,7 +140,7 @@ function Jewel({ f }: { f: Fashion }) {
   return <>{[78, 162].map((x) => (f.cut === 'taisao' ? <path key={x} d={star(7)} transform={`translate(${x} 116)`} fill={f.color} {...thin} /> : <g key={x}><circle cx={x} cy={111} r={2.6} fill={f.trim} {...thin} /><path d={`M${x} 113 q6 9 0 12 q-6 -3 0 -12Z`} fill={f.color} {...thin} /></g>))}</>
 }
 
-export function Princess({ outfit }: { outfit: Outfit }) {
+export function Princess({ outfit, pose = 0 }: { outfit: Outfit; pose?: number }) {
   const g = (s: Slot) => (outfit[s] ? FASHIONS.get(outfit[s]!) : undefined)
   const hair = g('hair') ?? FASHIONS.get('h-dai')!
   const dress = g('dress'), top = g('top'), bottom = g('bottom'), shoes = g('shoes'), head = g('head'), bag = g('bag'), jewel = g('jewel')
@@ -151,7 +151,8 @@ export function Princess({ outfit }: { outfit: Outfit }) {
       <path d="M99 220 H118 L117 362 H102Z M122 220 H141 L138 362 H123Z" fill={SKIN} {...line} />
       <path d="M99 366 Q92 360 102 354 H117 V368 Q106 370 99 366Z M141 366 Q148 360 138 354 H123 V368 Q134 370 141 366Z" fill={SKIN} {...line} />
       {shoes && <Shoes f={shoes} />}
-      <path d="M98 154 Q82 164 74 196 L62 230 Q60 242 70 240 Q76 238 78 230 L94 194Z M142 154 Q158 164 166 196 L178 230 Q180 242 170 240 Q164 238 162 230 L146 194Z" fill={SKIN} {...line} />
+      <path style={{ transformOrigin: '92px 166px', transform: `rotate(${pose === 1 ? 65 : pose === 2 ? 113 : 0}deg)`, transition: 'transform 320ms ease-out' }} d="M98 154 Q82 164 74 196 L62 230 Q60 242 70 240 Q76 238 78 230 L94 194Z" fill={SKIN} {...line} />
+      <path d="M142 154 Q158 164 166 196 L178 230 Q180 242 170 240 Q164 238 162 230 L146 194Z" fill={SKIN} {...line} />
       <path d="M110 128 H130 V150 H110Z" fill={SKIN} {...line} />
       {!dress && !(top && bottom) && <><path d="M96 200 H144 L148 244 Q134 250 121 244 L120 238 L119 244 Q106 250 92 244Z" fill="#FFFDF8" {...line} /><path d="M99 152 L106 150 Q120 164 134 150 L141 152 Q147 180 144 214 H96 Q93 180 99 152Z" fill="#FFFDF8" {...line} /><path d={heartPath(8)} transform="translate(120 170)" fill="#FFABC4" /></>}
       {bottom && <Skirt f={bottom} top={204} />}
@@ -162,7 +163,7 @@ export function Princess({ outfit }: { outfit: Outfit }) {
       <ellipse cx={77} cy={104} rx={6} ry={8} fill={SKIN} {...line} /><ellipse cx={163} cy={104} rx={6} ry={8} fill={SKIN} {...line} />
       <path d="M77 92 Q76 138 120 140 Q164 138 163 92 Q162 52 120 52 Q78 52 77 92Z" fill={SKIN} {...line} />
       <ellipse cx={92} cy={118} rx={9} ry={5.5} fill="#FFABB8" opacity={0.75} /><ellipse cx={148} cy={118} rx={9} ry={5.5} fill="#FFABB8" opacity={0.75} />
-      {[102, 138].map((x) => <g key={x}><ellipse cx={x} cy={103} rx={6.8} ry={9} fill="#5B3750" /><ellipse cx={x} cy={107} rx={4.4} ry={4} fill="#A9719A" /><circle cx={x + 2.4} cy={99} r={2.8} fill="#FFF" /><circle cx={x - 2.4} cy={106} r={1.4} fill="#FFF" /></g>)}
+      {[102, 138].map((x) => pose === 2 && x === 102 ? <path key={x} d="M94 105 Q102 96 110 105" fill="none" {...line} /> : <g key={x}><ellipse cx={x} cy={103} rx={6.8} ry={9} fill="#5B3750" /><ellipse cx={x} cy={107} rx={4.4} ry={4} fill="#A9719A" /><circle cx={x + 2.4} cy={99} r={2.8} fill="#FFF" /><circle cx={x - 2.4} cy={106} r={1.4} fill="#FFF" /></g>)}
       <path d="M95 87 Q101 82 108 85 M145 87 Q139 82 132 85" fill="none" {...thin} />
       <path d="M114 119 Q120 126 126 119" fill="none" {...line} />
       <HairFront f={hair} />
@@ -191,17 +192,20 @@ export const BACKDROPS: Record<Backdrop, { name: string; sky: string; deco: stri
   baoha: { name: 'Sân bạc hà', sky: '#E0F6EE', deco: '#FFFFFF', ground: '#FFE3C2' },
   dem: { name: 'Đêm sao', sky: '#6E62A8', deco: '#FFE9A8', ground: '#8E80C9' },
 }
-export function PrincessPicture({ outfit, backdrop }: { outfit: Outfit; backdrop: Backdrop }) {
+export function PrincessPicture({ outfit, backdrop, name = 'Mây', pose, onPose }: { outfit: Outfit; backdrop: Backdrop; name?: string; pose?: number; onPose?: () => void }) {
   const b = BACKDROPS[backdrop]
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 430" role="img" aria-label="Công chúa Mây">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 430" role="img" aria-label={`Công chúa ${name}`}>
       <rect x={-900} width={2100} height={430} fill={b.sky} />
       {[[40, 60], [250, 90], [30, 210], [268, 220], [66, 130], [236, 30]].map(([x, y], i) => backdrop === 'dem'
         ? <path key={x} d={star(7 + (i % 3) * 3)} transform={`translate(${x} ${y})`} fill={b.deco} />
         : backdrop === 'dau' ? <path key={x} d={heartPath(16 + (i % 3) * 5)} transform={`translate(${x} ${y})`} fill={b.deco} />
         : <path key={x} d={`M${x - 24} ${y + 8} q-4 -14 10 -14 q6 -14 20 -6 q16 -2 16 12 q0 8 -8 8Z`} fill={b.deco} />)}
       <rect x={-900} y={398} width={2100} height={32} fill={b.ground} /><ellipse cx={150} cy={412} rx={210} ry={52} fill={b.ground} />
-      <g transform="translate(30 22)"><Princess outfit={outfit} /></g>
+      <g transform="translate(30 22)" onClick={onPose} style={{cursor: onPose && 'pointer'}}>
+        <Princess outfit={outfit} pose={pose} />
+        {!!pose && <path d={heartPath(12)} transform={pose === 1 ? 'translate(42 137)' : 'translate(50 64)'} fill="#fa739b" stroke="white" strokeWidth={2} />}
+      </g>
     </svg>
   )
 }

@@ -27,7 +27,7 @@ export function Play({ id }: { id: number }) {
   const save = useSave()
   const [placement, setPlacement] = useState<Placement>(() => getSave().drafts[no] ?? {})
   const [held, hold] = useState<Held | null>(null)
-  const [msg, setMsg] = useState(level.note)
+  const [msg, setMsg] = useState(level.note.replace('Mây', () => save.princess))
   const [glow, setGlow] = useState<string | null>(null), [asked, ask] = useState(false)
   const [past, setPast] = useState<Placement[]>([])
   const guide = level.rule === 'exact' ? level.guide : null
@@ -46,10 +46,10 @@ export function Play({ id }: { id: number }) {
 
   useEffect(() => { update({ lastLevel: id }) }, [id])
   // Gợi ý vị trí tự tắt sau hai giây.
-  useEffect(() => { if (!glow) return; const t = setTimeout(() => { setGlow(null); setMsg(level.note) }, 2000); return () => clearTimeout(t) }, [glow, level])
+  useEffect(() => { if (!glow) return; const t = setTimeout(() => { setGlow(null); setMsg(level.note.replace('Mây', () => save.princess)) }, 2000); return () => clearTimeout(t) }, [glow, level])
   const commit = (next: Placement, undoing = false) => {
     if (!undoing) setPast((l) => [...l.slice(-99), placement])
-    setPlacement(next); hold(null); setGlow(null); setMsg(level.note)
+    setPlacement(next); hold(null); setGlow(null); setMsg(level.note.replace('Mây', () => save.princess))
     update((s) => ({ drafts: { ...s.drafts, [no]: next } }))
   }
   const undo = () => { const last = past.at(-1); if (last) { setPast(past.slice(0, -1)); play('back'); commit(last, true) } }
@@ -59,7 +59,7 @@ export function Play({ id }: { id: number }) {
     if (!r.ok) { play('tap'); setMsg(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); return }
     const first = !getSave().done.includes(id)
     update((s) => { const { [no]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done } })
-    if (first) keepPhoto({ type: 'shelf', title: level.title, layout: levelLayout(level, placement) }, snapNow('tu'))
+    if (first) keepPhoto({ type: 'shelf', title: level.title.replace('Mây', () => save.princess), layout: levelLayout(level, placement) }, snapNow('tu'))
     setLocked(true); setMsg('Đẹp quá! Mochi thích lắm!')
     stage.current?.party()
     setTimeout(() => { play('win'); setWin({ first }) }, 700)
@@ -87,7 +87,7 @@ export function Play({ id }: { id: number }) {
     <main className="studio solo oldplay">
       <header>
         <Btn icon="back" label="Chọn màn" bare onClick={() => go('man')} />
-        <h1><small>Màn {String(id).padStart(2, '0')}</small> {level.title}</h1>
+        <h1><small>Màn {String(id).padStart(2, '0')}</small> {level.title.replace('Mây', () => save.princess)}</h1>
         <strong className="tally" aria-label={`Đã đặt ${items.length} trên ${all.length}`}>{items.length}/{all.length}</strong>
         <ViewSwitch />
       </header>
@@ -106,14 +106,14 @@ export function Play({ id }: { id: number }) {
       {sample && (
         <Dialog title={guide === 'outline' ? 'Ảnh bóng mẫu' : guide ? 'Ảnh mẫu' : 'Nhãn từng ngăn'} onClose={() => setSample(false)}>
           {guide ? <div className="photo"><PlanShot plan={plan} items={wanted} outline={guide === 'outline'} alt={guide === 'outline' ? 'Bóng các món trên kệ' : 'Ảnh mẫu của kệ'} /></div> : <ul className="tips">{level.rule === 'zones' && level.zones.map((z) => <li key={z.label}><b>{z.label}</b>: {z.cells.reduce((n, [, a, b]) => n + b - a + 1, 0)} chỗ, {[...new Set(z.cells.map(([r]) => `tầng ${r + 1}`))].join(' và ')}.</li>)}</ul>}
-          <p>{level.note}</p>
+          <p>{level.note.replace('Mây', () => save.princess)}</p>
           <div className="row end"><Btn label="Xếp thôi" kind="main" onClick={() => setSample(false)} /></div>
         </Dialog>
       )}
       {win && (
         <Dialog title="Xếp xong rồi!" onClose={() => go('man')}>
           <div className="flash photo"><ShelfShot big layout={levelLayout(level, placement)} /><MochiIcon pose="clap" /></div>
-          {win.first ? <><p>Quà cho bé đây. Ảnh kệ đã nằm trong album. Phòng tiệc của Mây có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bé đã nhận quà của màn này rồi.</p>}
+          {win.first ? <><p>Quà cho bé đây. Ảnh kệ đã nằm trong album. Phòng tiệc của {save.princess} có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bé đã nhận quà của màn này rồi.</p>}
           <div className="row end">
             <Btn label="Mang sang góc trang trí" onClick={() => { const l = levelLayout(level, placement); update((s) => ({ layouts: [l, ...s.layouts], favorite: s.favorite ?? l.id })); go(`trang-tri/${l.id}`) }} />
             {next ? <Btn icon="play" kind="main" label="Màn tiếp theo" onClick={() => go(`man/${next.id}`)} /> : <Btn kind="main" label="Về phòng" onClick={() => go('')} />}

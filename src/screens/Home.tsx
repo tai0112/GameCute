@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Name } from '../ui/Name'
 import { LEVELS } from '../data/levels'
 import { ROOMS, WALLS, type RoomTheme } from '../data/shelves'
 import { parseSave, newSave, type Layout } from '../engine/save'
@@ -30,14 +31,14 @@ export function Home() {
     <main className="home">
       <h1 className="sr">bbisummer princes, căn phòng nhỏ của công chúa</h1>
       <Views calm={s.settings.calm} plane={() => <Room2 feast={feast} shelf={shelf} onMochi={() => setNook(true)} />}
-        solid={(ready, fail) => <Scene base="phong" plain label="Căn phòng 3D của Mây. Phím mũi tên để xoay, cộng và trừ để phóng." calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onReady={ready} onFail={fail}
+        solid={(ready, fail) => <Scene base="phong" plain label={`Căn phòng 3D của ${s.princess}. Phím mũi tên để xoay, cộng và trừ để phóng.`} calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onReady={ready} onFail={fail}
           pins={DOORS.map(([id, name, to]) => ({ id, at: doorAt(plan, id), node: <button type="button" className="tagbtn" onClick={() => go(to)}>{name}</button> }))}
           onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />} />
       {nook && <CatNook calm={s.settings.calm} onClose={() => setNook(false)} />}
-      <div className="hud"><strong className="logo">bbisummer princes{feast.length > 0 && <small><span>Buổi tiệc của Mây · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
+      <div className="hud"><strong className="logo">bbisummer princes{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue"><Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} /><Btn label="Phòng 2D" onClick={() => enterStudio('2d')} /><Btn label="Phòng 3D" onClick={() => enterStudio('3d')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
-      {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'room', title: 'Căn phòng của Mây', layout: shelf, outfit: s.outfit, room: s.room, feast }} onClose={() => setOpen(null)} />}
+      {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'room', title: `Căn phòng của ${s.princess}`, layout: shelf, outfit: s.outfit, room: s.room, feast }} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
     </main>
   )
@@ -47,7 +48,7 @@ export function Home() {
 function Room2({ feast, shelf, onMochi }: { feast: number[]; shelf: Layout | null; onMochi: () => void }) {
   const s = useSave(), box = useRef<HTMLDivElement>(null), [wide, set] = useState(() => innerWidth > innerHeight), p = wide ? PLANS.wide : PLANS.tall
   useLayoutEffect(() => { const el = box.current!, f = () => set(el.clientWidth > el.clientHeight), ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect() }, [])
-  return <div className="room2" ref={box} data-wide={wide || undefined} style={{ '--wall': shelf ? WALLS[shelf.wall].bg : ROOMS[s.room].wall, '--floor': ROOMS[s.room].floor } as React.CSSProperties}><svg className="room" viewBox={`0 0 ${p.w} ${p.h}`}><RoomContents plan={p} room={s.room} shelf={shelf} outfit={s.outfit} feast={feast} calm={s.settings.calm} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album'), mochi: onMochi }} /></svg></div>
+  return <div className="room2" ref={box} data-wide={wide || undefined} style={{ '--wall': shelf ? WALLS[shelf.wall].bg : ROOMS[s.room].wall, '--floor': ROOMS[s.room].floor } as React.CSSProperties}><svg className="room" viewBox={`0 0 ${p.w} ${p.h}`}><RoomContents princess={s.princess} plan={p} room={s.room} shelf={shelf} outfit={s.outfit} feast={feast} calm={s.settings.calm} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album'), mochi: onMochi }} /></svg></div>
 }
 
 function Settings({ onClose }: { onClose: () => void }) {
@@ -65,6 +66,7 @@ function Settings({ onClose }: { onClose: () => void }) {
   }
   return (
     <Dialog title="Cài đặt" onClose={onClose}>
+      <Name key={msg} />
       {([['music', 'Nhạc nền'], ['sfx', 'Hiệu ứng âm thanh'], ['calm', 'Giảm chuyển động']] as const).map(([k, label]) => (
         <label key={k} className="switch"><span>{label}</span><input type="checkbox" role="switch" checked={settings[k]} onChange={() => set(k)} /></label>
       ))}

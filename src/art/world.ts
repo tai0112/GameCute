@@ -51,7 +51,7 @@ interface Thing {
 const REST = { squash: 0, tilt: 0, glow: 0 }
 const ease = (t: number) => 1 - (1 - t) ** 3
 /** Giới hạn góc dọc theo cảnh, độ. */
-const PITCH: Record<Mode, [number, number]> = { phong: [10, 75], tu: [5, 65], meo: [6, 60], may: [3, 55] }
+const PITCH: Record<Mode, [number, number]> = { phong: [9, 38], tu: [5, 38], meo: [6, 32], may: [3, 20] }
 const FRONT_PITCH = 0.17
 export type World = ReturnType<typeof createWorld>
 let one: World | null = null
@@ -306,13 +306,13 @@ export function createWorld() {
     let run = false
     const move = (x: { k: number }, to: number) => { if (Math.abs(to - x.k) < 0.004) { if (x.k !== to) { x.k = to; return true } return false } x.k += (to - x.k) * k; run = true; return true }
     let changed = false
-    for (const w of h.walls) if (move(w, w.nx * o[0] + w.nz * o[2] > 0.1 ? (m === 'phong' ? 0.07 : 0) : 1)) changed = true
+    for (const w of h.walls) if (move(w, w.nx * o[0] + w.nz * o[2] > 0.1 ? 0 : 1)) changed = true
     const hw = frame.width / 2, out: V3 = [-o[0], -o[1], -o[2]]
     // Từ tâm vật nhìn thẳng vào cảnh: gặp tủ hoặc mèo phía sau thì vật đang che.
     const hides = (x: number, y: number, z: number, r: number, tall: number) => m === 'tu' ? [0.3, 0.8].some((q) => hitBox([x, y + tall * q, z], out, [-hw - r, -0.2, -0.7], [hw + r, frame.top + 0.3, 0.6]) !== null) : m === 'meo' && [0.3, 0.8].some((q) => hitBox([x, y + tall * q, z], out, [cat.x - r - 0.8, bottom, cat.z - r - 0.8], [cat.x + r + 0.8, bottom + 2.2, cat.z + r + 0.8]) !== null)
     for (const p of h.props) {
       const x = (p.lo[0] + p.hi[0]) / 2, z = (p.lo[2] + p.hi[2]) / 2, holds = Math.hypot(x - cat.x, z - cat.z) < 1.2
-      if (move(p, !holds && hides(x, bottom, z, (p.hi[0] - p.lo[0]) / 2, p.hi[1] - p.lo[1]) ? 0.03 : 1)) changed = true
+      if (move(p, !holds && hides(x, bottom, z, (p.hi[0] - p.lo[0]) / 2, p.hi[1] - p.lo[1]) ? 0 : 1)) changed = true
     }
     if (changed) h.draw()
     // Nhìn gần tủ thì Mây hoặc đứng trọn trong khung, hoặc ra hẳn ngoài; không để mép màn hình cắt ngang người.
@@ -394,7 +394,7 @@ export function createWorld() {
     living.begin()
     if (catShown()) {
       if (!(v.calm && cat.quiet)) { cat.tick(dt / 1000); if (!cat.quiet) run = true }
-      for (const e of cat.events.splice(0)) { if (e === 'tim') { const p = mochi.point('tran'); sparks.push({ x: p[0], y: p[1] + 0.35, z: p[2], vx: 0.2, vy: 0.9, t: now, tim: true }) } on.cat?.(e) }
+      for (const e of cat.events.splice(0)) { if (e === 'tim' || e === 'an') { const p = mochi.point('tran'); sparks.push({ x: p[0], y: p[1] + 0.35, z: p[2], vx: 0.2, vy: 0.9, t: now, tim: true }) } on.cat?.(e) }
       mochi.draw(cat, living, under, v.calm, bottom)
       const b = cat.ball
       if (!v.still) {
@@ -451,7 +451,7 @@ export function createWorld() {
       if (v.mode === 'may' ? setKind !== v.set || !set : false) { set?.dispose(); setKind = v.set; set = buildSet(kit, scene, v.set ?? 'dau', { x: hall!.doll.x, y: bottom, z: hall!.doll.z }) }
       const plan = v.plan
       scene.background = new T.Color(v.mode === 'may' ? SKY[v.set ?? 'dau'].sky : plan.accent !== undefined ? ACCENT[plan.accent % ACCENT.length] : '#fff1ea').lerp(new T.Color('#ffffff'), v.mode === 'may' ? 0 : 0.35)
-      cat.still = v.still
+      cat.still = v.still; cat.grooming = v.mode === 'meo'
       epoch = v.epoch; stock(v.items.length)
       const at = new Map(v.items.map((x) => [x.id, x]))
       if (fresh) { for (const id of [...things.keys()]) if (!at.has(id) && things.get(id) !== hand) things.delete(id); dirty = true }
@@ -524,7 +524,7 @@ export function createWorld() {
     // ── Máy quay
     info: () => JSON.parse(told || '{"bay":0,"all":false,"zoom":1,"back":false,"turned":false}') as ViewInfo,
     scale: () => orbit.H / orbit.now.span,
-    turn(dx: number, dy: number, dt?: number) { before = null; orbit.turn(dx, dy, dt); tell(); wake() },
+    turn(dx: number, dy: number, dt?: number) { before = null; orbit.turn(dx, Math.abs(dy) < Math.abs(dx) * 0.32 ? 0 : dy * 0.45, dt); tell(); wake() },
     let(go: boolean) { orbit.let(go && !view?.calm); wake() },
     pan(dx: number, dy: number) {
       orbit.pan(dx, dy, view?.mode === 'phong'); clampAim(); Object.assign(orbit.now, { x: orbit.goal.x, y: orbit.goal.y, z: orbit.goal.z }); fitted = false
@@ -557,11 +557,25 @@ export function createWorld() {
     get turned() { return turned }, set turned(v: number) { turned = v },
 
     // ── Mochi
-    tool(t: Tool) { tool = t; rub = null; cat.feel(null); wand = comb = null; cat.feather = null; cat.treat = null; wake() },
+    tool(t: Tool) {
+      if (view?.mode === 'meo' && t !== 'can-cau') {
+        const brush = t === 'luoc'
+        orbit.fly({ yaw: cat.yaw + (brush ? 1.38 : 0.18), pitch: brush ? 0.44 : 0.18 })
+      }
+      tool = t; rub = null; cat.feel(null); wand = comb = null; cat.feather = null; cat.treat = null; wake() },
     /** Tay hoặc lược đang ở điểm này. Trả về vùng chạm, null nếu trượt khỏi mèo. */
     feel(px: number, py: number): Zone | null {
       const { o, d } = orbit.ray(px, py), old = cat.touching
       let h = mochi.hit(o, d, tool === 'luoc', old?.zone)
+      // Project the visible spine so a brush can reach the shoulder beside the head.
+      if (tool === 'luoc') {
+        const a = orbit.project(mochi.point('lung', 0)), b = orbit.project(mochi.point('lung', 1))
+        const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy
+        const s = clamp(((px - a.x) * dx + (py - a.y) * dy) / Math.max(1, len), 0, 1)
+        const u = orbit.H / orbit.now.span
+        if (len > 0.09 * u * u && Math.hypot(px - a.x - s * dx, py - a.y - s * dy) < 0.4 * u)
+          h = { t: 0, touch: { zone: 'lung', s, p: [s, 0, 0], brush: true } }
+      }
       // Mèo dụi thì đầu đi, tay vẫn ở đó: chỉ đổi vùng hoặc tính là trượt khi chính ngón tay đã đi đủ xa.
       const near = old && rub && Math.hypot(px - rub.x, py - rub.y) < (0.5 * orbit.H) / orbit.now.span
       if (near && old.zone !== 'lung' && old.zone !== 'duoi') { if (!h) h = { t: 0, touch: { ...old } }; else h.touch.zone = old.zone }
@@ -581,11 +595,12 @@ export function createWorld() {
     /** Đưa cần câu hoặc bánh theo ngón tay, trong mặt phẳng đi qua mèo. */
     lure(px: number, py: number) {
       const { o, d } = orbit.ray(px, py), b = cat.world.bounds, y = tool === 'banh' ? cat.mouth()[1] : 0.55, k = (y + bottom - o[1]) / Math.min(-0.05, d[1]); let x = o[0] + d[0] * k, z = o[2] + d[2] * k
+      if (tool === 'banh' && cat.busy) return
       if (tool === 'banh') { const m = cat.mouth(), out = orbit.out(), q = ((m[0] - o[0]) * out[0] + (m[1] + bottom - o[1]) * out[1] + (m[2] - o[2]) * out[2]) / (d[0] * out[0] + d[1] * out[1] + d[2] * out[2]); cat.treat = [o[0] + d[0] * q, clamp(o[1] + d[1] * q - bottom, 0.15, 2.4), o[2] + d[2] * q] }
       else { x = clamp(x, b.x0, b.x1); z = clamp(z, b.z0, b.z1); wand = [x, y + bottom, z]; cat.feather = [x, y, z] }
       wake()
     },
-    unlure() { wand = null; cat.feather = null; cat.treat = null; wake() },
+    unlure(cancel = false) { wand = null; cat.feather = null; cat.releaseTreat(cancel); wake() },
     /** Cầm bóng lăn trên sàn; vx, vz là vận tốc lúc buông. */
     ball(px: number, py: number) { const { o, d } = orbit.ray(px, py), k = (bottom + 0.26 - o[1]) / Math.min(-0.05, d[1]), b = cat.ball, w = cat.world.bounds; b.held = true; b.vx = b.vz = 0; b.x = clamp(o[0] + d[0] * k, w.x0, w.x1); b.z = clamp(o[2] + d[2] * k, w.z0, w.z1); wake() },
     roll(vx: number, vz: number) { const b = cat.ball, v = Math.hypot(vx, vz), k = v > 6 ? 6 / v : 1; b.held = false; b.vx = vx * k; b.vz = vz * k; wake() },

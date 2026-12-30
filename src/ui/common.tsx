@@ -71,7 +71,7 @@ export function PhotoArt({ photo, image }: { photo: Photo; image?: string }) {
   if (photo.type === 'shelf' && photo.tranh) return <CasePicture plan={decorPlan(photo.layout, 'dau')} items={decorItems(photo.layout)} title={photo.title} />
   if (photo.type === 'shelf') return photo.view ? <ShelfShot big layout={photo.layout} /> : <ShelfPicture layout={photo.layout} title={photo.title} />
   if (photo.type === 'man') { const s = standing(photo.level, photo.board); return photo.tranh ? <CasePicture plan={s.plan} items={s.items} title={photo.title} beside={photo.outfit} /> : <PlanShot plan={s.plan} items={s.items} alt={photo.title} /> }
-  if (photo.type === 'outfit') return <PrincessPicture outfit={photo.outfit} backdrop={photo.backdrop} />
+  if (photo.type === 'outfit') return <PrincessPicture pose={photo.pose} name={getSave().princess} outfit={photo.outfit} backdrop={photo.backdrop} />
   return <RoomPicture room={photo.room} shelf={photo.layout} outfit={photo.outfit} feast={photo.tranh ? photo.feast ?? [] : undefined} />
 }
 export type Shot = Photo extends infer P ? (P extends Photo ? Omit<P, 'id' | 'at' | 'view'> : never) : never

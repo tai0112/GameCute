@@ -45,7 +45,7 @@ const PARTY: Record<'tall' | 'wide', Omit<Spots, 'w' | 'h' | 'floor' | 'rug'>> =
 }
 
 /** Cảnh phòng. Không truyền `actions` thì ra bản sạch để chụp ảnh. */
-export function RoomContents({ plan, room, shelf, outfit, actions, feast, calm }: { plan: Plan; room: RoomTheme; shelf: Layout | null; outfit: Outfit; actions?: RoomActions; /** Có danh sách tiệc (kể cả rỗng) là tranh mới; ảnh cũ không có thì vẽ như cũ. */ feast?: number[]; calm?: boolean }) {
+export function RoomContents({ princess = 'Mây', plan, room, shelf, outfit, actions, feast, calm }: { princess?: string; plan: Plan; room: RoomTheme; shelf: Layout | null; outfit: Outfit; actions?: RoomActions; /** Có danh sách tiệc (kể cả rỗng) là tranh mới; ảnh cũ không có thì vẽ như cũ. */ feast?: number[]; calm?: boolean }) {
   const l = shelf ?? EMPTY
   const [sx, sy, ss] = plan.shelf
   const drop = (3 - l.rows) * 118 * ss
@@ -69,7 +69,11 @@ export function RoomContents({ plan, room, shelf, outfit, actions, feast, calm }
         <g transform={at(plan.wardrobe)}><Wardrobe /></g>
       </Spotlight>
       {feast ? <><g transform={at(plan.chair)}><Chair /></g><Spotlight label="Mochi" x={plan.chair[0] + 56 * plan.chair[2]} y={plan.chair[1] + 108 * plan.chair[2]} onClick={actions?.mochi} apart><g transform={`translate(${plan.chair[0] + 44 * plan.chair[2]} ${plan.chair[1] + 88 * plan.chair[2]}) scale(${36 * plan.chair[2]})`}><MochiLive live={!!actions} calm={calm} /></g></Spotlight></> : <g transform={at(plan.chair)}><Chair /><g transform="translate(16 40)"><Mochi pose="sleep" /></g></g>}
-      <g transform={at(plan.princess)}><Princess outfit={outfit} /></g>
+      <g transform={at(plan.princess)} className={actions ? 'spot' : undefined} role={actions ? 'button' : undefined}
+        tabIndex={actions ? 0 : undefined} aria-label={actions && `Mở tủ đồ cho ${princess}`}
+        onClick={actions?.dress} onKeyDown={actions && onKey(actions.dress)}>
+        <Princess outfit={outfit} />
+      </g>
       <Spotlight label="Album" x={mid(plan.table, 70)} y={plan.table[1] + 112 * plan.table[2]} onClick={actions?.album} apart={!!feast}>
         <g transform={at(plan.table)}><AlbumTable /></g>
       </Spotlight>

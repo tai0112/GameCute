@@ -4,7 +4,7 @@ import type { Hit, Mode, Show, ViewInfo } from '../art/world'
 import type { Tool } from '../engine/cat'
 import type { Aim, V3 } from '../engine/orbit'
 import { play, purr } from './audio'
-import { careMark, careStatus, HELP, TOOLS } from './CatNook'
+import { CareHint, careMark, careStatus, HELP, TOOLS } from './CatNook'
 import { useOwnedOutfit } from './outfit'
 import { update } from './store'
 import { ViewSwitch } from './Views'
@@ -111,11 +111,11 @@ export function Scene(p: Props) {
     setSay(HELP[tool])
     const timer = setInterval(() => {
       const cat = world().cat
-      if (cat.touching || cat.treat || cat.mode === 'an') setSay(careStatus(cat, tool))
+      if (tool === 'luoc' || tool === 'khan' || cat.touching || cat.treat || cat.mode === 'an') setSay(careStatus(cat, tool))
     }, 250)
     return () => clearInterval(timer)
   }, [near, tool])
-  useEffect(() => { if (!look && !near) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (look) closeLook(); else setNear(false) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [look, near])
+  useEffect(() => { if (!look && !near) return; const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (look) closeLook(); else { setTool('tay'); setNear(false) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [look, near])
   useImperativeHandle(p.api, () => ({ inspect(id, model, name, from, bagAt) { if (!canvas.current) return; lookBag.current = bagAt; world().inspect(id, model, from); setLook({ name }); play('lift') }, cat: setNear }), [])
   function closeLook() { world().done(lookBag.current?.()); setLook(null); play('back') }
 
@@ -171,9 +171,10 @@ export function Scene(p: Props) {
     if (w.looking) { track(e, (_, dx, dy) => w.spin(dx, dy), (m, on) => { if (m && !on) closeLook() }); return }
     if (e.button === 2) { track(e, (_, dx, dy) => w.pan(dx, dy), () => {}); return }
     const h = w.pick(at.x, at.y), t = toolRef.current
-    if (nearRef.current && (t === 'can-cau' || t === 'banh')) { w.lure(at.x, at.y); track(e, (m) => { const q = local(m); w.lure(q.x, q.y) }, () => w.unlure()); return }
-    if (h?.t === 'meo') {
-      careMark(mark.current, t, e, w.feel(at.x, at.y))
+    if (nearRef.current && (t === 'can-cau' || t === 'banh')) { w.lure(at.x, at.y); track(e, (m) => { const q = local(m); w.lure(q.x, q.y) }, (m) => w.unlure(!m)); return }
+    const contact = h?.t === 'meo' || (nearRef.current && t === 'luoc') ? w.feel(at.x, at.y) : null
+    if (h?.t === 'meo' || contact) {
+      careMark(mark.current, t, e, contact)
       track(e, (m) => { const q = local(m); careMark(mark.current, t, m, w.feel(q.x, q.y)) }, (m, on) => { careMark(mark.current, t); w.unfeel(); if (m && !on && m.timeStamp - e.timeStamp < 600 && !nearRef.current) { if (live.current.show.still) w.cat.cheer(); else setNear(true) } })
       return
     }
@@ -211,7 +212,7 @@ export function Scene(p: Props) {
       {!near && !look && p.children}
       {lost && <p className="lostgl" role="alert">Cảnh 3D vừa tạm dừng. Đang mở lại, mọi thứ vẫn còn nguyên.</p>}
       {!look && <div className="viewTools">
-        {mode === 'tu' && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
+        {(mode === 'tu' || mode === 'phong') && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
         {(near || !p.plain) && <button aria-label="Khung nhìn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '×' : '⤢'}</button>}
         {(open || (p.plain && !near)) && <>
           {open && <><button aria-label="Phóng to" onClick={() => w().zoomAt(1.35)}>+</button>
@@ -231,7 +232,7 @@ export function Scene(p: Props) {
         <>
         <span className="careMark" ref={mark} hidden aria-hidden="true" />
         <section className="catBar" aria-label="Chơi với Mochi">
-          <p aria-live="polite">{say}</p>
+          <CareHint say={say} />
           {tool === 'banh' && <div><button onClick={() => { if (w().offerTreat()) setSay(careStatus(w().cat, 'banh')) }}>Đưa bánh</button></div>}
           <div>
             {TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => setTool(k)}><i aria-hidden="true">{mark}</i>{name}</button>)}

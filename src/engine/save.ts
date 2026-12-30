@@ -26,13 +26,18 @@ export type Backdrop = 'dau' | 'tim' | 'baoha' | 'dem'
 export interface SavedOutfit { id: string; name: string; outfit: Outfit; backdrop: Backdrop }
 export type Photo = { id: string; title: string; at: number; view?: View3; /** Chụp ở chế độ 2D mới; ảnh cũ không có dấu này nên giữ nguyên cách vẽ cũ. */ tranh?: true } & (
   | { type: 'shelf'; layout: Layout }
-  | { type: 'outfit'; outfit: Outfit; backdrop: Backdrop }
+  | { type: 'outfit'; pose?: number; outfit: Outfit; backdrop: Backdrop }
   /** Tủ của một màn phòng 3D, chụp cùng Mây và Mochi. */
   | { type: 'man'; level: number; board: Board; outfit: Outfit }
   | { type: 'room'; layout: Layout | null; outfit: Outfit; room: RoomTheme; feast?: number[] }
 )
 export interface Settings { music: boolean; sfx: boolean; calm: boolean }
+export function princessName(raw: unknown) {
+  const text = typeof raw === 'string' ? raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim() : ''
+  return Array.from(text).slice(0, 14).join('').trim() || 'Mây'
+}
 export interface Save {
+  princess: string
   studio: Studio
   version: number
   done: number[]
@@ -52,7 +57,7 @@ export interface Save {
   settings: Settings
 }
 export const newSave = (calm = false): Save => ({
-  studio: readStudio(null), version: SAVE_VERSION, done: [], fairs: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
+  princess: 'Mây', studio: readStudio(null), version: SAVE_VERSION, done: [], fairs: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
   outfit: { ...DEFAULT_OUTFIT }, backdrop: 'dau', outfits: [], album: [], room: 'dau', settings: { music: true, sfx: true, calm },
 })
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
@@ -110,7 +115,7 @@ export function parseSave(raw: unknown): Save {
   const layouts = arr(o.layouts).map(readLayout)
   const s = obj(o.settings)
   return {
-    studio: readStudio(o.studio, o.version < 4), version: SAVE_VERSION,
+    princess: princessName(o.princess), studio: readStudio(o.studio, o.version < 4), version: SAVE_VERSION,
     done: [...new Set(arr(o.done).filter((n): n is number => LEVEL.has(n as number) && (n as number) < OLD))],
     fairs: [...new Set(arr(o.fairs).filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 30))],
     invites: [...new Set(arr(o.invites).filter((n): n is string => INVITES.some((i) => i.id === n)))],
@@ -125,7 +130,7 @@ export function parseSave(raw: unknown): Save {
       const head = { id: str(p.id, uid()), title: str(p.title, 'Ảnh kỷ niệm'), at: num(p.at, 0, 8e15, 0), ...(readView(p.view) ? { view: readView(p.view) } : {}), ...(p.tranh === true ? { tranh: true as const } : {}) }
       if (p.type === 'man') { const level = p.level as number; return { ...head, type: 'man', level, board: readBoard(level, p.board, puzzle(level).target.length), outfit: readOutfit(p.outfit) } }
       if (p.type === 'room') return { ...head, type: 'room', layout: p.layout ? readLayout(p.layout) : null, outfit: readOutfit(p.outfit), room: key(ROOMS, p.room, 'dau'), ...(Array.isArray(p.feast) ? { feast: p.feast.filter(feastReal) } : {}) }
-      return p.type === 'shelf' ? { ...head, type: 'shelf', layout: readLayout(p.layout) } : { ...head, type: 'outfit', outfit: readOutfit(p.outfit), backdrop: key(BACKDROPS, p.backdrop, 'dau') }
+      return p.type === 'shelf' ? { ...head, type: 'shelf', layout: readLayout(p.layout) } : { ...head, type: 'outfit', ...(typeof p.pose === 'number' ? { pose: Math.round(num(p.pose, 0, 2, 0)) } : {}), outfit: readOutfit(p.outfit), backdrop: key(BACKDROPS, p.backdrop, 'dau') }
     }),
     room: key(ROOMS, o.room, 'dau'),
     settings: { music: s.music !== false, sfx: s.sfx !== false, calm: s.calm === true },

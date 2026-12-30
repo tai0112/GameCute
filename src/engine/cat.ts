@@ -59,6 +59,12 @@ export class Cat {
     this.touch = t
     if (t) this.last = t
   }
+  grooming = false
+  /** A drop at the mouth completes the bite even when the finger lifts early. */
+  releaseTreat(cancel = false) {
+    const t = this.treat, m = this.mouth()
+    this.treat = !cancel && t && !this.busy && Math.hypot(t[0]-m[0], t[1]-m[1], t[2]-m[2]) < 0.62 ? m : null
+  }
   offerTreat(): boolean {
     if (this.still || this.busy || this.treat) return false
     this.feather = null
@@ -112,7 +118,7 @@ export class Cat {
       this.joy += good * h
       if (this.given < FEEL.full - 0.5 && this.joy > FEEL.heart + FEEL.more * this.given) { this.joy = 0; this.given++; this.events.push('tim') }
     } else if (!on) this.joy = Math.max(0, this.joy - h * 0.5)
-    if (this.touch?.brush && this.touch.zone === 'lung' && good > 0.2) { const at = this.touch.s * (PATCHES - 1); for (let i = 0; i < PATCHES; i++) this.tidy[i] = Math.min(1, this.tidy[i] + (Math.max(0, 1 - Math.abs(i - at)) * good * h) / 0.9) }
+    if (this.touch?.brush && this.touch.zone === 'lung' && good > 0.2) { const at = this.touch.s * (PATCHES - 1); for (let i = 0; i < PATCHES; i++) this.tidy[i] = Math.min(1, this.tidy[i] + (Math.max(0, 1 - Math.abs(i - at) / 1.85) * good * h) / 0.48) }
     if (this.touch?.wipe && this.touch.zone !== 'lung' && this.touch.zone !== 'duoi' && good > 0.2) this.clean = Math.min(1, this.clean + good * h / 1.6)
     this.flick = Math.max(0, this.flick - h / 0.35); this.turned = Math.max(0, this.turned - h); this.gazeFor = Math.max(0, this.gazeFor - h)
 
@@ -154,7 +160,7 @@ export class Cat {
       case 'nam': case 'ngoi':
         this.y += (this.floor - this.y) * E(0.1)
         if (prey && far < 6 && !this.touch) { this.floor = 0; this.set('rinh'); this.kicks = 0; break }
-        if (this.touch || this.gazeFor || this.still) { this.rest = Math.max(this.rest, 5); break }
+        if (this.touch || this.gazeFor || this.still || this.grooming) { this.rest = Math.max(this.rest, 5); break }
         this.rest -= h
         if (this.rest < 0) {
           this.rest = 14 + this.rand() * 14
@@ -208,7 +214,10 @@ export class Cat {
       }
       case 'vuon': {
         const t = this.treat!, d = Math.hypot(t[0] - this.x, t[2] - this.z)
-        this.y += (0 - this.y) * E(0.1); this.floor = 0; this.face(t[0], t[2], E(0.14))
+        // Keep the seat height when eating on a chair. Only step down to walk.
+        if (d > 0.95) this.floor = 0
+        this.y += (this.floor - this.y) * E(0.1)
+        this.face(t[0], t[2], E(0.14))
         if (d > 0.95) { this.speed = clamp((d - 0.8) * 1.4, 0.35, 1.5); this.x += Math.sin(this.yaw) * this.speed * h; this.z += Math.cos(this.yaw) * this.speed * h; this.keep() }
         // Chỉ ăn khi miếng bánh ở ngay trước miệng đủ lâu để ngửi.
         const m = this.mouth(), near = Math.hypot(t[0] - m[0], t[1] - m[1], t[2] - m[2]) < 0.62
@@ -234,7 +243,7 @@ export class Cat {
   mouth(): V3 { const f = this.mode === 'vuon' ? 0.82 : 0.6; return [this.x + Math.sin(this.yaw) * f, this.y + 0.82, this.z + Math.cos(this.yaw) * f] }
 
   private shape(E: (t: number) => number) {
-    const p = this.pose, s = smooth(0, 1, this.stroke), t = this.touch, z = t?.zone ?? this.last?.zone, m = this.mode, f = this.phase
+    const p = this.pose, s = Math.max(this.touch ? 0.32 : 0, smooth(0, 1, this.stroke)), t = this.touch, z = t?.zone ?? this.last?.zone, m = this.mode, f = this.phase
     const move = (k: keyof Pose, v: number, tau = 0.16) => { p[k] += (v - p[k]) * E(tau) }
     const lie = m === 'nam', sit = m === 'ngoi' || m === 'an' || m === 'mung', low = m === 'rinh'
     move('lie', lie ? 1 : 0, 0.28); move('sit', sit ? 1 : m === 'vuon' && this.speed < 0.2 ? 0.6 : 0, 0.2); move('crouch', low ? 1 : m === 'vo' && this.time > 0.42 ? 0.5 : 0, 0.14)

@@ -92,7 +92,13 @@ export function paint(color?: string) {
         else c=mix(c,vec3(.36,.05,.06),ON(seg(m,vec2(-.055,.004),vec2(.055,.004))-.0125));
         return c;}
       void main(){
-        float kind=floor(vMat.x*.5+.01);vec2 mt=vec2(vMat.x-kind*2.,vMat.y);vec3 base=vC;vec4 fx=vFx;float soft=0.,hair=0.;
+        // Negative glow encodes screen-door fading for opaque room instances.
+        // Stable screen coordinates keep the depth buffer and avoid sorting.
+        if (vFx.x < 0.) {
+          float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
+          if (noise >= 1. + vFx.x) discard;
+        }
+        float kind=floor(vMat.x*.5+.01);vec2 mt=vec2(vMat.x-kind*2.,vMat.y);vec3 base=vC;vec4 fx=vFx;fx.x=max(0.,fx.x);float soft=0.,hair=0.;
         vec3 n=normalize(vN),v=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
         if(kind>.5){
           vec2 fw=max(fwidth(vU),vec2(1e-4));
@@ -155,12 +161,12 @@ export class Pile {
     }
   }
   begin() { for (const b of this.batches.values()) b.count = 0 }
-  add(geo: Geo, m: T.Matrix4, color: string, finish: Finish, fx: Fx = NONE) {
+  add(geo: Geo, m: T.Matrix4, color: string, finish: Finish, fx: Fx = NONE, coverage = 1) {
     const b = this.batches.get(geo)
     if (!b || b.count >= this.room[geo]!) { this.dropped++; return }
     const i = b.count++
     b.setMatrixAt(i, m); b.setColorAt(i, this.color.set(color))
-    ;(b.geometry.attributes.aFx as T.InstancedBufferAttribute).setXYZW(i, fx.glow, fx.sweep, fx.x, fx.y)
+    ;(b.geometry.attributes.aFx as T.InstancedBufferAttribute).setXYZW(i, coverage < 1 ? coverage - 1 : fx.glow, fx.sweep, fx.x, fx.y)
     ;(b.geometry.attributes.aMat as T.InstancedBufferAttribute).setXY(i, FINISH[finish][0], FINISH[finish][1])
   }
   end() {

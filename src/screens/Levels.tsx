@@ -27,7 +27,7 @@ export function levelLayout(level: Level, placement?: Placement): Layout {
 /** Đồ bày đúng theo lời giải, chỉ dùng cho màn đã qua. */
 const solved = (l: Level): Item[] => l.solution.flat().map((model, i) => ({ id: i, model, cell: i }))
 export function Levels() {
-  const { done, settings, room } = useSave(), next = LEVELS.find((l) => !done.includes(l.id))?.id ?? LEVELS.length
+  const { done, settings, room, princess } = useSave(), next = LEVELS.find((l) => !done.includes(l.id))?.id ?? LEVELS.length
   const [sel, pick] = useState(next), level = LEVELS[sel - 1], ok = done.includes(sel)
   // Màn chưa qua chỉ bày tủ trống, không lộ lời giải.
   const plan = useMemo(() => ({ ...levelPlan(level), room }), [level, room]), items = useMemo(() => (ok ? solved(level) : []), [level, ok])
@@ -37,7 +37,7 @@ export function Levels() {
       <div className="scroll">
         <section className="preview" aria-label="Xem trước màn">
           <div><Views calm={settings.calm} plane={() => <CasePicture plan={plan} items={items} title={`Tủ của màn ${sel}`} />} solid={(ready, fail) => <Scene base="tu" plain label={`Tủ của màn ${sel} trong 3D, kéo để xoay`} calm={settings.calm} onReady={ready} onFail={fail} show={{ plan, items, epoch: `chon:${sel}`, still: true, whole: true }} />} /></div>
-          <div className="row"><Btn label="‹" disabled={sel <= 1} onClick={() => pick(sel - 1)} /><b>Màn {sel} · {level.title}{ok && ' ✓'}</b><Btn label="›" disabled={sel >= next} onClick={() => pick(sel + 1)} /><Btn icon="play" kind="main" label={ok ? 'Chơi lại' : 'Chơi'} onClick={() => go(`man/${sel}`)} /></div>
+          <div className="row"><Btn label="‹" disabled={sel <= 1} onClick={() => pick(sel - 1)} /><b>Màn {sel} · {level.title.replace('Mây', () => princess)}{ok && ' ✓'}</b><Btn label="›" disabled={sel >= next} onClick={() => pick(sel + 1)} /><Btn icon="play" kind="main" label={ok ? 'Chơi lại' : 'Chơi'} onClick={() => go(`man/${sel}`)} /></div>
         </section>
         <div className="row" style={{ marginBottom: 12 }}><Btn kind="soft" label={`Phòng 2D · ${LAST} màn`} onClick={() => enterStudio('2d')} /><Btn kind="soft" label={`Phòng 3D · ${LAST} màn`} onClick={() => enterStudio('3d')} /></div>
         {CHAPTERS.map((c, i) => (
@@ -49,7 +49,7 @@ export function Levels() {
                 return (
                   <li key={l.id}><button type="button" className={ok ? 'done' : ''} disabled={!open} onClick={() => go(`man/${l.id}`)}>
                     <PlanShot plan={levelPlan(l)} items={ok ? solved(l) : []} alt="" plain />
-                    <span><b>{String(l.id).padStart(2, '0')}</b> {l.title}</span>{ok ? <i><Icon name="check" /><span className="sr">Đã xong</span></i> : !open && <i><Icon name="lock" /><span className="sr">Chưa mở</span></i>}
+                    <span><b>{String(l.id).padStart(2, '0')}</b> {l.title.replace('Mây', () => princess)}</span>{ok ? <i><Icon name="check" /><span className="sr">Đã xong</span></i> : !open && <i><Icon name="lock" /><span className="sr">Chưa mở</span></i>}
                   </button></li>
                 )
               })}

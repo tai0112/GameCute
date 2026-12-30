@@ -5,12 +5,12 @@ import { play, purr } from './audio'
 import { Mochi2, type Figure } from './Mochi2'
 import { update } from './store'
 
-export const TOOLS: [Tool, string, string][] = [['tay', 'Vuốt ve', '✋'], ['luoc', 'Chải lông', '🪮'], ['khan', 'Lau mặt', '💧'], ['can-cau', 'Cần câu', '🎣'], ['banh', 'Cho ăn', '🍪']]
-export const HELP: Record<Tool, string> = { tay: 'Vuốt nhẹ trên trán, má hoặc dưới cằm.', luoc: 'Đặt lược lên lưng, vuốt chậm từ vai về phía đuôi.', khan: 'Vuốt khăn nhẹ trên trán hoặc má để lau mặt.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Bấm Đưa bánh hoặc kéo bánh đến gần miệng và giữ một lát.' }
+export const TOOLS: [Tool, string, string][] = [['tay', 'Vuốt ve', '🐾'], ['luoc', 'Chải lông', '🪮'], ['khan', 'Lau mặt', '💧'], ['can-cau', 'Cần câu', '🎣'], ['banh', 'Cho ăn', '🍪']]
+export const HELP: Record<Tool, string> = { tay: 'Bé vuốt trán hoặc gãi nhẹ dưới cằm Mochi nhé.', luoc: 'Kéo lược từ vai đến đuôi Mochi nhé.', khan: 'Vuốt khăn nhẹ trên trán hoặc má để lau mặt.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Chạm miệng Mochi hoặc kéo bánh tới miệng nhé.' }
 export const FEEL: Record<Zone, string> = { tran: 'Mochi lim dim mắt.', 'ma-trai': 'Mochi nghiêng má trái vào tay bé.', 'ma-phai': 'Mochi nghiêng má phải vào tay bé.', cam: 'Mochi ngẩng cằm lên.', lung: 'Mochi cong lưng theo tay bé.', duoi: 'Mochi ve vẩy đuôi.' }
 export function careStatus(c: Cat, tool: Tool): string {
   if (tool === 'banh') return c.mode === 'an' ? 'Mochi đang nhai bánh…' : c.treat ? 'Mochi đang ngửi bánh…' : HELP.banh
-  if (tool === 'khan') return c.clean >= 1 ? 'Mặt Mochi sạch rồi!' : `Mặt sạch ${Math.floor(c.clean * 100)}%. ${HELP.khan}`
+  if (tool === 'khan') return c.clean >= 1 ? 'Mặt sạch 100%. Mochi thơm tho rồi!' : `Mặt sạch ${Math.floor(c.clean * 100)}%. ${HELP.khan}`
   if (tool === 'luoc') {
     const percent = Math.floor(c.tidy.reduce((a, b) => a + b) / c.tidy.length * 100)
     return `Lông gọn ${percent}%. ${percent === 100 ? 'Chải xong rồi!' : HELP.luoc}`
@@ -26,7 +26,20 @@ export function careMark(el: HTMLSpanElement | null, tool: Tool, point?: { clien
   const box = el.parentElement!.getBoundingClientRect()
   el.style.transform = `translate3d(${point.clientX - box.left}px,${point.clientY - box.top}px,0)`
   el.dataset.tool = tool
-  el.textContent = tool === 'luoc' ? '✦' : tool === 'khan' ? '✧' : '♡'
+  const icon = tool === 'luoc' ? '🪮' : tool === 'khan' ? '🫧' : '♡'
+  if (el.textContent !== icon) el.textContent = icon
+  const now = performance.now()
+  if (now - Number(el.dataset.last ?? 0) < 100 || el.closest('.calm') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  el.dataset.last = String(now)
+  const trail = document.createElement('i')
+  trail.className = 'careTrail'
+  trail.textContent = tool === 'luoc' ? '✦' : tool === 'khan' ? '○' : '♥'
+  trail.style.left = point.clientX - box.left + 'px'
+  trail.style.top = point.clientY - box.top + 'px'
+  trail.style.color = tool === 'luoc' ? '#ffa332' : tool === 'khan' ? '#48bded' : '#fa6b99'
+  el.parentElement!.append(trail)
+  const fade = trail.animate([{transform:'translate(-50%,-30%) scale(.5)'}, {transform:`translate(${Math.sin(now / 110) * 24}px,-54px) scale(1.2)`,opacity:0}], {duration:560,easing:'ease-out'})
+  fade.onfinish = fade.oncancel = () => trail.remove()
 }
 /** Bộ lông giữ nguyên giữa các lần ghé chơi. */
 let faceClean = 0
@@ -59,11 +72,11 @@ export function CatNook({ calm, onClose }: { calm: boolean; onClose: () => void 
       if (toolRef.current === 'banh' && toy.current) {
         const treat = c.treat
         toy.current.style.display = treat ? '' : 'none'
-        if (treat && !held.current) toy.current.setAttribute('transform', `translate(${treat[0]} ${treat[2] * DEEP - treat[1]})`)
+        if (treat && !held.current) toy.current.setAttribute('transform', `translate(${c.x} ${c.z * DEEP - c.y - 1})`)
       }
     }
     raf = requestAnimationFrame(loop)
-    const say2 = setInterval(() => { if (held.current || c.treat || c.mode === 'an') setSay(careStatus(c, toolRef.current)) }, 250)
+    const say2 = setInterval(() => { if (['luoc','khan'].includes(toolRef.current) || held.current || c.treat || c.mode === 'an') setSay(careStatus(c, toolRef.current)) }, 250)
     return () => { cancelAnimationFrame(raf); clearInterval(say2); purr(0); fur = [...c.tidy]; faceClean = c.clean }
   }, [calm])
   function rise() {
@@ -86,14 +99,14 @@ export function CatNook({ calm, onClose }: { calm: boolean; onClose: () => void 
     else if (h.what === 'ball') { const k = 1000 / Math.max(6, now - h.t), x = clamp(q.x, b.x0, b.x1), z = clamp((q.y + 0.26) / DEEP, b.z0, b.z1); h.vx = h.vx * 0.5 + (x - c.ball.x) * k * 0.5; h.vz = h.vz * 0.5 + (z - c.ball.z) * k * 0.5; Object.assign(c.ball, { x, z, vx: 0, vz: 0, held: true }) }
     else {
       toy.current!.style.display = ''; toy.current!.setAttribute('transform', `translate(${q.x.toFixed(3)} ${q.y.toFixed(3)})`)
-      if (toolRef.current === 'banh') { if (c.mode === 'an') { toy.current!.style.display = 'none'; return } const m = c.mouth(); c.treat = [q.x, clamp(m[2] * DEEP - q.y - 0.34, 0.15, 2.4), m[2]] } else c.feather = [clamp(q.x, b.x0, b.x1), clamp(0.6 - q.y, 0.3, 2), 0.9]
+      if (toolRef.current === 'banh') { if (c.busy) { toy.current!.style.display = 'none'; return } const m = c.mouth(); c.treat = Math.hypot(q.x - c.x, q.y - c.z * DEEP + c.y + 1) < 0.46 ? m : [q.x, clamp(c.z * DEEP - q.y - 0.18, 0.15, 2.4), m[2]] } else c.feather = [clamp(q.x, b.x0, b.x1), clamp(0.6 - q.y, 0.3, 2), 0.9]
     }
     h.t = now
   }
   const end = (e: React.PointerEvent) => {
     const h = held.current, c = cat.current!
     if (!h || h.id !== e.pointerId) return
-    held.current = null; careMark(mark.current, toolRef.current); c.feel(null); c.feather = null; c.treat = null; if (toy.current) toy.current.style.display = 'none'
+    held.current = null; careMark(mark.current, toolRef.current); c.feel(null); c.feather = null; c.releaseTreat(e.type === 'pointercancel'); if (toy.current && !c.treat) toy.current.style.display = 'none'
     if (h.what === 'ball') { const still = performance.now() - h.t > 120, moved = Math.hypot(h.vx, h.vz) > 0.1, a = Math.random() * 6.28, v = Math.hypot(h.vx, h.vz), k = v > 6 ? 6 / v : 1; c.ball.held = false; c.ball.vx = !moved ? Math.sin(a) * 1.6 : still ? 0 : h.vx * k; c.ball.vz = !moved ? Math.cos(a) * 1.6 : still ? 0 : h.vz * k }
   }
   return (
@@ -110,7 +123,14 @@ export function CatNook({ calm, onClose }: { calm: boolean; onClose: () => void 
       </svg>
       <span className="careMark" ref={mark} hidden aria-hidden="true" />
       <div className="party2" ref={hearts} aria-hidden="true" />
-      <div className="catBar"><p aria-live="polite">{say}</p>{tool === 'banh' && <div><button onClick={() => { const c = cat.current!; if (c.offerTreat()) setSay(careStatus(c, 'banh')) }}>Đưa bánh</button></div>}<div>{TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => setTool(k)}><i aria-hidden="true">{mark}</i>{name}</button>)}<button className="leave" onClick={onClose}>Xong</button></div></div>
+      <div className="catBar"><CareHint say={say} />{tool === 'banh' && <div><button onClick={() => { const c = cat.current!; if (c.offerTreat()) setSay(careStatus(c, 'banh')) }}>Đưa bánh</button></div>}<div>{TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => setTool(k)}><i aria-hidden="true">{mark}</i>{name}</button>)}<button className="leave" onClick={onClose}>Xong</button></div></div>
     </section>
   )
+}
+
+export function CareHint({ say }: { say: string }) {
+  const percent = say.match(/^(?:Lông gọn|Mặt sạch) (\d+)%/)
+  return <p aria-live="polite">{say}
+    {percent && <progress aria-label="Tiến độ chăm sóc" value={Number(percent[1])} max={100} />}
+  </p>
 }

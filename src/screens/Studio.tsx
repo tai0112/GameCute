@@ -21,7 +21,7 @@ import './studio.css'
 const SEEN = 'bbisummer-huong-dan'
 const seen = () => { try { return localStorage.getItem(SEEN) === '1' } catch { return false } }
 export default function Studio() {
-  const { studio: s, settings } = useSave()
+  const { studio: s, settings, princess } = useSave()
   const save = (patch: Partial<typeof s>) => update((all) => ({ studio: { ...all.studio, ...patch } }))
   const [free, setFree] = useState(false)
   const [sheet, setSheet] = useState<'sample' | 'howto' | 'chapters' | null>(() => (seen() || s.stars.length ? null : 'howto'))
@@ -83,7 +83,7 @@ export default function Studio() {
   /** Chơi lại luôn dùng đề mới. Sao đã có vẫn giữ. */
   function fresh() { const { [level]: _, ...drafts } = s.drafts, { [level]: __, ...parts } = s.parts; save({ drafts, parts, sealed: s.sealed.filter((n) => n !== level) }); again(round + 1) }
   const table = useBoard(level, board, act)
-  const title = done ? `Tủ xinh quá! ${prizeLine(g!.level, s.stars)}` : msg || (model ? `${COSMETIC.get(model)!.name}${g?.label(model) && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : free ? (count ? 'Bày thế nào cũng được' : 'Kéo thẳng món lên kệ') : count === g!.start.filter((x) => x !== null).length ? (level > OLD ? 'Kéo thẳng món lên kệ' : g!.guide ? g!.guide.goal : g!.level % 10 === 1 ? chapterOf(g!.level).story : g!.parts[0].note) : g!.extra ? `Xếp theo bảng Mẫu. Giỏ có ${g!.extra} món dư.` : 'Xếp theo bảng Mẫu nhé')
+  const title = done ? `Tủ xinh quá! ${prizeLine(g!.level, s.stars).replace('Mây', () => princess)}` : msg || (model ? `${COSMETIC.get(model)!.name}${g?.label(model) && g.rule !== 'Đúng mẫu' ? ` · ${g.label(model)}` : ''}. Chạm chỗ trống để đặt.` : count === cells && !free ? 'Tủ đầy rồi. Bấm Kiểm tra nhé.' : free ? (count ? 'Bày thế nào cũng được' : 'Kéo thẳng món lên kệ') : count === g!.start.filter((x) => x !== null).length ? (level > OLD ? 'Kéo thẳng món lên kệ' : g!.guide ? g!.guide.goal : g!.level % 10 === 1 ? chapterOf(g!.level).story : g!.parts[0].note) : g!.extra ? `Xếp theo bảng Mẫu. Giỏ có ${g!.extra} món dư.` : 'Xếp theo bảng Mẫu nhé')
   const sheet3 = useMemo(() => (level ? studioSheet(level) : null), [level])
   const next = () => save({ level: s.level === LAST ? 1 : s.level + 1 })
   if (shooting && done) return <Booth level={level} board={board} onClose={() => shoot(false)} />
@@ -96,7 +96,7 @@ export default function Studio() {
         ) : (
           <select aria-label="Chọn màn" value={s.level} onChange={(e) => save({ level: +e.target.value })}>
             {CHAPTERS.map((c) => (
-              <optgroup key={c.from} label={c.tier === 'dau' ? c.name : `${c.name} · ${TIER_NAMES[c.tier]}`}>{Array.from({ length: 10 }, (_, j) => c.from + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {about(n).title}{n > MAX ? ` · ${about(n).cells} món` : ''}</option>)}</optgroup>
+              <optgroup key={c.from} label={c.tier === 'dau' ? c.name : `${c.name} · ${TIER_NAMES[c.tier]}`}>{Array.from({ length: 10 }, (_, j) => c.from + j).map((n) => <option key={n} value={n}>{s.stars.includes(n) ? '★ ' : ''}Màn {n} · {about(n).title.replace('Mây', () => princess)}{n > MAX ? ` · ${about(n).cells} món` : ''}</option>)}</optgroup>
             ))}
           </select>
         )}
@@ -116,7 +116,7 @@ export default function Studio() {
         hint={hint} calm={settings.calm}
         line={
           <section className="sayline">
-            <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{free ? 'Phòng của Mây' : level > OLD ? `${g!.rule} · ván đang dở, đề cũ` : `${nameOf(g!.level)} · ${g!.title}`}</small><b>{title}</b></span>
+            <span aria-live="polite" title="Chạm để đọc hết" onClick={unfold}><small>{free ? `Phòng của ${princess}` : level > OLD ? `${g!.rule} · ván đang dở, đề cũ` : `${nameOf(g!.level)} · ${g!.title.replace('Mây', () => princess)}`}</small><b>{title}</b></span>
             {!done && <button aria-label="Hoàn tác" disabled={!past.length} onClick={undo}>↶</button>}
             {!done && now?.from != null && <button onClick={() => { act({ kind: 'store', item: now.id, from: now.from! }); hold(null) }}>Cất đi</button>}
             {!done && !free && now?.from == null && <button onClick={help}>Gợi ý</button>}

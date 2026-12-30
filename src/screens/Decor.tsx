@@ -16,7 +16,7 @@ import { Stage, Thumb, type Good, type Held, type Target } from '../ui/Stage'
 import { getSave, go, update, useOwned, useSave } from '../ui/store'
 import './studio.css'
 
-const blank = (n: number): Layout => ({ id: uid(), name: `Kệ của Mây ${n}`, shelf: 'keo', rows: 3, wall: 'kem', even: false, items: [], stickers: [], borrowed: [] })
+const blank = (n: number): Layout => ({ id: uid(), name: `Kệ của ${getSave().princess} ${n}`, shelf: 'keo', rows: 3, wall: 'kem', even: false, items: [], stickers: [], borrowed: [] })
 
 /** Chọn bố cục theo đường dẫn, rồi tới kệ yêu thích; tạo kệ trống cho người mới. */
 export function DecorRoute({ id }: { id?: string }) {

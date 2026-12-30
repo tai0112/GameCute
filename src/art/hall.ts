@@ -135,7 +135,7 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
   }
   const hall: Hall = {
     walls, props, ground, box: { x0, x1, z0, z1 }, doll, tags,
-    draw() { for (const q of [...walls, ...props]) { q.joint.scale.y = Math.max(0.001, q.k); q.joint.visible = q.k > 0.02 } pile.begin(); rig.draw(pile); pile.end() },
+    draw() { for (const q of [...walls, ...props]) { q.joint.userData.coverage = q.k; q.joint.visible = q.k > 0.02 } pile.begin(); rig.draw(pile); pile.end() },
     hide(v) { pile.show(!v); glow.show(!v) },
     dispose() { pile.dispose(); glow.dispose(); scene.remove(group) },
   }

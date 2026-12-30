@@ -151,7 +151,7 @@ function Session({ code, base }: { code: string; base: Base }) {
 
 function Entry({ net, s, code }: { net: Net; s: NetState; code: string }) {
   const [me, setMe] = useState<{ name: string; badge: Badge }>(() => {
-    try { const v = JSON.parse(localStorage.getItem(NAME_KEY) ?? '{}'); return { name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : '', badge: Object.hasOwn(BADGES, v.badge) ? v.badge : 'tho' } } catch { return { name: '', badge: 'tho' } }
+    try { const v = JSON.parse(localStorage.getItem(NAME_KEY) ?? '{}'); return { name: typeof v.name === 'string' ? v.name.slice(0, NAME_MAX) : getSave().princess.slice(0, NAME_MAX), badge: Object.hasOwn(BADGES, v.badge) ? v.badge : 'tho' } } catch { return { name: '', badge: 'tho' } }
   })
   const [typed, setTyped] = useState(code), [busy, setBusy] = useState(false)
   useEffect(() => { if (code) setTyped(code) }, [code])
