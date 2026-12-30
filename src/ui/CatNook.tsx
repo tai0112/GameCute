@@ -6,7 +6,7 @@ import { Mochi2, type Figure } from './Mochi2'
 import { update } from './store'
 
 export const TOOLS: [Tool, string, string][] = [['tay', 'Vuốt ve', '🐾'], ['luoc', 'Chải lông', '🪮'], ['khan', 'Lau mặt', '💧'], ['can-cau', 'Cần câu', '🎣'], ['banh', 'Cho ăn', '🍪']]
-export const HELP: Record<Tool, string> = { tay: 'Bé vuốt trán hoặc gãi nhẹ dưới cằm Mochi nhé.', luoc: 'Kéo lược từ vai đến đuôi Mochi nhé.', khan: 'Vuốt khăn nhẹ trên trán hoặc má để lau mặt.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Chạm miệng Mochi hoặc kéo bánh tới miệng nhé.' }
+export const HELP: Record<Tool, string> = { tay: 'Bé vuốt trán hoặc gãi nhẹ dưới cằm Mochi nhé.', luoc: 'Kéo lược từ vai về phía đuôi nhé.', khan: 'Vuốt khăn nhẹ trên trán hoặc má để lau mặt.', 'can-cau': 'Kéo cần câu quanh Mochi.', banh: 'Chạm miệng Mochi hoặc kéo bánh tới miệng nhé.' }
 export const FEEL: Record<Zone, string> = { tran: 'Mochi lim dim mắt.', 'ma-trai': 'Mochi nghiêng má trái vào tay bé.', 'ma-phai': 'Mochi nghiêng má phải vào tay bé.', cam: 'Mochi ngẩng cằm lên.', lung: 'Mochi cong lưng theo tay bé.', duoi: 'Mochi ve vẩy đuôi.' }
 export function careStatus(c: Cat, tool: Tool): string {
   if (tool === 'banh') return c.mode === 'an' ? 'Mochi đang nhai bánh…' : c.treat ? 'Mochi đang ngửi bánh…' : HELP.banh
@@ -51,7 +51,7 @@ const DEEP = 0.42
 export function CatNook({ calm, onClose }: { calm: boolean; onClose: () => void }) {
   const svg = useRef<SVGSVGElement>(null), fig = useRef<Figure>(null), body = useRef<SVGGElement>(null), ball = useRef<SVGGElement>(null), toy = useRef<SVGGElement>(null), hearts = useRef<HTMLDivElement>(null)
   const [tool, setTool] = useState<Tool>('tay'), [say, setSay] = useState(''), toolRef = useRef(tool), held = useRef<{ id: number; what: 'cat' | 'ball' | 'toy'; x: number; y: number; t: number; vx: number; vz: number } | null>(null)
-  const cat = useRef<Cat>(null), mark = useRef<HTMLSpanElement>(null)
+  const guide = useRef<SVGGElement>(null), cat = useRef<Cat>(null), mark = useRef<HTMLSpanElement>(null)
   if (!cat.current) { const c = new Cat({ spots: { tham: { x: -0.4, z: 0, y: 0, lie: false } }, hub: { x: 0, z: 0 }, bounds: { x0: -1.9, x1: 1.5, z0: -0.7, z1: 0.9 }, posts: [] }); c.put(c.world.spots.tham, 0); c.tidy = [...fur]; c.clean = faceClean; Object.assign(c.ball, { x: -1.75, z: 0.7 }); cat.current = c }
   toolRef.current = tool
   useEffect(() => { setSay(HELP[tool]); const c = cat.current!; c.feather = null; c.treat = null; if (toy.current) toy.current.style.display = 'none' }, [tool])
@@ -63,6 +63,12 @@ export function CatNook({ calm, onClose }: { calm: boolean; onClose: () => void 
       if (document.hidden) return
       c.tick(dt / 1000); purr(c.purr)
       fig.current?.draw(c, calm); body.current?.setAttribute('transform', `translate(${c.x.toFixed(3)} ${(c.z * DEEP - c.y).toFixed(3)})`)
+      if (guide.current) {
+        const k = toolRef.current, side = Math.sin(c.yaw) > 0.25 ? -1 : 1
+        guide.current.style.display = held.current || c.busy || c.treat || k === 'can-cau' ? 'none' : ''
+        const [x, y] = k === 'luoc' ? [0.86 * side, -0.68] : k === 'banh' ? [0, -1.03] : k === 'khan' ? [0.35, -1.1] : [0, -1.56]
+        guide.current.setAttribute('transform', `translate(${c.x + x} ${c.z * DEEP - c.y + y})`)
+      }
       ball.current?.setAttribute('transform', `translate(${c.ball.x.toFixed(3)} ${(c.ball.z * DEEP - c.ball.y).toFixed(3)}) rotate(${((c.ball.spin * 60) % 360).toFixed(1)})`)
       for (const e of c.events.splice(0)) {
         if (e === 'tim') { update((s) => ({ studio: { ...s.studio, hearts: s.studio.hearts + 1 } })); setSay('Mochi thích lắm! ♥'); play('tap'); rise() }
@@ -118,6 +124,7 @@ export function CatNook({ calm, onClose }: { calm: boolean; onClose: () => void 
         {[-2.2, -0.9, 0.5, 1.9].map((x, i) => <path key={x} d="M0 .1C-.2 -.03 -.16 -.16 -.08 -.16 -.03 -.16 0 -.11 0 -.11S.03 -.16 .08 -.16C.16 -.16 .2 -.03 0 .1Z" transform={`translate(${x} ${i % 2 ? -2.5 : -1.7}) scale(1.5)`} fill="#ffd3dd" />)}
         <ellipse cx="0" cy=".12" rx="2.45" ry=".62" fill="#e4d8ff" stroke="#6B3F58" strokeWidth=".03" /><ellipse cx="0" cy=".12" rx="2.25" ry=".5" fill="none" stroke="#fff" strokeWidth=".04" strokeDasharray=".14 .14" />
         <g ref={body}><ellipse cx=".3" cy="0" rx="1.25" ry=".13" fill="#6b3f58" opacity=".18" /><Mochi2 api={fig} /></g>
+        <g ref={guide} pointerEvents="none" aria-hidden="true"><circle className="careRing" r=".15" stroke="white" strokeWidth=".04" fill="#fc93b543" /><circle r=".045" fill="#b44572" stroke="white" strokeWidth=".018" /></g>
         <g ref={ball} data-ball><circle r=".26" fill="#ffcf7a" stroke="#6B3F58" strokeWidth=".03" /><path d="M-.25 -.05Q0 .1 .25 -.05M-.05 -.25Q.1 0 -.05 .25" fill="none" stroke="#ff8cae" strokeWidth=".06" /></g>
         <g ref={toy} style={{ display: 'none', pointerEvents: 'none' }}>{tool === 'banh' ? <><path d="M0 -.22L.07 -.08L.22 -.07L.1 .03L.14 .18L0 .1L-.14 .18L-.1 .03L-.22 -.07L-.07 -.08Z" fill="#e8a86a" stroke="#6B3F58" strokeWidth=".025" strokeLinejoin="round" /><circle r=".05" cy=".01" fill="#ff8cae" /></> : <><path d="M0 0L.9 -2.4" stroke="#c99b66" strokeWidth=".05" />{[['#ff8cae', -24], ['#ffcf7a', 0], ['#a8e5d3', 24]].map(([c, r]) => <ellipse key={c} rx=".08" ry=".27" cy=".22" fill={c as string} stroke="#6B3F58" strokeWidth=".02" transform={`rotate(${r})`} />)}<circle r=".11" fill="#fff0de" stroke="#6B3F58" strokeWidth=".025" /></>}</g>
       </svg>

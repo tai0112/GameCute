@@ -91,6 +91,50 @@ export function paint(color?: string) {
         }else if(mood<2.5)c=mix(c,vec3(.45,.06,.08),ON(ell(m-vec2(.0,.0),vec2(.036,.043))));
         else c=mix(c,vec3(.36,.05,.06),ON(seg(m,vec2(-.055,.004),vec2(.055,.004))-.0125));
         return c;}
+      // Fur and facial features share the curved surface, including in profile.
+      vec3 kitten(vec3 cream, bool body) {
+        vec3 p=normalize(vP), ginger=vec3(.97,.426,.136), stripe=vec3(.74,.229,.068);
+        float w=clamp(length(fwidth(p))*.46,.003,.08);
+        if(body) {
+          float edge=p.y-.43+.17*cos(5.*p.z);
+          vec3 coat=mix(cream,ginger,smoothstep(-w,w,edge));
+          float bands=ell(vec2(abs(p.z)-.28,p.y-1.),vec2(.128,.40));
+          return mix(coat,stripe,ON(bands));
+        }
+        float x=abs(p.x), y=p.y;
+        float hairline=y-.46+.33*smoothstep(.14,.82,x)+.76*(1.-p.z);
+        vec3 col=mix(cream,ginger,smoothstep(-w,w,hairline));
+        float bars=min(ell(vec2(x,y-.94),vec2(.060,.31)),ell(vec2(x-.20,y-.90),vec2(.05,.23)));
+        col=mix(col,stripe,ON(bars));
+        if(p.z<.14)return col;
+        vec3 ink=vec3(.083,.028,.038);
+        vec2 a=vec2(x,y);
+        col=mix(col,vec3(1.,.24,.30),.72*(1.-smoothstep(-.05,.045,ell(a-vec2(.61,-.26),vec2(.169,.104)))));
+        col=mix(col,vec3(1.,.95,.83),ON(ell(a-vec2(.119,-.316),vec2(.201,.174))));
+        vec2 eye=a-vec2(.372,-.04);
+        float lid=vFx.x;
+        if(lid<.78) {
+          eye.y/=max(.20,1.-lid);
+          float rim=ell(eye,vec2(.152,.204));
+          vec3 iris=mix(ink,vec3(.63,.225,.075),smoothstep(.015,.205,-eye.y));
+          iris=mix(iris,ink,ON(ell(eye-vec2(.0,.018),vec2(.114,.145))));
+          iris=mix(iris,ink,smoothstep(-.029,-.015,rim));
+          eye.x*=sign(p.x);
+          iris=mix(iris,vec3(1.),max(ON(length(eye-vec2(-.047,.083))-.050),ON(length(eye-vec2(.058,-.060))-.022)));
+          col=mix(col,iris,ON(rim));
+        } else {
+          col=mix(col,ink,ON(max(abs(length(eye+vec2(0.,.146))-.16)-.02,abs(eye.x)-.134)));
+        }
+        float mouth=vFx.y;
+        col=mix(col,ink,ON(ell(a-vec2(0.,-.368),vec2(.072,.009+.109*mouth))));
+        col=mix(col,vec3(1.,.24,.30),ON(ell(a-vec2(0.,-.393),vec2(.056,.048)))*mouth);
+        float smile=max(abs(length(a-vec2(.085,-.265))-.087)-.014,y+.285);
+        col=mix(col,ink,ON(min(smile,seg(a,vec2(0.,-.247),vec2(0.,-.306))-.014)));
+        col=mix(col,vec3(.49,.098,.105),ON(ell(a-vec2(0.,-.217),vec2(.079,.054))));
+        col=mix(col,vec3(1.,.55,.48),ON(length(a-vec2(.027,-.20))-.018));
+        float dust=min(length(a-vec2(.55,-.38)),length(a-vec2(.64,-.355))+.016);
+        return mix(col,vec3(.42,.168,.066),ON(dust-.051)*vFx.z);
+      }
       void main(){
         // Negative glow encodes screen-door fading for opaque room instances.
         // Stable screen coordinates keep the depth buffer and avoid sorting.
@@ -114,7 +158,8 @@ export function paint(color?: string) {
             base*=1.+(sign(e)*.10+abs(e)*.16-.12)*fade;
           }else if(kind<4.5)soft=1.;
           else if(kind<5.5){base=drawn(vC);soft=1.;fx=vec4(0.);}
-          else soft=.7;
+          else if(kind<6.5)soft=.7;
+          else {base=kitten(vC,kind>7.5);soft=1.;fx=vec4(0.);}
         }
         vec3 L=normalize(vec3(-.36,.62,.70)*.45+vec3(v.x*.62-v.z*.2,.42,v.z*.62+v.x*.2)*.8);
         float d=max(dot(n,L),0.),gloss=1.-mt.x,f=1.-max(dot(n,v),0.);

@@ -5,9 +5,9 @@ import type { StickerKind } from '../data/shelves'
 /** Các khối dùng chung; mỗi khối là một lượt vẽ gộp. */
 export type Geo = 'ball' | 'bead' | 'slab' | 'box' | 'tube' | 'cone' | 'heart' | 'star' | 'slant' | 'pill' | 'bell' | 'torus' | 'dome' | 'tip' | ChibiGeo
 export const GEOS: Geo[] = ['ball', 'bead', 'slab', 'box', 'tube', 'cone', 'heart', 'star', 'slant', 'pill', 'bell', 'torus', 'dome', 'tip', 'face', 'mop', 'bob', 'tail', 'lock', 'curl', 'loop', 'ribbon', 'skirt', 'frill', 'apron', 'arch', 'moon', 'hood', 'ear']
-export type Finish = 'gloss' | 'glass' | 'metal' | 'matte' | 'cloth' | 'caro' | 'hair' | 'wicker' | 'skin' | 'face'
+export type Finish = 'gloss' | 'glass' | 'metal' | 'matte' | 'cloth' | 'caro' | 'hair' | 'wicker' | 'skin' | 'face' | 'kitten' | 'tabby'
 /** [độ nhám, độ kim loại]; cộng thêm 2 cho mỗi kiểu bề mặt: ca-rô, tóc, mây đan, da, khuôn mặt, vải. */
-export const FINISH: Record<Finish, [number, number]> = { gloss: [0.3, 0], glass: [0.07, 0.12], metal: [0.24, 0.75], matte: [0.75, 0], caro: [2.8, 0], hair: [4.5, 0], wicker: [6.7, 0], skin: [8.6, 0], face: [10.6, 0], cloth: [12.85, 0] }
+export const FINISH: Record<Finish, [number, number]> = { gloss: [0.3, 0], glass: [0.07, 0.12], metal: [0.24, 0.75], matte: [0.75, 0], caro: [2.8, 0], hair: [4.5, 0], wicker: [6.7, 0], skin: [8.6, 0], face: [10.6, 0], cloth: [12.85, 0], kitten: [14.9, 0], tabby: [16.9, 0] }
 export interface Part { geo: Geo; color: string; at: [number, number, number]; size: [number, number, number]; rx: number; rz: number; finish: Finish; /** Vẫn vẽ khi nhìn toàn cảnh. */ main: boolean }
 export interface Shape { parts: Part[]; w: number; h: number; d: number }
 

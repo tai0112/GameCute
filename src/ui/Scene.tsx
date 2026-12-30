@@ -51,6 +51,7 @@ export function Scene(p: Props) {
   const [info, setInfo] = useState<ViewInfo>({ bay: 0, all: false, zoom: 1, back: false, turned: false }), [near, setNear] = useState(false), [tool, setTool] = useState<Tool>('tay'), [open, setOpen] = useState(false), [bare, setBare] = useState(false)
   const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false)
   const lookBag = useRef<(() => { x: number; y: number }) | undefined>(undefined), nearRef = useRef(near), toolRef = useRef(tool), canvas = useRef<HTMLCanvasElement | null>(null)
+  const guide = useRef<HTMLSpanElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
   const saved = useOwnedOutfit()
   live.current = p; nearRef.current = near; toolRef.current = tool
@@ -124,6 +125,14 @@ export function Scene(p: Props) {
     const box = pins.current
     if (!box || !canvas.current) return
     const w = world(), out = w.orbit.out()
+    const hint = guide.current, t = toolRef.current
+    if (hint) {
+      hint.hidden = !!(w.cat.touching || w.cat.treat || w.cat.busy || w.cat.feather || t === 'can-cau')
+      if (!hint.hidden) {
+        const at = w.catPoint(t === 'luoc' ? 'lung' : t === 'khan' ? 'ma-trai' : t === 'banh' ? 'cam' : 'tran', 0.55)
+        hint.style.transform = `translate3d(${at.x}px,${at.y}px,0)`
+      }
+    }
     live.current.pins?.forEach((q, i) => {
       const el = box.children[i] as HTMLElement | undefined
       if (!el) return
@@ -170,18 +179,18 @@ export function Scene(p: Props) {
     w.let(false)
     if (w.looking) { track(e, (_, dx, dy) => w.spin(dx, dy), (m, on) => { if (m && !on) closeLook() }); return }
     if (e.button === 2) { track(e, (_, dx, dy) => w.pan(dx, dy), () => {}); return }
-    const h = w.pick(at.x, at.y), t = toolRef.current
+    const h = w.pick(at.x, at.y), t = nearRef.current ? toolRef.current : 'tay'
     if (nearRef.current && (t === 'can-cau' || t === 'banh')) { w.lure(at.x, at.y); track(e, (m) => { const q = local(m); w.lure(q.x, q.y) }, (m) => w.unlure(!m)); return }
     const contact = h?.t === 'meo' || (nearRef.current && t === 'luoc') ? w.feel(at.x, at.y) : null
-    if (h?.t === 'meo' || contact) {
+    if (h?.t === 'meo' || contact || (nearRef.current && (t === 'khan' || t === 'luoc'))) {
       careMark(mark.current, t, e, contact)
-      track(e, (m) => { const q = local(m); careMark(mark.current, t, m, w.feel(q.x, q.y)) }, (m, on) => { careMark(mark.current, t); w.unfeel(); if (m && !on && m.timeStamp - e.timeStamp < 600 && !nearRef.current) { if (live.current.show.still) w.cat.cheer(); else setNear(true) } })
+      track(e, (m) => { const q = local(m); careMark(mark.current, t, m, w.feel(q.x, q.y)) }, (m, on) => { careMark(mark.current, t); w.unfeel(); if (m && !on && m.timeStamp - e.timeStamp < 600 && t === 'tay') { w.cheer(); play('tap') } })
       return
     }
     if (h?.t === 'bong') {
       let vx = 0, vz = 0, moved = false
       w.ball(at.x, at.y)
-      track(e, (m, _dx, _dy, on, dt) => { if (!on) return; moved = true; const b = w.cat.ball, x = b.x, z = b.z, q = local(m); w.ball(q.x, q.y); const k = 1000 / Math.max(6, dt); vx = vx * 0.5 + (b.x - x) * k * 0.5; vz = vz * 0.5 + (b.z - z) * k * 0.5 }, (m, _on, still) => { if (!moved && m && !nearRef.current) setNear(true); if (!moved) { const a = Math.random() * 6.28; vx = Math.sin(a) * 1.6; vz = Math.cos(a) * 1.6 } w.roll(still > 120 ? 0 : vx, still > 120 ? 0 : vz) })
+      track(e, (m, _dx, _dy, on, dt) => { if (!on) return; moved = true; const b = w.cat.ball, x = b.x, z = b.z, q = local(m); w.ball(q.x, q.y); const k = 1000 / Math.max(6, dt); vx = vx * 0.5 + (b.x - x) * k * 0.5; vz = vz * 0.5 + (b.z - z) * k * 0.5 }, (_m, _on, still) => { if (!moved) { const a = Math.random() * 6.28; vx = Math.sin(a) * 1.6; vz = Math.cos(a) * 1.6 } w.roll(still > 120 ? 0 : vx, still > 120 ? 0 : vz) })
       return
     }
     if (h?.t === 'item' && !nearRef.current && live.current.onItem?.(e, h.id)) return
@@ -208,11 +217,16 @@ export function Scene(p: Props) {
   const w = () => world()
   return (
     <div className="scene3" ref={host} data-near={near || undefined} data-look={look ? true : undefined} data-bare={(bare && !near) || undefined}>
+      <span className="careMark" ref={mark} hidden aria-hidden="true" />
       <div className="pins" ref={pins}>{p.pins?.map((q) => <div key={q.id} className={q.wide ? 'pin lip' : 'pin'} style={{ visibility: 'hidden' }}>{q.node}</div>)}</div>
       {!near && !look && p.children}
       {lost && <p className="lostgl" role="alert">Cảnh 3D vừa tạm dừng. Đang mở lại, mọi thứ vẫn còn nguyên.</p>}
+      {mode === 'phong' && !p.show.still && !look && <div className="mochiDock">
+        <button onClick={() => { w().callCat(); play('tap') }}>Gọi ra thảm</button>
+        <button onClick={() => { setOpen(false); setTool('tay'); setNear(true) }}>Chăm Mochi</button>
+      </div>}
       {!look && <div className="viewTools">
-        {(mode === 'tu' || mode === 'phong') && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
+        {mode === 'tu' && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
         {(near || !p.plain) && <button aria-label="Khung nhìn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '×' : '⤢'}</button>}
         {(open || (p.plain && !near)) && <>
           {open && <><button aria-label="Phóng to" onClick={() => w().zoomAt(1.35)}>+</button>
@@ -230,12 +244,13 @@ export function Scene(p: Props) {
       {mode === 'tu' && info.back && !look && <button className="toFront" onClick={() => w().front()}>Về mặt xếp</button>}
       {near && !look && (
         <>
-        <span className="careMark" ref={mark} hidden aria-hidden="true" />
+        <span className="catGuide" ref={guide} aria-hidden="true" data-tool={tool} />
+
         <section className="catBar" aria-label="Chơi với Mochi">
           <CareHint say={say} />
           {tool === 'banh' && <div><button onClick={() => { if (w().offerTreat()) setSay(careStatus(w().cat, 'banh')) }}>Đưa bánh</button></div>}
           <div>
-            {TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => setTool(k)}><i aria-hidden="true">{mark}</i>{name}</button>)}
+            {TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => { if (tool === k) w().tool(k); else setTool(k) }}><i aria-hidden="true">{mark}</i>{name}</button>)}
             <button className="leave" onClick={() => { setNear(false); setTool('tay') }}>Xong</button>
           </div>
         </section>

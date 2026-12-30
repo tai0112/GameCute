@@ -67,3 +67,44 @@ test('góc chải lông nhận cả vai và cuối lưng, thả bánh nhanh vẫ
   expect(w.cat.y).toBeCloseTo(w.cat.world.spots.ghe.y)
   w.dispose()
 })
+
+test('Mochi chạy tới thảm không làm thay đổi nội thất hay máy quay', () => {
+  const { w } = room()
+  const view = { ...w.orbit.now }
+  const state = () => w.hall.props.map(p => [p.joint.visible, p.k])
+  const furniture = state()
+  w.callCat()
+  for (let i = 1; i <= 150; i++) {
+    w.draw(40 + 40 * i)
+    expect(state()).toEqual(furniture)
+  }
+  expect(w.orbit.now).toEqual(view)
+  expect(w.cat.mode).toBe('ngoi')
+  expect(w.cat.x).toBeCloseTo(w.cat.world.spots.tham.x, 1)
+  const head = w.catPoint('tran')
+  expect(w.pick(head.x, head.y)?.t).toBe('meo')
+  w.dispose()
+})
+
+test('chăm Mochi có vùng chỉ dẫn chạm được và ra khỏi góc chăm sóc về đúng phòng', () => {
+  const { w, show } = room()
+  const before = { ...w.orbit.now }
+  w.show({ ...show, mode: 'meo' })
+  let t = 40
+  for (const [tool, zone] of [['tay','tran'], ['luoc','lung'], ['khan','ma-trai']] as const) {
+    w.tool(tool)
+    for (let i = 0; i < 35; i++) w.draw(t += 40)
+    const at = w.catPoint(zone, 0.55)
+    expect(at.x).toBeGreaterThan(0)
+    expect(at.x).toBeLessThan(w.orbit.W)
+    expect(at.y).toBeLessThan(w.orbit.H - 160)
+    expect(w.feel(at.x, at.y)).toBeTruthy()
+    w.unfeel()
+  }
+  w.show(show)
+  w.draw(t + 40)
+  expect(w.orbit.now.yaw).toBeCloseTo(before.yaw)
+  expect(w.orbit.now.span).toBeCloseTo(before.span)
+  expect(w.cat.grooming).toBe(false)
+  w.dispose()
+})

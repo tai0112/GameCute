@@ -54,12 +54,22 @@ export class Cat {
 
   /** Báo điểm chạm mới nhất. Gọi bao nhiêu lần cũng được: chỉ vị trí lúc tick mới có nghĩa. */
   feel(t: Touch | null) {
-    if (t && !this.touch) { this.flick = 1; this.from = null; this.v = 0; this.hurry = 0; if (this.mode === 'di' && !this.still) { this.path = []; this.set('ngoi') } }
+    if (t && !this.touch) { this.flick = 1; this.from = null; this.v = 0; this.hurry = 0; if (this.mode === 'di' && !this.still) { this.path = []; this.floor = 0; this.set('ngoi') } }
     if (t && this.touch && t.zone !== this.touch.zone && (t.zone === 'lung') !== (this.touch.zone === 'lung')) this.from = null
     this.touch = t
     if (t) this.last = t
   }
+  beginCare() {
+    if (this.mode === 'di') {
+      this.path = []
+      this.floor = 0
+      this.set('ngoi')
+    }
+    this.gazeFor = 0
+    this.grooming = true
+  }
   grooming = false
+  brushing = false
   /** A drop at the mouth completes the bite even when the finger lifts early. */
   releaseTreat(cancel = false) {
     const t = this.treat, m = this.mouth()
@@ -143,6 +153,7 @@ export class Cat {
   private prey(): V3 | null {
     if (this.still) return null
     if (this.feather) return this.feather
+    if (this.grooming) return null
     const b = this.ball
     if (b.held) this.bored = 0
     return b.held || (!this.bored && (Math.hypot(b.vx, b.vz) > 0.25 || this.wait > 0)) ? [b.x, b.y, b.z] : null
@@ -245,7 +256,8 @@ export class Cat {
   private shape(E: (t: number) => number) {
     const p = this.pose, s = Math.max(this.touch ? 0.32 : 0, smooth(0, 1, this.stroke)), t = this.touch, z = t?.zone ?? this.last?.zone, m = this.mode, f = this.phase
     const move = (k: keyof Pose, v: number, tau = 0.16) => { p[k] += (v - p[k]) * E(tau) }
-    const lie = m === 'nam', sit = m === 'ngoi' || m === 'an' || m === 'mung', low = m === 'rinh'
+    const resting = m === 'nam' || m === 'ngoi'
+    const lie = resting && (this.grooming ? this.brushing : m === 'nam'), sit = resting && !lie || m === 'an' || m === 'mung', low = m === 'rinh'
     move('lie', lie ? 1 : 0, 0.28); move('sit', sit ? 1 : m === 'vuon' && this.speed < 0.2 ? 0.6 : 0, 0.2); move('crouch', low ? 1 : m === 'vo' && this.time > 0.42 ? 0.5 : 0, 0.14)
     // Đầu tìm tay hoặc tìm thứ đang để ý.
     let yaw = 0, pitch = lie ? 0.12 : 0, roll = 0
@@ -262,11 +274,15 @@ export class Cat {
       if (z === 'lung') { pitch -= 0.12 * s; yaw += 0.25 * s }
       if (hurry > 0.05) yaw += (t && t.p[0] > 0 ? -1 : 1) * 0.75 * hurry
     }
+    if (this.grooming && resting && !look) {
+      yaw += this.brushing ? 0.62 : 0.08
+      pitch -= this.brushing ? 0.31 : 0.12
+    }
     if (m === 'an') { pitch = 0.32 + Math.sin(f * 15) * 0.06; yaw = 0 }
-    if (this.turned) pitch -= 0.2
+    if (this.turned) { pitch -= 0.2; roll += 0.16 }
     move('yaw', yaw, 0.11); move('pitch', pitch, 0.13); move('roll', roll, 0.15)
     // Khép mắt theo mức hưởng ứng; mở chậm hơn khép.
-    const blink = (f + 1.3) % 3.7 < 0.13 ? 1 : 0, lid = Math.max(blink, lie && !t && !look ? 0.93 : 0, z === 'cam' ? s * 0.8 : z === 'lung' ? s * 0.6 : s * 0.95) * (1 - hurry)
+    const blink = (f + 1.3) % 3.7 < 0.13 ? 1 : 0, lid = Math.max(blink, lie && !this.grooming && !t && !look ? 0.93 : 0, z === 'cam' ? s * 0.8 : z === 'lung' ? s * 0.6 : s * 0.95) * (1 - hurry)
     move('lid', lid, blink ? 0.03 : lid > p.lid ? 0.14 : 0.32)
     const twitch = this.flick * Math.sin(this.flick * 26) * 0.5, fold = z === 'tran' ? 0.5 * s : 0.2 * s
     move('earL', (z === 'ma-trai' ? 0.55 * s : fold) + (t?.p[0] ?? 1) * 0 + ((t?.p[0] ?? 1) >= 0 ? twitch : twitch * 0.4) + (low ? -0.2 : 0) + hurry * 0.7, 0.05)
@@ -278,7 +294,7 @@ export class Cat {
     move('lean', z === 'ma-trai' ? s : z === 'ma-phai' ? -s : 0, 0.2)
   }
   /** Còn gì đang chuyển động không, để vòng vẽ biết lúc nào được nghỉ. */
-  get quiet() { return !this.touch && this.stroke < 0.01 && (this.mode === 'nam' || this.mode === 'ngoi') && !this.prey() && !this.treat }
+  get quiet() { return !this.grooming && !this.turned && !this.touch && this.stroke < 0.01 && (this.mode === 'nam' || this.mode === 'ngoi') && !this.prey() && !this.treat }
 }
 
 const FACE: [Touch['zone'], number, number][] = [['tran', 0, 0.62], ['ma-trai', 0.68, -0.1], ['ma-phai', -0.68, -0.1], ['cam', 0, -0.62]]
