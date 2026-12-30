@@ -5,7 +5,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -135,7 +135,8 @@ export class Room {
     if (typeof c.mode !== 'string' || !Object.hasOwn(MODES, c.mode) || !Number.isInteger(c.size) || !SIZES[c.size! - 1]) return
     const level = c.level!
     if (level !== 0 && !levelsOf(c.mode, c.size!).includes(level)) return
-    this.config = { mode: c.mode, size: c.size!, level }
+    const rule = c.mode === 'market' && (c.rule === 'rush' || c.rule === 'order') ? c.rule : undefined
+    this.config = { mode: c.mode, size: c.size!, level, ...(rule ? { rule } : {}) }
     for (const s of this.seats) s.ready = false
     this.notice = ''
     this.changed()
@@ -154,6 +155,7 @@ export class Room {
       const m = this.match
       m.start = now + COUNTDOWN
       m.end = { race: RACE_LIMIT, market: MARKET_LIMIT, blitz: BLITZ_LIMIT, coop: null, free: null }[m.config.mode]
+      if (m.fair && m.config.rule === 'rush') m.end = Math.min(180, 70 + 5 * m.fair.list.reduce((n, l) => n + l.qty, 0)) * 1000
       if (m.end !== null) m.end += m.start
       this.phase = 'countdown'
       this.sendMatch(); this.changed()
@@ -197,6 +199,10 @@ export class Room {
     for (const s of this.seats) { s.ready = false; s.loaded = false }
     this.pickHost()
     this.changed()
+  }
+  stopRound(seat: number, id: string) {
+    if (seat === this.host && this.match && this.match.id === id && !this.match.result)
+      this.toLobby('Chủ phòng đã dừng ván. Cả nhóm vẫn ở đây, bé chọn màn mới nhé.')
   }
   backToLobby(seat: number) { if (seat === this.host && this.phase === 'result') this.toLobby('') }
 
@@ -285,12 +291,15 @@ export class Room {
       const x = typeof a.sku === 'string' ? PRODUCT.get(a.sku) : undefined
       if (!x || !fair.shelves[x.zone]?.includes(x.id)) return fail('bad')
       if (here !== x.zone) return fail('away')
+      if (m.config.rule === 'rush' && priceOf(s.cart) + x.price > fair.budget) return fail('budget')
+      if (m.config.rule === 'order' && fair.list.find(l => (s.cart[l.sku] ?? 0) < l.qty)?.sku !== x.id) return fail('order')
       if (unitsOf(s.cart) >= CART_MAX) return fail('full')
       s.cart = { ...s.cart, [x.id]: (s.cart[x.id] ?? 0) + 1 }; s.rev++; this.dirty = true
       return { ok: true, rev: s.rev }
     }
     if (a.kind === 'drop') {
       if (typeof a.sku !== 'string' || !Object.hasOwn(s.cart, a.sku)) return fail('moved')
+      if (m.config.rule === 'order' && [...fair.list].reverse().find(l => s.cart[l.sku])?.sku !== a.sku) return fail('order')
       const { [a.sku]: q, ...rest } = s.cart
       s.cart = q > 1 ? { ...rest, [a.sku]: q - 1 } : rest; s.rev++; this.dirty = true
       return { ok: true, rev: s.rev }
@@ -343,7 +352,7 @@ export class Room {
       const top = list[0]
       const value = mode === 'blitz' ? -top.count : mode === 'race' || mode === 'market' ? top.time : time
       const names = race ? list.filter((r) => r.rank === 1).map((r) => r.name).join(', ') : 'Cả nhóm'
-      const key = mode === 'blitz' ? `blitz:${size}` : `${mode}:${m.level}`
+      const key = mode === 'blitz' ? `blitz:${size}` : `${mode}:${m.level}:${m.config.rule ?? "classic"}`
       const old = this.records.get(key)
       if (value !== null && value !== 0 && !out(top)) {
         const fresh = !old || value < old.value

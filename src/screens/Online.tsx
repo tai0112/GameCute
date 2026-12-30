@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import qrcode from 'qrcode-generator'
-import { BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, SEATS, type Badge, type Mode } from '../../shared/protocol'
+import { shoppingRules, type ShoppingRule, BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, SEATS, type Badge, type Mode } from '../../shared/protocol'
 import { encodeLook, readLook } from '../../shared/look'
 import { createParty } from '../art/lazy'
 import { DollShot } from '../art/pictures'
@@ -11,7 +11,7 @@ import { CHAPTERS, TIER_NAMES } from '../data/chapters'
 import { about, baysOf, CAP, SIZES } from '../engine/studio'
 import { fairOf, tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
-import { Btn } from '../ui/common'
+import { Btn, Confirm } from '../ui/common'
 import { getSave, go, useSave } from '../ui/store'
 import { Market } from './Market'
 import { Match } from './Match'
@@ -137,13 +137,30 @@ function Session({ code, base }: { code: string; base: Base }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ mở một lần khi vào sảnh
   }, [net])
   const s = useSyncExternalStore(net.subscribe, net.get)
+  const [waiting, wait] = useState(''), [ask, confirmStop] = useState(false)
   const inside = s.room?.code
   useEffect(() => { if (inside && inside !== code) history.replaceState(null, '', `#/phong/${inside}`) }, [inside, code])
   const quit = () => { net.leave(); history.replaceState(null, '', '#/choi-chung'); dispatchEvent(new HashChangeEvent('hashchange')) }
   if (!s.room) return <Entry net={net} s={s} code={code} />
+  const match = s.match
+  const rest = () => { if (match) { wait(match.id); confirmStop(false) } }
+  if (match && waiting === match.id && !match.result && s.room.phase !== 'lobby') return (
+    <main className="page"><Bar title={`Phòng ${s.room.code}`} back={() => wait('')} />
+      <div className="scroll lobby"><section className="card center">
+        <h2>Bé đang ở phòng chờ</h2>
+        <p>Ván vẫn chạy. Bé có thể vào lại bất cứ lúc nào trước khi hết giờ.</p>
+        <p>{s.room.seats.map(p => p.name).join(' · ')}</p>
+        {s.link !== 'on' && <p role="alert">Đang kết nối lại…</p>}
+        <Btn kind="main" label="Vào lại ván" onClick={() => wait('')} />
+        {s.room.host === s.seat && <Btn label="Dừng ván cho cả phòng" onClick={() => confirmStop(true)} />}
+        <Btn label="Rời phòng" onClick={quit} />
+      </section></div>
+      {ask && <Confirm title="Dừng ván cho cả phòng?" text="Ván này sẽ không tính điểm. Mọi người giữ nguyên ghế và mã phòng." yes="Dừng ván" onYes={() => net.stopRound(match.id)} onClose={() => confirmStop(false)} />}
+    </main>
+  )
   return (
     <>
-      {s.match && s.room.phase !== 'lobby' && s.table ? (s.match.mode === 'market' ? <Market net={net} s={s} onQuit={quit} /> : <Match net={net} s={s} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
+      {s.match && s.room.phase !== 'lobby' && s.table ? (s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
       {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bé được giữ 30 giây…</p>}
     </>
   )
@@ -210,6 +227,9 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           <h2>Cách chơi</h2>
           {!host && <p>Chủ phòng chọn cách chơi.</p>}
           <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
+          {c.mode === 'market' && <div className="modes" role="group" aria-label="Luật đi chợ">
+            {(Object.keys(shoppingRules) as ShoppingRule[]).map(rule => <button key={rule} disabled={!host} aria-pressed={(c.rule ?? 'classic') === rule} onClick={() => net.config({rule})}><b>{shoppingRules[rule].name}</b><small>{shoppingRules[rule].text}</small></button>)}
+          </div>}
           <div className="picks">
             {c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
             {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}, {tierOf(n).lines} dòng</option>)

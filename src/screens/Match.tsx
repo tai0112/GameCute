@@ -14,7 +14,7 @@ import { Stage, stillHeld, useBoard, type Held, type StageApi } from '../ui/Stag
 import { useSave } from '../ui/store'
 import { Countdown, Results, Rivals, Stats, Timer, useLight } from './MatchParts'
 
-export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () => void }) {
+export function Match({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRest: () => void; onQuit: () => void }) {
   const { settings } = useSave()
   const room = s.room!, m = s.match!, race = isRace(m.mode), free = m.mode === 'free', host = room.host === s.seat
   const [held, hold] = useState<Held | null>(null), [past, setPast] = useState<Action[]>([])
@@ -94,6 +94,7 @@ export function Match({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () =>
     <main className="studio net" data-mode={m.mode}>
       <header>
         <button aria-label="Rời phòng" onClick={() => setSheet('quit')}>‹</button>
+        {m.start !== null && !m.result && <button className="restRound" onClick={onRest}>Về phòng</button>}
         <Rivals s={s} />
         {!free && <Timer net={net} start={m.start} end={m.end} done={m.result ? m.result.time : null} />}
         <ViewSwitch />

@@ -7,7 +7,7 @@ import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 3
+export const PROTOCOL = 4
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -40,7 +40,13 @@ export const COLORS = [
 export const isRace = (m: Mode) => m === 'race' || m === 'blitz' || m === 'market'
 export { SIZES }
 /** level = 0 nghĩa là bốc thăm. size là thứ tự trong SIZES. */
-export interface Config { mode: Mode; size: number; level: number }
+export const shoppingRules = {
+  classic: { name: 'Tự chọn', text: 'Chọn đường đi tùy ý. Mua đúng và thanh toán trước trong 5 phút.' },
+  rush: { name: 'Chớp nhoáng', text: 'Chỉ có 90–180 giây tùy số món. Không được lấy món vượt số tiền còn lại.' },
+  order: { name: 'Theo thứ tự', text: 'Lấy đủ từng dòng từ trên xuống. Muốn sửa, trả món cuối trước.' },
+}
+export type ShoppingRule = keyof typeof shoppingRules
+export interface Config { rule?: ShoppingRule; mode: Mode; size: number; level: number }
 export type Phase = 'lobby' | 'loading' | 'countdown' | 'playing' | 'result'
 export interface SeatView { seat: number; name: string; badge: Badge; online: boolean; ready: boolean; loaded: boolean; left: boolean; /** Mã các món Mây của bạn này đang mặc. */ look: string }
 export interface RoomView { code: string; phase: Phase; config: Config; host: number; seats: SeatView[]; notice: string }
@@ -65,7 +71,7 @@ export type Action =
 export type ShopAction = { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay' }
 export type Act = Action | { kind: 'check' } | ShopAction
 export interface Op { match: string; round: number; id: string; rev: number; act: Act }
-export type Reason = 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill'
+export type Reason = 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'
 export type { Grade } from '../src/engine/studio'
 import type { Grade } from '../src/engine/studio'
 export interface OpAck { ok: boolean; reason?: Reason; by?: number; rev: number; grade?: Grade; trip?: Trip; issues?: string[] }
@@ -87,6 +93,7 @@ export interface ToServer {
   op: (op: Op, ack: (r: OpAck) => void) => void
   heart: () => void
   finish: () => void
+  stopRound: (id: string) => void
   lobby: () => void
   leave: () => void
 }

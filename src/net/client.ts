@@ -195,6 +195,7 @@ export class Net {
   look = (look: string) => { if (this.s?.connected) this.s.emit('look', look) }
   loaded = (id: string) => { if (this.s?.connected) this.s.emit('loaded', id) }
   finish = () => { if (this.s?.connected) this.s.emit('finish') }
+  stopRound = (id: string) => { if (this.s?.connected) this.s.emit('stopRound', id) }
   lobby = () => { if (this.s?.connected) this.s.emit('lobby') }
   love = () => { if (this.s?.connected) this.s.volatile.emit('heart') }
   clearError = () => { if (this.state.error) this.set({ error: '' }) }

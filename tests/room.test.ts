@@ -223,3 +223,34 @@ it('hoàn tác mọi lệnh đưa bàn về đúng như cũ', () => {
   for (const a of acts) { const v = judge(t, a, 0); if (!v.ok) throw new Error(v.reason); t = apply(t, v.changes, t.rev + 1); past.push(t.board) }
   for (const a of [...acts].reverse()) { past.pop(); const v = judge(t, inverse(a), 0); if (!v.ok) throw new Error(v.reason); t = apply(t, v.changes, t.rev + 1); expect(t.board).toEqual(past.at(-1)) }
 })
+
+it('chỉ chủ phòng được dừng đúng ván và mọi ghế vẫn còn', () => {
+  const { room, run } = setup(2)
+  const id = room.match!.id
+  room.stopRound(1, id)
+  expect(room.phase).toBe('playing')
+  room.stopRound(0, id)
+  expect(room.phase).toBe('lobby')
+  expect(room.view().seats.filter(s => s.online && !s.ready)).toHaveLength(2)
+  run()
+  room.stopRound(0, id)
+  expect(room.phase).toBe('playing')
+})
+it('đi chợ chớp nhoáng giới hạn thời gian và ví', () => {
+  const { room, send } = setup(2, {mode:'market', rule:'rush'})
+  const m = room.match!, f = m.fair!, shop = m.players.get(0)!.shop!
+  expect(m.end! - m.start!).toBe(90000)
+  const sku = f.shelves[f.zones[0]]![0]
+  shop.trip.to = f.zones[0]
+  shop.cart = Object.fromEntries(f.list.map(l => [l.sku,l.qty]))
+  expect(send(0, {kind:'take',sku}).reason).toBe('budget')
+})
+it('theo thứ tự từ chối lấy trước dòng sau', () => {
+  const { room, send } = setup(2, {mode:'market', rule:'order'})
+  const m = room.match!, f = m.fair!, shop = m.players.get(0)!.shop!
+  for (const i of [1,0]) {
+    const sku = f.list[i].sku
+    shop.trip.to = f.zones.find(z => f.shelves[z]!.includes(sku))!
+    expect(send(0, {kind:'take',sku}).ok).toBe(i === 0)
+  }
+})
