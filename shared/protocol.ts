@@ -8,7 +8,7 @@ import { challenges, type Mission, MARKET_LEVELS, PRODUCTS, type Cart, type Fair
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 10
+export const PROTOCOL = 11
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -108,6 +108,7 @@ export interface ToServer {
   leave: () => void
 }
 export interface ToClient {
+  ink:(p:{id:string;step:number;stroke:number[];rev:number;index:number})=>void
   room: (r: RoomView) => void
   match: (m: MatchView) => void
   patch: (p: Patch) => void

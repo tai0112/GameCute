@@ -65,6 +65,12 @@ export class Net {
     s.on('disconnect', (why) => { if (this.s === s) { this.set({ link: 'retry', pending: this.state.pending.map((p) => ({ ...p, sent: false })) }); if (why === 'io server disconnect') s.connect() } })
     s.io.on('reconnect_attempt', () => { if (this.state.link !== 'on') this.set({ link: this.state.room ? 'retry' : 'connecting' }) })
     s.on('room', (room) => { if (this.state.seat >= 0) this.set({ room, match: room.phase === 'lobby' ? null : this.state.match, ...(room.phase === 'lobby' ? { table: null, pending: [] } : {}) }) })
+    s.on('ink',({id,step,stroke,rev,index})=>{
+      const m=this.state.match,d=m?.pair
+      if(!m||m.id!==id||!d||d.step!==step||index<d.lines.length)return
+      if(index!==d.lines.length){void this.resync();return}
+      this.set({match:{...m,pair:{...d,rev,lines:[...d.lines,stroke]}}})
+    })
     s.on('match', (m) => { if (this.state.seat >= 0) this.take(m) })
     s.on('patch', (p) => this.patch(p))
     s.on('round', (r) => {

@@ -6,7 +6,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { coldItem, challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -288,12 +288,15 @@ export class Room {
     let ack: OpAck
     if(m.pair){
       const d=m.pair
+      const oldLines=d.lines.length
       if(o.act.kind!=='serve'||!playPair(d,[...m.players.keys()].indexOf(seat),o.act.answer,now-m.start))return fail('bad')
       if(m.config.mode==='farm')this.crops=d.boards[0].slice()
       if(d.series.length===1) [...m.players.values()].forEach((q,i)=>q.bank=d.scores[i])
       this.active=now
       ack={ok:true,rev:0}
-      this.sendMatch()
+      if(m.config.mode==='draw'&&d.lines.length===oldLines+1&&d.turn===[...m.players.keys()].indexOf(seat)&&d.lines.length){
+        for(const [idx,id] of [...m.players.keys()].entries())this.wire.to(id,'ink',{id:m.id,step:d.step,stroke:d.lines[d.lines.length-1],rev:d.local[idx],index:d.lines.length-1})
+      }else this.sendMatch()
     }else if (isShop(m.config.mode) && !isDuo(m.config.mode)) {
       if (o.act.kind !== 'serve' || !validOrder(m.config.mode,m.id,m.level,p.round,o.act.answer)) return fail('bad')
       if (now - (p.servedAt ?? m.start) < 450) return fail('busy')
@@ -403,6 +406,10 @@ export class Room {
       if(v){
         const price=quote(fair,v.rule,x.id,unitsOf(s.cart),elapsed)
         if(v.rule==='flux'&&spent(v)+price>fair.budget)return fail('budget')
+        if(v.rule==='fresh'){
+          if(x.id===coldItem(fair))v.chilledAt??=elapsed
+          else if(v.chilledAt!==undefined)v.mistakes+=2
+        }
         v.first??=x.id
         ;(v.prices[x.id]??=[]).push(price)
         ;(v.lights[x.id]??=[]).push(v.rule==='night'&&eventZone(fair,v.rule,elapsed).zone===here)
@@ -443,6 +450,7 @@ export class Room {
       if(typeof a.voucher!=='number'||!Number.isInteger(a.voucher)||!coupons(v)[a.voucher]?.value)return fail('bill',['Mã này chưa đủ điều kiện.'])
       v.voucher=a.voucher
     }
+    if(v?.rule==='fresh'&&v.chilledAt!==undefined&&elapsed-v.chilledAt<=35000)v.coldBonus=40
     s.paid = true
     p.tick = Math.floor((now - m.start!) / TICK)
     if(scored){

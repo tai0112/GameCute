@@ -245,6 +245,7 @@ export function tripScore(f:Fair,plan:boolean,distance:number,returns:number){
 }
 
 export const challenges = {
+  fresh:{name:'Chuyến hàng lạnh',text:'Lấy món có bông tuyết cuối cùng và về quầy trong 35 giây để nhận 40 điểm. Mua thêm món thường sau đồ lạnh mất 10 điểm mỗi món.'},
   memory:{name:'🧠 Siêu trí nhớ',text:'Ghi nhớ danh sách trong 15 giây đầu. Khi phiếu úp xuống, bé mới xuất phát. Mỗi lần thử hóa đơn sai trừ 5 điểm.'},
   sale:{name:'🏷️ Săn sale',text:'Cứ 15 giây một khu giảm 30%. Giá được giữ lúc lấy hàng. Mỗi 1.000đ tiết kiệm thêm 1 điểm.'},
   voucher:{name:'🎟️ Cao thủ voucher',text:'Chọn một mã tại quầy. So sánh mức giảm, điều kiện và giới hạn. Mỗi 1.000đ giảm thêm 1 điểm.'},
@@ -262,6 +263,8 @@ export type Challenge=keyof typeof challenges
 export const challenge=(r?:string):r is Challenge=>!!r&&Object.hasOwn(challenges,r)
 export interface Mission {
   rule:Challenge
+  chilledAt?:number
+  coldBonus?:number
   team?:number
   secret?:string
   first?:string
@@ -333,5 +336,11 @@ export function coupons(v:Mission){
 export function saving(v:Mission){return v.voucher===undefined?0:coupons(v)[v.voucher]?.value??0}
 export function reward(f:Fair,v:Mission){
   const moneyBack=['sale','flux','voucher'].includes(v.rule)?Math.floor((f.budget-spent(v)+saving(v))/1000):0
-  return moneyBack+Object.values(v.lights).flat().filter(Boolean).length*4+(v.secret&&v.first===v.secret?30:0)-5*v.mistakes
+  return (v.coldBonus??0)+moneyBack+Object.values(v.lights).flat().filter(Boolean).length*4+(v.secret&&v.first===v.secret?30:0)-5*v.mistakes
+}
+
+export function coldItem(f:Fair){
+ const list=f.list.filter(l=>PRODUCT.get(l.sku)?.zone==='sua')
+ const options=list.length?list:f.list
+ return options[f.seed%options.length]?.sku
 }

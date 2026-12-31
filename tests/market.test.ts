@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Room } from '../server/room'
-import { type Challenge, challenges, mass, prepare, mealZones, quote, eventZone, reward, spent, saving, PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
+import { coldItem, type Challenge, challenges, mass, prepare, mealZones, quote, eventZone, reward, spent, saving, PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
 import type { ShopAction } from '../shared/protocol'
 
 const LIST = [{ sku: 'suadau-1', qty: 2 }, { sku: 'banhtho-0', qty: 1 }, { sku: 'tao-1', qty: 1 }]
@@ -253,4 +253,13 @@ describe('phiên chợ đặc biệt',()=>{
       if(rule==='night')expect(reward(f,v)).toBe(0)
     }
   })
+})
+
+it.each([0,36000])('đồ lạnh lấy sau cùng, chờ %i ms ở quầy',delay=>{
+ const {room,act,cart,buy,g}=shop(2,1,'fresh')
+ const f=room.match!.fair!,cold=coldItem(f)
+ f.list.sort((a,b)=>Number(a.sku===cold)-Number(b.sku===cold))
+ buy(0);g.t+=delay
+ expect(act(0,{kind:'pay'}).ok).toBe(true)
+ expect(cart(0).mission!.coldBonus??0).toBe(delay?0:40)
 })

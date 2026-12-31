@@ -1,0 +1,78 @@
+.studio.market .mapToggle{display:none}
+.studio.market .sayline .routeScore{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.studio.market .sayline span{min-width:0}
+@media(max-width:700px) and (orientation:portrait){
+ .studio.market .mapToggle{display:block;position:absolute;right:7px;top:6px;z-index:3}
+ .studio.market .bazaar:not([data-tools]) :is(.corner,.viewTools){display:none}
+ .studio.market .bazaar[data-tools] .viewTools{right:7px;top:56px;background:#fff9f2;border-radius:16px}
+ .studio.market .sayline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;min-height:0;padding:5px 10px}
+ .studio.market .sayline .routeScore{grid-column:1/-1;max-width:none;font-size:12px}
+ .studio.market .sayline small{display:none}
+ .studio.market .sayline b{font-size:13px}
+ .studio.market .shelfcards{flex:none;padding:0 5px 4px;max-height:36dvh}
+ .studio.market .shelfcards h2{margin:0;font-size:16px;min-height:44px}
+ .studio.market .shelfcards ul{display:flex;margin:0;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:3px 2px 5px}
+ .studio.market .shelfcards li{flex:0 0 max(112px,30%);scroll-snap-align:start}
+ .studio.market .shelfcards button.pickup{min-height:0;padding:3px;touch-action:pan-x;gap:1px;align-content:start}
+ .studio.market .pickup :is(b,span,em){font-size:13px}
+ .studio.market .shelfcards .thumb{height:44px;width:44px}
+ .studio.market .shelfcards .unitPrice{font-size:11px}
+ .studio.market .shelfcards h2 button:last-child{position:sticky;right:0;font-size:14px}
+ .studio.market .wallet .eventPill{padding:2px}
+ .studio.market .shelfcards .dragProduct{touch-action:none}
+}
+@media(max-height:650px) and (orientation:portrait){
+ .studio.market .shelfcards{max-height:34dvh}
+ .studio.market .wants:not([data-shut]){max-height:56px}
+ .studio.market .shelfcards .unitPrice{display:none}
+}
+.studio .sketch{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;aspect-ratio:1}
+.studio .pairBoard[data-kind=draw] .pairHead p[role=status]{min-height:2.8em}
+.studio .pairBoard[data-kind=draw] .sketch{width:min(100%,43dvh,380px)}
+.pairBoard[data-kind=treasure] .pairGrid{padding:8px;border-radius:22px;background:#a5dfeb;box-shadow:inset 0 4px #83cadc}
+.studio .pairBoard[data-kind=treasure] .pairGrid button{background:#f2ffcc;border-color:#77a268;box-shadow:0 3px #90c899}
+.studio .pairBoard[data-kind=treasure] .pairGrid button:enabled{outline:2px solid #a03a6c;background:#fff2be}
+.studio .pairBoard[data-kind=treasure] .pairGrid button:disabled{background:#dbf2d8}
+.craft,.kitchenPlay{display:grid;gap:10px;width:min(100%,450px);margin:auto;min-width:0}
+.craft button,.kitchenPlay button{min-height:44px;touch-action:manipulation}
+.studio .tickets,.prepGrid,.beakers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.studio .tickets button,.studio .prepGrid button{font-size:14px}
+.tickets small{display:block;line-height:1.35;margin-top:3px}
+.potScene{background:linear-gradient(#f9ded1,#fff0ca);border-radius:23px;padding:8px;font-size:13px}
+.potScene>div{font-size:46px;filter:drop-shadow(0 4px 2px #b4655440)}
+.potScene span{display:inline-block;padding:4px;border-radius:10px;background:#fff9f3;margin:2px}
+.potScene span[data-done=true]{background:#ccf6d8;color:#115a42}
+.potScene span[data-done=true]::after{content:' ✓'}
+.kitchenPlay progress{width:100%;accent-color:#1d9268}
+@media(prefers-reduced-motion:no-preference){html:not(.calm) .potScene[data-hot=true]>div{animation:simmer .6s alternate infinite}@keyframes simmer{to{transform:translateY(-4px) rotate(5deg)}}}
+.studio .boutique[data-crafting] :is(.worktop,.ticketSteps,.slip){display:none}
+.studio .boutique[data-crafting] fieldset{display:grid;gap:10px;min-width:0}
+.studio .beakers button{font-size:13px;padding:6px 2px}
+.beaker{height:112px;position:relative;width:70px;overflow:hidden;border:3px solid #af7183;border-radius:8px 8px 22px 22px;margin:8px auto;background:repeating-linear-gradient(0deg,#f8edf3 0 10px,#d8bacb 10px 11px)}
+.beaker>div,.beaker i{position:absolute;inset:auto 0 0}
+.beaker i{border-bottom:3px dashed #c10046}
+.pourRow,.packArea{display:flex;gap:8px;align-items:center;justify-content:center}
+.packArea>div:last-child{display:grid;gap:6px}
+.packGrid,.packingPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.packGrid{background:#f0c6a7;padding:5px;border-radius:18px}
+.studio .packGrid button{padding:0;font-size:20px;width:clamp(44px,14vw,68px);aspect-ratio:1}
+.packingPreview i{display:grid;place-items:center;background:#ffe3ea;width:22px;height:22px;border-radius:5px;font-style:normal}
+.studio .packArea button{padding-inline:3px;font-size:14px}
+.studio .pairBoard .tickets button[aria-pressed=true]{color:#782241;background:#ffe8ef}
+.studio .pairBoard .tickets button[aria-pressed=true] small{color:#782241}
+.studio .packGrid button:disabled{opacity:1;background:#fff3d8}
+.studio .packArea .packGrid button{font-size:22px}
+.studio.parlour .view23>p,.studio.market .view23>p{position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) auto;max-width:calc(100vw - 24px)}
+.studio.parlour .view23>p{font-size:12px;bottom:auto;top:calc(50px + env(safe-area-inset-top))}
+@media(max-width:480px){
+ .studio .pairBoard[data-kind=draw] .pairHead p[role=status]{min-height:1.4em}
+ .studio .pairBoard[data-kind=draw] .pairActions button{padding:4px 6px;font-size:15px}
+ .studio .pairBoard[data-kind=draw] .sketch{width:min(100%,40dvh)}
+ .studio .pairBoard[data-kind=draw] .pairHead>small{display:none}
+ .studio .pairBoard[data-kind=draw] .pairHead>strong{margin:3px auto}
+ .studio .pairBoard[data-kind=draw] .pairActions{gap:4px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ .studio .boutique[data-crafting] fieldset{grid-column:1/-1;grid-row:auto}
+ .studio .boutique[data-crafting] .shopTitle{grid-column:1/-1}
+}

@@ -1,8 +1,9 @@
+import {cook,station,island} from './adventure'
 export const duo = {
   hotel: { name: 'Khách sạn mèo', text: 'Chọn mèo cần chăm. Một bé cho ăn, bé kia chải lông và ru ngủ.', icon: '🐈' },
   kitchen: {
     name: 'Bếp công chúa',
-    text: 'Một bé lấy nguyên liệu, bé kia dùng đúng dụng cụ để hoàn thành món.',
+    text: 'Hai đơn cùng lúc. Cùng sơ chế, đổi tay bật bếp, canh lửa rồi chuyển đĩa cho bé kia.',
     icon: '🍳',
   },
   secret: { name: 'Hai nửa bí mật', text: 'Đọc gợi ý trên máy mình cho bé kia, rồi cùng mở hai ổ khoá.', icon: '🔐' },
@@ -25,7 +26,7 @@ export const duo = {
     text: 'Giấu Mochi rồi để bé kia tìm trong 3 lượt. Dấu chân cho biết khoảng cách.',
     icon: '🐾',
   },
-  treasure: { name: 'Đảo kho báu', text: 'Luân phiên đi một ô. Nhặt chìa khoá rồi mở rương vàng.', icon: '🗝️' },
+  treasure: { name: 'Đảo kho báu', text: 'Đi từng ô. 🔑 mở 💎 +4 sao, 🪙 +1 sao, 🌀 dịch chuyển sang cổng kia. Đảo đổi sau mỗi kho báu.', icon: '🗝️' },
   move: { name: 'Chuyển nhà', text: 'Một bé đẩy ngang, bé kia đẩy dọc. Đưa ghế đến thảm, tránh chậu cây.', icon: '🛋️' },
   budget: {
     name: 'Giỏ hàng luân phiên',
@@ -130,6 +131,8 @@ export function createDuo(mode: Duo, level: number, seed: number) {
   return {
     series,
     stage: 0,
+    pots:[station(seed%6),station((seed+3)%6)],
+    tiles:island(seed,0),
     level,
     seed,
     stars: [0, 0],
@@ -233,14 +236,16 @@ export function playPair(d: Pair, i: number, answer: string[], ms: number) {
       both()
     } else b[x]++
   } else if (g === 'kitchen') {
-    if (i !== d.turn || x >= 4) return false
-    if (x !== t % 4) miss('Thử lại theo phiếu nhé')
-    else if (i === 0) {
-      d.turn = 1
-      d.feedback[0] = 'Đã chuyển nguyên liệu'
-    } else {
-      both()
-      d.turn = 0
+    if(y>1||x>12)return false
+    const pot=d.pots[y]
+    if(!cook(pot,i,x,ms,d.level))return false
+    if(pot.prep===6){
+      d.step++
+      d.scores=d.scores.map(v=>v+pot.stars)
+      d.feedback.fill('Đã giao món! +'+pot.stars+' sao')
+      let next=(pot.id+1+d.step%4)%6
+      if(next===d.pots[1-y].id)next=(next+1)%6
+      d.pots[y]=station(next)
     }
   } else if (g === 'secret') {
     if (x >= 6 || d.keys[i]) return false
@@ -254,7 +259,8 @@ export function playPair(d: Pair, i: number, answer: string[], ms: number) {
     }
   } else if (g === 'draw') {
     if (i === d.turn) {
-      if (x === 9) d.lines = []
+      if(x===7)d.lines.pop()
+      else if (x === 9) d.lines = []
       else if (x === 8) {
         d.step++
         d.turn = j
@@ -264,7 +270,7 @@ export function playPair(d: Pair, i: number, answer: string[], ms: number) {
         rest.length % 2 === 0 &&
         rest.length >= 4 &&
         rest.every((v) => v <= 300) &&
-        d.lines.length < 100
+        d.lines.length < 250
       )
         d.lines.push([x, ...rest])
       else return false
@@ -376,21 +382,25 @@ export function playPair(d: Pair, i: number, answer: string[], ms: number) {
       d.pos[0] = x
       if (x === (d.step % 2 ? 0 : 15)) both()
     } else {
-      if (i !== d.turn) return false
-      d.pos[i] = x
-      d.turn = j
-      if (x === (i ? 12 : 3)) d.keys[i] = 1
-      if (d.keys[i] && x === (i ? 5 : 10)) {
-        d.scores[i]++
-        d.keys[i] = 0
-        d.pos[i] = i ? 15 : 0
-      }
+      if(i!==d.turn||d.tiles[x]==='🪨')return false
+      const tile=d.tiles[x]
+      d.pos[i]=tile==='🌀'?15-x:x
+      d.turn=j
+      d.feedback.fill('')
+      if(tile==='🔑'){d.keys[i]=1;d.feedback[i]='Đã có chìa! Tìm kim cương.'}
+      if(tile==='🪙'){d.scores[i]++;d.tiles[x]='';d.feedback[i]='+1 xu'}
+      if(tile==='🌀')d.feedback[i]='Đã đi qua cổng!'
+      if(tile==='💎'&&d.keys[i]){
+        d.scores[i]+=4;d.keys=[0,0];d.pos=[0,15];d.tiles=island(d.seed,++d.step)
+        d.feedback.fill('Đảo mới · Người còn lại đi trước')
+        d.feedback[i]='+4 sao · Đảo mới'
+      }else if(tile==='💎')d.feedback[i]='Cần nhặt chìa trước'
     }
   } else return false
   d.wait[i] = Math.max(d.wait[i], ms + (together(g) ? 0 : 210))
   d.rev++
   d.local[i]++
-  if (!['fruit', 'cats', 'claw', 'fashion', 'farm', 'hotel'].includes(g)) d.local[j]++
+  if (!['fruit', 'cats', 'claw', 'fashion', 'farm', 'hotel','draw','kitchen'].includes(g)) d.local[j]++
   if (d.series.length > 1) d.finish = false
   return true
 }

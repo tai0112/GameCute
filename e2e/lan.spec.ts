@@ -536,6 +536,21 @@ test('Chơi đôi '+mode,async({browser})=>{
    await a.locator('.pairGrid button').first().tap()
    await expect(b.locator('.pairGrid button').nth(1)).toBeEnabled()
  }
+ if(mode==='Vẽ hình đoán ý'){
+   const paper=a.locator('svg.sketch')
+   const node=await paper.elementHandle()
+   const r=(await paper.boundingBox())!
+   for(let k=0;k<10;k++){
+     await a.mouse.move(r.x+10,r.y+10+k*10)
+     await a.mouse.down()
+     await a.mouse.move(r.x+80,r.y+55+k*10,{steps:4})
+     await a.mouse.up()
+   }
+   await expect(b.locator('.sketch polyline')).toHaveCount(11)
+   expect(await node!.evaluate(e=>e.isConnected)).toBe(true)
+   await a.getByText('Lùi nét').click()
+   await expect(b.locator('.sketch polyline')).toHaveCount(10)
+ }
  if(mode==='Sàn diễn'){
    await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Lên sàn diễn'}).tap()))
    await expect(a.locator('.runway svg')).toHaveCount(2)
