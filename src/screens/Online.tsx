@@ -14,7 +14,7 @@ import { CHAPTERS, TIER_NAMES } from '../data/chapters'
 import { about, baysOf, CAP, SIZES } from '../engine/studio'
 import { fairOf, tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
-import { Btn, Confirm } from '../ui/common'
+import { Btn, Confirm, CuteLoading } from '../ui/common'
 import { getSave, go, useSave } from '../ui/store'
 import { isShop, shift } from '../../shared/shops'
 const Counter = lazy(() => import('./Counter').then((m) => ({ default: m.Counter })))
@@ -52,7 +52,7 @@ export default function Online({ page, code }: { page: string; code?: string }) 
   const [lan, setLan] = useState<Lan | null | undefined>()
   useEffect(() => { let live = true; void findLan().then((l) => { if (live) setLan(l) }); return () => { live = false } }, [])
   const base = useBase(lan)
-  if (lan === undefined) return <main className="page"><p className="empty" role="status">Đang tìm máy chủ trong Wi-Fi…</p></main>
+  if (lan === undefined) return <CuteLoading text="Đang tìm máy chủ trong Wi-Fi" />
   if (!lan) return <NoLan />
   if (lan.data !== dataVersion()) return <main className="page"><Bar title="Chơi cùng nhau" back={() => go('')} /><div className="scroll"><p>Game trên máy này khác phiên bản với máy chủ.</p><Btn kind="main" label="Tải lại trang" onClick={() => location.reload()} /></div></main>
   if (page === 'may-chu') return <HostPage base={base} />
@@ -166,7 +166,7 @@ function Session({ code, base }: { code: string; base: Base }) {
   )
   return (
     <>
-      {s.match && s.room.phase !== 'lobby' && s.table ? <Suspense fallback={<main className="pageLoading" role="status"><span>Đang mở ván…</span></main>}>{isShop(s.match.mode) ? <Counter key={s.match.id} net={net} s={s} onRest={rest} onQuit={quit} /> : s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />}</Suspense> : <Lobby net={net} s={s} base={base} onQuit={quit} />}
+      {s.match && s.room.phase !== 'lobby' && s.table ? <Suspense fallback={<CuteLoading text="Đang mở ván" />}>{isShop(s.match.mode) ? <Counter key={s.match.id} net={net} s={s} onRest={rest} onQuit={quit} /> : s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />}</Suspense> : <Lobby net={net} s={s} base={base} onQuit={quit} />}
       {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bé được giữ 30 giây…</p>}
     </>
   )

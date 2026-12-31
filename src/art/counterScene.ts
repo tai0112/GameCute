@@ -164,6 +164,6 @@ export function counterScene(canvas:HTMLCanvasElement, fail:()=>void){
     disposed=true;cancelAnimationFrame(frame);observer.disconnect()
     canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=canvas.ondblclick=null
     canvas.removeEventListener('webglcontextlost',fail)
-    Object.values(shapes).forEach(g=>g.dispose());paints.forEach(m=>m.dispose());renderer.dispose()
+    Object.values(shapes).forEach(g=>g.dispose());paints.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss?.()
   }}
 }

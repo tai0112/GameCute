@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
+import type { DollAct } from '../art/doll'
 import { dropWorld, mount, world } from '../art/lazy'
 import type { Hit, Mode, Show, ViewInfo } from '../art/world'
 import type { Tool } from '../engine/cat'
@@ -50,7 +51,24 @@ const HOLD = 8
 export function Scene(p: Props) {
   const host = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), live = useRef(p), stop = useRef(() => {}), fingers = useRef(new Map<number, { x: number; y: number }>()), last = useRef({ t: 0, x: 0, y: 0 })
   const [info, setInfo] = useState<ViewInfo>({ bay: 0, all: false, zoom: 1, back: false, turned: false }), [near, setNear] = useState(false), [tool, setTool] = useState<Tool>('tay'), [open, setOpen] = useState(false), [bare, setBare] = useState(false)
-  const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false)
+  const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false), [acting, setActing] = useState<DollAct | null>(null), [playMenu, setPlayMenu] = useState(false)
+  const playBox = useRef<HTMLDivElement>(null)
+  useEffect(() => () => { if (canvas.current) world().perform(null) }, [])
+  useEffect(() => {
+    if (!playMenu) return
+    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !playBox.current?.contains(e.target as Node)) setPlayMenu(false) }
+    addEventListener('pointerdown', away, true); addEventListener('keydown', away)
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', away) }
+  }, [playMenu])
+  const ACT_LABEL: Record<DollAct, string> = { hat: 'Hát', nhay: 'Nhảy', votay: 'Vỗ tay', meo: 'Chơi với Mochi' }
+  const doAct = (act: DollAct) => {
+    const next = acting === act ? null : act
+    world().perform(next)
+    if (next) play(next === 'hat' ? 'sing' : next === 'nhay' ? 'dance' : next === 'meo' ? 'meow' : 'clap')
+    else play('tap')
+    setActing(next)
+    setPlayMenu(false)
+  }
   const lookBag = useRef<(() => { x: number; y: number }) | undefined>(undefined), nearRef = useRef(near), toolRef = useRef(tool), canvas = useRef<HTMLCanvasElement | null>(null)
   const guide = useRef<HTMLSpanElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
@@ -195,7 +213,7 @@ export function Scene(p: Props) {
       return
     }
     if (h?.t === 'item' && !nearRef.current && live.current.onItem?.(e, h.id)) return
-    if (h?.t === 'may') { track(e, (_, dx, _dy, on) => { if (on) w.twirl(dx) }, (m, on) => { if (m && !on) live.current.onTap?.(h) }); return }
+    if (h?.t === 'may') { track(e, (_, dx, _dy, on, dt) => { if (on) w.twirl(dx, dt) }, (m, on, still) => { if (on) { w.twirlLet(!!m && still < 80); return } if (m) live.current.onTap?.(h) }); return }
     track(e, (_, dx, dy, on, dt) => { if (on) w.turn(dx, dy, dt) }, (m, on, still) => {
       if (on) { w.let(!!m && still < 70); return }
       if (!m) return
@@ -222,9 +240,29 @@ export function Scene(p: Props) {
       <div className="pins" ref={pins}>{p.pins?.map((q) => <div key={q.id} className={q.wide ? 'pin lip' : 'pin'} style={{ visibility: 'hidden' }}>{q.node}</div>)}</div>
       {!near && !look && p.children}
       {lost && <p className="lostgl" role="alert">Cảnh 3D vừa tạm dừng. Đang mở lại, mọi thứ vẫn còn nguyên.</p>}
-      {mode === 'phong' && !p.show.still && !look && <div className="mochiDock">
-        <button onClick={() => { w().callCat(); play('tap') }}>Gọi ra thảm</button>
-        <button onClick={() => { setOpen(false); setTool('tay'); setNear(true) }}>Chăm Mochi</button>
+      {mode === 'phong' && !p.show.still && !look && (
+        <div className="roomPlayDock" ref={playBox}>
+          <div className="roomPlayBar">
+            <button type="button" aria-expanded={playMenu} onClick={() => { play('tap'); setPlayMenu((v) => !v) }}>✨ Tương tác {playMenu ? '▴' : '▾'}</button>
+            {acting && <button type="button" className="stopAct" onClick={() => doAct(acting)}>■ Dừng {ACT_LABEL[acting].toLowerCase()}</button>}
+          </div>
+          {playMenu && (
+            <div className="roomPlayMenu" role="menu" aria-label="Tương tác với Mây và Mochi">
+              <button type="button" aria-pressed={acting === 'hat'} onClick={() => doAct('hat')}>🎵 Hát</button>
+              <button type="button" aria-pressed={acting === 'nhay'} onClick={() => doAct('nhay')}>💃 Nhảy</button>
+              <button type="button" aria-pressed={acting === 'votay'} onClick={() => doAct('votay')}>👏 Vỗ tay</button>
+              <button type="button" aria-pressed={acting === 'meo'} onClick={() => doAct('meo')}>🐱 Chơi với Mochi</button>
+              <hr />
+              <button type="button" onClick={() => { w().callCat(); play('tap'); setPlayMenu(false) }}>🐾 Gọi Mochi ra thảm</button>
+              <button type="button" className="accent" onClick={() => { setOpen(false); setPlayMenu(false); setTool('tay'); setNear(true) }}>🐱 Chăm Mochi gần hơn</button>
+            </div>
+          )}
+        </div>
+      )}
+      {mode === 'may' && !p.show.still && !look && <div className="mayDock" role="group" aria-label="Tương tác với công chúa">
+        {([['hat', '🎵', 'Hát'], ['nhay', '💃', 'Nhảy'], ['votay', '👏', 'Vỗ tay']] as const).map(([id, icon, label]) => (
+          <button key={id} type="button" aria-pressed={acting === id} onClick={() => doAct(id)}><i aria-hidden="true">{icon}</i>{acting === id ? `Dừng ${label.toLowerCase()}` : label}</button>
+        ))}
       </div>}
       {!look && <div className="viewTools">
         {mode === 'tu' && !p.show.still && !open && <button aria-label="Tới chỗ Mochi" onClick={() => setNear(true)}>🐱</button>}
@@ -249,7 +287,14 @@ export function Scene(p: Props) {
 
         <section className="catBar" aria-label="Chơi với Mochi">
           <CareHint say={say} />
-          {tool === 'banh' && <div><button onClick={() => { if (w().offerTreat()) setSay(careStatus(w().cat, 'banh')) }}>Đưa bánh</button></div>}
+          <div className="catTricks" role="group" aria-label="Trò vui với Mochi">
+            <button type="button" onClick={() => { w().catMeow(); play('meow'); setSay('Meo meo~! Mochi gọi bé đó! 🐱') }}>🗣️ Gọi Meo</button>
+            <button type="button" onClick={() => { w().catWave(); play('clap'); setSay('Mochi giơ chân đập tay với bé nè! 🐾') }}>🐾 Đập tay</button>
+            <button type="button" onClick={() => { w().catSpin(); play('dance'); setSay('Mochi bật nhảy xoay vòng vui quá! ✨') }}>✨ Xoay vòng</button>
+            <button type="button" onClick={() => { w().catToss(); play('lift'); setSay('Ném bóng rồi! Xem Mochi vồ bóng kìa! 🎾') }}>🎾 Ném bóng</button>
+            <button type="button" onClick={() => { const sleeping = w().catNap(); play('tap'); setSay(sleeping ? 'Mochi cuộn tròn ngủ khò khò… 💤' : 'Mochi tỉnh dậy vươn vai rồi! ☀️') }}>💤 Ngủ / Dậy</button>
+            {tool === 'banh' && <button type="button" onClick={() => { if (w().offerTreat()) setSay(careStatus(w().cat, 'banh')) }}>🍪 Đưa bánh</button>}
+          </div>
           <div>
             {TOOLS.map(([k, name, mark]) => <button key={k} aria-pressed={tool === k} onClick={() => { if (tool === k) w().tool(k); else setTool(k) }}><i aria-hidden="true">{mark}</i>{name}</button>)}
             <button className="leave" onClick={() => { setNear(false); setTool('tay') }}>Xong</button>

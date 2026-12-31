@@ -48,6 +48,7 @@ export class Cat {
   haunts: string[] | null = null
   private touch: Touch | null = null; private last: Touch | null = null; private from: V3 | null = null
   private v = 0; private hurry = 0; private joy = 0; private given = 0; private flick = 0; private turned = 0; private gaze: V3 | null = null; private gazeFor = 0
+  private talk = 0; private wavePaw = 0; private spin = 0
   private path: Spot[] = []; private goal: Spot | null = null; private rest = 6; private kicks = 0; private leap = { x: 0, z: 0, x1: 0, z1: 0 }; private charge = 0; private seed = 7; private wait = 0; private floor = 0; private bored = 0
   constructor(public world: World) {}
   private rand() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296 }
@@ -87,6 +88,14 @@ export class Cat {
   /** Phản ứng ngắn khi bạn chơi gửi tim: giật tai và ngẩng lên, không di chuyển. */
   cheer() { this.flick = 1; this.turned = 0.9 }
   party() { if (!this.busy) this.set('mung') }
+  /** Gọi Mochi kêu meo meo dễ thương. */
+  meow() { this.talk = 0.9; this.flick = 1; this.turned = 1 }
+  /** Mochi ngồi giơ chân trước đập tay chào bé. */
+  highFive() { this.wavePaw = 1.3; this.flick = 1; this.turned = 1; if (this.mode === 'nam') this.set('ngoi') }
+  /** Mochi bật nhảy xoay vòng 360° vui vẻ. */
+  spinJump() { if (this.busy) return; this.spin = 0.6; this.set('mung') }
+  /** Đổi giữa cuộn tròn ngủ gật và ngồi dậy. */
+  nap() { if (this.busy) return false; this.path = []; this.set(this.mode === 'nam' ? 'ngoi' : 'nam'); return this.mode === 'nam' }
   get busy() { return this.mode === 'vo' || this.mode === 'an' || this.mode === 'mung' }
   put(s: Spot, yaw = 0) { this.x = s.x; this.z = s.z; this.y = this.floor = s.y; this.yaw = yaw; this.path = []; this.goal = s; this.set(s.lie ? 'nam' : 'ngoi'); Object.assign(this.pose, { sit: s.lie ? 0 : 1, lie: s.lie ? 1 : 0, crouch: 0 }) }
   goTo(s: Spot) {
@@ -131,6 +140,8 @@ export class Cat {
     if (this.touch?.brush && this.touch.zone === 'lung' && good > 0.2) { const at = this.touch.s * (PATCHES - 1); for (let i = 0; i < PATCHES; i++) this.tidy[i] = Math.min(1, this.tidy[i] + (Math.max(0, 1 - Math.abs(i - at) / 1.85) * good * h) / 0.48) }
     if (this.touch?.wipe && this.touch.zone !== 'lung' && this.touch.zone !== 'duoi' && good > 0.2) this.clean = Math.min(1, this.clean + good * h / 1.6)
     this.flick = Math.max(0, this.flick - h / 0.35); this.turned = Math.max(0, this.turned - h); this.gazeFor = Math.max(0, this.gazeFor - h)
+    this.talk = Math.max(0, this.talk - h); this.wavePaw = Math.max(0, this.wavePaw - h)
+    if (this.spin > 0) { const step = Math.min(this.spin, h); this.yaw += (Math.PI * 2 * step) / 0.6; this.spin = Math.max(0, this.spin - h) }
 
     this.roll(h)
     this.act(h, E)
@@ -291,11 +302,12 @@ export class Cat {
     const back = z === 'lung' && t ? 0.35 + 0.65 * s : z === 'lung' ? s * 0.6 : 0
     move('arch', back, 0.14); if (t?.zone === 'lung') move('archAt', t.s, 0.09)
     move('wag', low ? 0.95 : z === 'lung' && s > 0.1 ? 0.8 : hurry > 0.3 ? 1 : lie ? 0.12 : 0.34, 0.3); move('curl', z === 'lung' ? 0.4 + 0.6 * s : lie ? 0.9 : low ? 0.05 : 0.45, 0.3)
-    move('paw', m === 'vo' ? 1 : m === 'rinh' && this.charge > 0.2 && this.feather && this.feather[1] > 0.9 ? 0.4 : 0, 0.07); move('chew', m === 'an' ? 1 : 0, 0.1)
+    move('paw', m === 'vo' || this.wavePaw > 0 ? 1 : m === 'rinh' && this.charge > 0.2 && this.feather && this.feather[1] > 0.9 ? 0.4 : 0, 0.07)
+    move('chew', m === 'an' || this.talk > 0 ? 1 : 0, 0.08)
     move('lean', z === 'ma-trai' ? s : z === 'ma-phai' ? -s : 0, 0.2)
   }
   /** Còn gì đang chuyển động không, để vòng vẽ biết lúc nào được nghỉ. */
-  get quiet() { return !this.grooming && !this.turned && !this.touch && this.stroke < 0.01 && (this.mode === 'nam' || this.mode === 'ngoi') && !this.prey() && !this.treat }
+  get quiet() { return !this.grooming && !this.turned && !this.touch && this.stroke < 0.01 && this.talk <= 0 && this.wavePaw <= 0 && this.spin <= 0 && (this.mode === 'nam' || this.mode === 'ngoi') && !this.prey() && !this.treat }
 }
 
 const FACE: [Touch['zone'], number, number][] = [['tran', 0, 0.62], ['ma-trai', 0.68, -0.1], ['ma-phai', -0.68, -0.1], ['cam', 0, -0.62]]

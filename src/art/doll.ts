@@ -27,6 +27,8 @@ export const DOLL_CAPS = { ball: 90, bead: 232, box: 26, slab: 24, tube: 16, con
 
 /** Tâm trạng trên mặt: mỉm cười, cười tươi, thắc mắc, chăm chú. */
 export type Mood = 0 | 1 | 2 | 3
+/** Hoạt động tương tác của công chúa Mây: hát, nhảy, vỗ tay, chơi với Mochi. */
+export type DollAct = 'hat' | 'nhay' | 'votay' | 'meo'
 export interface Load { color: string; geo: 'ball' | 'box' | 'pill' | 'tube' | 'cone' }
 export interface Move {
   /** Quãng đường đã đi (đơn vị cảnh). Bước chân tính từ đây nên bàn chân không trượt. */
@@ -36,11 +38,13 @@ export interface Move {
   /** Đầu quay thêm so với thân, và ngẩng lên. */
   turn: number; up: number
   mood: Mood; reach: number; wave: number
+  /** Hoạt động đang biểu diễn và thời gian đã chạy (giây). */
+  act?: DollAct | null; actT?: number
   basket: { load: Load[]; color: string; mark: number } | null
   /** Bỏ chi tiết li ti khi nhân vật nhỏ trên màn hình; mắt, nơ và dáng đi luôn giữ. */
   small: boolean
 }
-export const REST: Move = { dist: 0, go: 0, turn: 0, up: 0, mood: 0, reach: 0, wave: 0, basket: null, small: false }
+export const REST: Move = { dist: 0, go: 0, turn: 0, up: 0, mood: 0, reach: 0, wave: 0, act: null, actT: 0, basket: null, small: false }
 /** Lò xo có giảm chấn cho tóc, nơ, váy và giỏ: đi thì trễ lại, dừng thì đung đưa rồi lặng. */
 class Spring { x = 0; v = 0; constructor(private k: number, private c: number) {} to(goal: number, dt: number) { const n = Math.ceil(dt / 0.012); for (let i = 0; i < n; i++) { const h = dt / n; this.v += ((goal - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h } return this.x } }
 
@@ -53,6 +57,7 @@ export function makeDoll() {
   const hold = [0, 1].map(() => ({ on: false, x: 0, z: 0, yaw: 0, dx: 0, dz: 0, turn: 0 }))
   root.scale.setScalar(UNIT); head.scale.setScalar(HEAD)
   let worn: Outfit = {}, only: Slot | null = null, blink = 0, last = 0, fine = 0, mug: { m: T.Matrix4 } | null = null
+  let actBlend = 0, lastAct: DollAct | null = null
   const base = new Map<T.Object3D, [number, number, number]>([[root, [0, 0, 0]], [hip, [0, HIP, 0]], [cloth, [0, HIP + 10, 0]], [chest, [0, CHEST, 0]], [head, [0, NECK, 0]], [knot, [0, 286, -4]], [tails[0], [-55, 218, -8]], [tails[1], [55, 218, -8]], [mane, [0, 226, -34]], [feet[0], [-13, 14, 0]], [feet[1], [13, 14, 0]], [purse, [0, 0, 0]]])
   /** Thêm khối theo tọa độ lúc đứng nghỉ, tự đổi sang hệ của khớp. */
   const add = (on: T.Object3D, g: Geo, c: string, x: number, y: number, z: number, w: number, h: number, d: number, f: Finish = 'gloss', rx = 0, ry = 0, rz = 0) => { const b = base.get(on)!; rig.add(on, g === 'ball' && Math.max(w, h) <= 9 ? 'bead' : g, c, x - b[0], y - b[1], z - b[2], w, h, d, f, rx, ry, rz) }
@@ -250,10 +255,52 @@ export function makeDoll() {
       const step = Math.sin(phase * TAU * 2) * go * slow, hz = calm ? 0 : swayX.to(T.MathUtils.clamp(fore * 0.055, -0.4, 0.4) + step * 0.07, dt), hx = calm ? 0 : swayZ.to(T.MathUtils.clamp(-vy * 0.045 - side * 0.05, -0.4, 0.4) + Math.sin(phase * TAU) * go * 0.08, dt)
       if (s > blink + 0.13) blink = s + 1.8 + (Math.sin(s * 91.7) + 1) * 1.7
       const w = Math.sin(s * 1.3) * slow * (1 - go), breath = Math.sin(s * 1.9) * slow
-      hip.position.set(Math.sin(phase * TAU) * 1.6 * go * slow + w * 1.1, HIP - 1.5 * go + Math.abs(Math.cos(phase * TAU)) * 2.4 * go * slow, 0)
-      hip.rotation.set(0.1 * go * slow + move.reach * 0.1, Math.sin(phase * TAU) * -0.09 * go * slow, w * -0.012 - (calm ? 0 : T.MathUtils.clamp(vy * 0.02, -0.12, 0.12)))
-      chest.rotation.set(breath * 0.012, Math.sin(phase * TAU) * 0.15 * go * slow + move.turn * 0.22, w * 0.02); chest.scale.set(1, 1 + breath * 0.006, 1)
-      head.rotation.set((pose === 1 ? -0.03 : 0.01) + Math.sin(s * 0.8) * 0.03 * slow * (1 - go) - move.up - 0.1 * go * slow, Math.sin(s * 0.55) * 0.12 * slow * (1 - go) + move.turn, w * -0.03 + (pose === 1 ? -0.1 : 0) + (move.mood === 2 ? 0.2 : 0))
+      // Hòa mượt vào/ra động tác (ease-in/out) để chuyển động tự nhiên, không bao giờ bị giật khựng.
+      const wantAct = slow && go < 0.1 ? (move.act ?? null) : null
+      if (wantAct) lastAct = wantAct
+      actBlend += ((wantAct ? 1 : 0) - actBlend) * (jump ? 1 : 1 - Math.exp(-dt * 8.5))
+      if (actBlend < 0.005) { actBlend = 0; lastAct = null }
+      const act = actBlend > 0.005 ? lastAct : null, mix = actBlend, actT = move.actT ?? 0
+      // Nhảy: bước nhún mềm có đà (anticipation) + đổi chân nhẹ + xoay vòng uyển chuyển mỗi chu kỳ 3.6s.
+      const danceBeat = actT * 4.2, danceSin = Math.sin(danceBeat)
+      const hop = act === 'nhay' ? Math.max(0, danceSin) ** 1.45 * mix : 0
+      const dip = act === 'nhay' ? Math.min(0, danceSin) * 5.5 * mix : 0
+      const danceSway = act === 'nhay' ? Math.sin(actT * 2.1) * mix : 0
+      const cycle = actT % 3.6, spinU = act === 'nhay' ? T.MathUtils.clamp((cycle - 1.9) / 0.85, 0, 1) : 0
+      const spinYaw = spinU > 0 && spinU < 1 ? (spinU * spinU * (3 - 2 * spinU)) * TAU * mix : 0
+      // Hát: nhịp thở đung đưa mềm mại, lệch pha tự nhiên từ hông -> ngực -> đầu.
+      const singHip = act === 'hat' ? Math.sin(actT * 2.4) * mix : 0
+      const singChest = act === 'hat' ? Math.sin(actT * 2.4 - 0.35) * mix : 0
+      const singHead = act === 'hat' ? Math.sin(actT * 2.4 - 0.65) * mix : 0
+      const singBob = act === 'hat' ? (0.5 - 0.5 * Math.cos(actT * 4.8)) * mix : 0
+      // Vỗ tay: nhịp mở-khép êm theo đường cos, có độ nảy tự nhiên ở vai và đầu.
+      const clapWave = act === 'votay' ? 0.5 - 0.5 * Math.cos(actT * 6.0) : 0
+      const clapHit = act === 'votay' ? (1 - clapWave) * mix : 0
+      // Chơi với Mochi: hơi cúi dịu dàng, đầu nghiêng nhẹ và tay vuốt vòng mềm mại.
+      const petPhase = actT * 3.1, petWave = act === 'meo' ? Math.sin(petPhase) * mix : 0, petArch = act === 'meo' ? Math.cos(petPhase) * mix : 0
+      const meoK = act === 'meo' ? mix : 0
+      const showMood: Mood = act === 'hat' ? (Math.sin(actT * 5.8) > 0.25 ? 2 : 1) : act ? 1 : move.mood
+      hip.position.set(
+        Math.sin(phase * TAU) * 1.6 * go * slow + w * 1.1 + danceSway * 7.5 + singHip * 5.5,
+        HIP - 1.5 * go + Math.abs(Math.cos(phase * TAU)) * 2.4 * go * slow + hop * 22 + dip + singBob * 4 + clapHit * 4.5 - meoK * 11,
+        meoK * 6,
+      )
+      hip.rotation.set(
+        0.1 * go * slow + move.reach * 0.1 - hop * 0.06 + meoK * 0.2,
+        Math.sin(phase * TAU) * -0.09 * go * slow + danceSway * 0.2 + spinYaw,
+        w * -0.012 - (calm ? 0 : T.MathUtils.clamp(vy * 0.02, -0.12, 0.12)) + danceSway * 0.06 + singHip * 0.045 + (act === 'votay' ? Math.sin(actT * 3.0) * 0.03 * mix : 0),
+      )
+      chest.rotation.set(
+        breath * 0.012 + clapHit * 0.045 + meoK * 0.1,
+        Math.sin(phase * TAU) * 0.15 * go * slow + move.turn * 0.22 - danceSway * 0.11,
+        w * 0.02 + singChest * 0.075 + meoK * 0.05,
+      )
+      chest.scale.set(1, 1 + breath * 0.006, 1)
+      head.rotation.set(
+        (pose === 1 ? -0.03 : 0.01) + Math.sin(s * 0.8) * 0.03 * slow * (1 - go) - move.up - 0.1 * go * slow - (act === 'hat' ? (0.04 + singBob * 0.04) : 0) + clapHit * 0.06 + meoK * 0.14,
+        Math.sin(s * 0.55) * 0.12 * slow * (1 - go) + move.turn + singHead * 0.11,
+        w * -0.03 + (pose === 1 ? -0.1 : 0) + (move.mood === 2 ? 0.2 : 0) + danceSway * 0.13 + singHead * 0.13 + (act === 'votay' ? Math.sin(actT * 3.0) * 0.09 * mix : 0) - meoK * 0.14 + petWave * 0.04,
+      )
       cloth.rotation.set(calm ? 0 : dress2.to(hz * 0.35, dt), 0, calm ? 0 : dress3.to(hx * 0.4, dt)); mane.rotation.set(hz * 0.55 + move.up * 0.55, 0, hx * 0.5)
       knot.rotation.set(-hz * 0.22, 0, hx * 0.18)
       tails.forEach((j, i) => j.rotation.set(hz * 0.95 + move.up * 0.6, (i ? 1 : -1) * hz * 0.25, hx * 0.8 + (i ? 1 : -1) * (Math.abs(hz) * 0.22 + 0.02 * breath)))
@@ -272,7 +319,8 @@ export function makeDoll() {
             n.set(o.x, here.y, o.z).applyMatrix4(rel.copy(root.matrixWorld).invert()); o.dx = n.x - x; o.dz = n.z - z * go; o.turn = T.MathUtils.clamp(Math.atan2(Math.sin(o.yaw - ry), Math.cos(o.yaw - ry)), -0.7, 0.7)
             const far = Math.hypot(o.dx, o.dz); if (far > 34) { o.dx *= 34 / far; o.dz *= 34 / far; n.set(x + o.dx, 0, z * go + o.dz).applyMatrix4(root.matrixWorld); o.x = n.x; o.z = n.z }
           } else { o.on = false; const e = jump || !slow ? 0 : Math.exp(-dt * 14); o.dx *= e; o.dz *= e; o.turn *= e }
-          feet[i].position.set(x + o.dx, 14 + lift * go, z * go + o.dz); feet[i].rotation.set(plant ? 0 : (Math.sin(u * Math.PI * 0.9) * 0.75 - 0.35 * u) * go, d * 0.1 + o.turn, 0); feet[i].updateMatrixWorld(true)
+          const footLift = act === 'nhay' ? hop * 18 + Math.max(0, Math.sin(danceBeat + i * Math.PI)) * 6 * mix : 0
+          feet[i].position.set(x + o.dx, 14 + lift * go + footLift, z * go + o.dz); feet[i].rotation.set((plant ? 0 : (Math.sin(u * Math.PI * 0.9) * 0.75 - 0.35 * u) * go) + hop * 0.18, d * 0.1 + o.turn, 0); feet[i].updateMatrixWorld(true)
           if (long && go < 0.05) continue
           a.set(d * 12.5, 102, 0).applyMatrix4(rel.makeTranslation(0, 0, 0)); a.x += hip.position.x; c.copy(feet[i].position); c.y += 10; c.z -= 1; E.set(0, 0, 1); limbTo(a, c, 40, E, b)
           limb(pile, a, b, 11, SKIN, 'skin', R); limb(pile, b, c, 9.6, SKIN, 'skin', R)
@@ -288,8 +336,23 @@ export function makeDoll() {
           if (d === -1 && wave > 0.02) want.lerp(E.set(-66 + Math.sin(s * 9) * 8 * slow, 204, 40), wave)
           if (d === -1 && move.reach > 0.01) want.lerp(E.set(-16, 160, 66), move.reach)
           if (d === -1 && move.mood === 2) want.set(-26, 186, 46)
-          hands[i].lerp(want, hands[i].lengthSq() && !jump ? 1 - Math.exp(-dt * 22) : 1); c.copy(hands[i]); E.set(d * 0.8, -0.3, -0.7); limbTo(a, c, 27, E, b)
+          if (act === 'hat') {
+            want.lerp(d === 1 ? E.set(19 + singChest * 3, 196 + singBob * 5, 47) : E.set(-54 - singChest * 6, 176 + Math.sin(actT * 2.4 - 0.8) * 11, 32), mix)
+          } else if (act === 'nhay') {
+            want.lerp(E.set(d * (52 + danceSway * d * 9), 196 + hop * 18 + Math.sin(danceBeat - 0.35 + i) * 7, 24 + Math.sin(danceBeat + d) * 9), mix)
+          } else if (act === 'votay') {
+            want.lerp(E.set(d * (9 + clapWave * 22), 174 + clapHit * 5, 50), mix)
+          } else if (act === 'meo') {
+            want.lerp(d === 1 ? E.set(16 + petWave * 11, 146 + petArch * 7, 64 + petArch * 5) : E.set(-44, 148 + petWave * 4, 28), mix)
+          }
+          hands[i].lerp(want, hands[i].lengthSq() && !jump ? 1 - Math.exp(-dt * 15) : 1); c.copy(hands[i]); E.set(d * 0.8, -0.3, -0.7); limbTo(a, c, 27, E, b)
           limb(pile, a, b, 7.4, SKIN, 'skin', R); limb(pile, b, c, 6.6, SKIN, 'skin', R); pile.add('ball', mat(c.x, c.y, c.z, 16.5, 17, 15.5).premultiply(R), SKIN, 'skin'); pile.add('bead', mat(c.x - d * 5, c.y + 3, c.z + 6.5, 6.5, 9, 6.5, 0, 0, d * 0.5).premultiply(R), SKIN, 'skin')
+          // Micro hồng ngôi sao dễ thương khi Mây hát!
+          if (act === 'hat' && d === 1 && mix > 0.3) {
+            pile.add('tube', mat(c.x - 3, c.y + 10, c.z + 4, 7.5 * mix, 24 * mix, 7.5 * mix, 0.35, 0, 0.3).premultiply(R), '#ff7ca8', 'gloss')
+            pile.add('ball', mat(c.x - 8, c.y + 23, c.z + 9, 17 * mix, 17 * mix, 17 * mix).premultiply(R), '#fff1f7', 'gloss')
+            pile.add('star', mat(c.x - 8, c.y + 23, c.z + 18, 11 * mix, 11 * mix, 4 * mix).premultiply(R), '#ffcf54', 'gloss')
+          }
           if (f) {
             const col = sleeve === 'voan' ? '#dccbf7' : f.cut === 'bacha' ? CREAM : f.color, fin: Finish = f.cut === 'tapde' ? 'caro' : 'cloth'
             if (sleeve === 'dai' || sleeve === 'voan') { limb(pile, a, b, 12.5, col, 'cloth', R); n.subVectors(c, b).multiplyScalar(0.62).add(b); limb(pile, b, n, 12, col, 'cloth', R); K.copy(mat(n.x, n.y, n.z, 23, 9, 23)).premultiply(R); pile.add('ball', K, sleeve === 'voan' ? '#efe6fd' : WHITE, 'cloth') }
@@ -309,7 +372,7 @@ export function makeDoll() {
         }
         if (!basket && !bag) purse.position.set(0, -999, 0)
       } else purse.position.set(0, 110, 0)
-      if (mug) { FX.glow = calm || s < blink ? 1 : 0.1; FX.sweep = move.mood; FX.x = T.MathUtils.clamp(move.turn * 1.2 + Math.sin(s * 0.55) * 0.5 * slow * (1 - go), -1, 1); FX.y = 0 }
+      if (mug) { FX.glow = calm || s < blink ? 1 : 0.1; FX.sweep = showMood; FX.x = T.MathUtils.clamp(move.turn * 1.2 + Math.sin(s * 0.55) * 0.5 * slow * (1 - go), -1, 1); FX.y = 0 }
       const hide = move.small ? fine * 0.028 : 0
       for (const p of rig.pieces) { if (p.on === purse && !(only || (worn.bag && !cross() && !move.basket))) continue; if (hide && p.m.elements[0] !== 0 && Math.abs(p.m.elements[0]) + Math.abs(p.m.elements[1]) + Math.abs(p.m.elements[2]) < hide && p.geo === 'bead') continue; pile.add(p.geo, K.multiplyMatrices(p.on.matrixWorld, p.m), p.color, p.finish, p === (mug as unknown) ? FX : undefined) }
       if (shade && !only) { const p = root.getWorldPosition(n), z = (Math.max(44, flare(worn, 80)[0]) / 40) * (k / UNIT); shade.add('blob', mat(p.x, p.y + 0.02, p.z, 1.8 * z, 1.45 * z, 1, -Math.PI / 2), '#6b3f58', 0.42) }

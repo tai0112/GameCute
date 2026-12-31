@@ -6,6 +6,7 @@ import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
 import { Countdown, Results, Rivals, Timer, useBeat } from './MatchParts'
 import { Views, ViewSwitch } from '../ui/Views'
+import { CuteLoading } from '../ui/common'
 import { useSave } from '../ui/store'
 import type { Display, counterScene } from '../art/counterScene'
 import './counter.css'
@@ -38,7 +39,7 @@ export function Counter({net,s,onRest,onQuit}:{net:Net;s:NetState;onRest:()=>voi
     <header><button onClick={onRest}>Về phòng</button><ViewSwitch/><Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
     <div className="shopScroll">
       {m.start!==null && net.now()>=m.start &&
-        (isDuo(m.mode)?m.pair&&<Suspense fallback={<p className="empty" role="status">Đang mở trò chơi…</p>}><DuoBoard key={m.pair.stage} net={net} s={s}/></Suspense>:<Ticket mode={m.mode} net={net} s={s}/>)}
+        (isDuo(m.mode)?m.pair&&<Suspense fallback={<CuteLoading inline text="Đang mở trò chơi" />}><DuoBoard key={m.pair.stage} net={net} s={s}/></Suspense>:<Ticket mode={m.mode} net={net} s={s}/>)}
     </div>
     {m.start===null && <div className="count3">Đang mở tiệm…</div>}
     {m.start!==null && !m.result && <Countdown net={net} start={m.start} go="Mở tiệm!"/>}

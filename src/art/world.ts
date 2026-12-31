@@ -5,7 +5,7 @@ import type { Outfit } from '../engine/outfit'
 import { clamp, deg, hitBall, hitBox, nearest, Orbit, type Aim, type V3 } from '../engine/orbit'
 import { fitShelf, paired as pairedOn, tierY } from '../engine/fit'
 import { BACK, BAY, Frame, INSIDE, TIER, type Plan } from '../engine/plan'
-import { DOLL_CAPS, flare, makeDoll, REST as DOLL_REST } from './doll'
+import { DOLL_CAPS, flare, makeDoll, REST as DOLL_REST, type DollAct } from './doll'
 import { gl, shoot } from './gl'
 import { ACCENT, chestOf, drawFrame, floorOf, SKY } from './frame'
 import { buildHall, buildSet, drawDoors, drawLining, type Hall } from './hall'
@@ -425,9 +425,56 @@ export function createWorld() {
       if (comb) { const [x, y, z] = comb, o = orbit.out(), q = 0.16, yaw = orbit.now.yaw; living.add('box', mat(x + o[0] * q, y + o[1] * q + 0.1, z + o[2] * q, 0.62, 0.24, 0.2, 0, yaw), '#c9b9ff', 'gloss'); living.add('pill', mat(x + o[0] * (q + 0.1), y + 0.32, z + o[2] * (q + 0.1), 0.17, 0.55, 0.15, 0, yaw), '#b9a5f2', 'gloss') }
     }
     if (dollShown()) {
-      const k = JSON.stringify(v.outfit)
-      if (k !== worn) { worn = k; doll.dress(v.outfit, null) }
+      if (v.outfit !== lastOutfit) {
+        lastOutfit = v.outfit
+        const k = JSON.stringify(v.outfit)
+        if (k !== worn) { worn = k; doll.dress(v.outfit, null) }
+      }
+      if (Math.abs(turnedVel) > 1e-5) {
+        turnedGoal += turnedVel * dt
+        turnedVel *= Math.exp(-dt / 210)
+        if (Math.abs(turnedVel) < 1e-4) turnedVel = 0
+      }
+      const turnEase = v.calm ? 1 : 1 - Math.exp(-dt / 42)
+      turned += (turnedGoal - turned) * turnEase
+      if (Math.abs(turnedGoal - turned) < 1e-4) turned = turnedGoal
       const p = hall.doll; doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z); doll.root.rotation.y = p.yaw + turned
+      if (dollAct) {
+        const elapsed = now - dollActStart
+        gesture.act = dollAct; gesture.actT = elapsed / 1000
+        if (!v.calm && now - dollActSpark > 420) {
+          dollActSpark = now
+          const side = (Math.random() - 0.5) * 1.4
+          const sx = dollAct === 'meo' ? (p.x + cat.x) / 2 + side * 0.5 : p.x + side
+          const sz = dollAct === 'meo' ? (p.z + cat.z) / 2 : p.z + 0.6
+          sparks.push({ x: sx, y: bottom + (dollAct === 'meo' ? 1.5 : 2.8) + Math.random() * 1.1, z: sz, vx: side * 0.3, vy: 1.05, t: now, tim: dollAct === 'hat' || dollAct === 'votay' || dollAct === 'meo' })
+        }
+        // Chơi liên tục với Mochi: mỗi ~2.6 giây Mochi lại phản hồi đáng yêu (meo, đập tay, xoay vòng) cho tới khi người chơi tắt đi!
+        if (v.mode === 'phong' && now - dollActBeat > 2600) {
+          dollActBeat = now
+          cat.watch([p.x, 1.8, p.z], 3.2)
+          if (dollAct === 'meo') {
+            const tx = p.x + Math.sin(p.yaw) * 1.65, tz = p.z + Math.cos(p.yaw) * 1.65
+            if (Math.hypot(cat.x - tx, cat.z - tz) > 1.3) cat.call(tx, tz)
+            else {
+              const turn = (dollActStep++ % 3)
+              if (turn === 0) { cat.meow(); cat.highFive() }
+              else if (turn === 1) cat.spinJump()
+              else cat.cheer()
+            }
+            const toCat = Math.atan2(cat.x - p.x, cat.z - p.z)
+            turnedGoal = nearest(turnedGoal, toCat - p.yaw)
+          } else if (dollAct === 'nhay') {
+            cat.spinJump()
+          } else if (dollAct === 'votay') {
+            cat.party()
+          } else {
+            cat.cheer()
+          }
+        }
+      } else {
+        gesture.act = null; gesture.actT = 0
+      }
       const aim = hand?.now
       const watch = v.mode === 'phong' && Math.hypot(cat.x-p.x,cat.z-p.z)<4
       const gaze = aim || watch && cat
@@ -442,10 +489,10 @@ export function createWorld() {
     renderer.render(scene, camera)
     on.draw?.()
     if (!drawn) drawn = true
-    return !v.calm || run || !!hand || !!look
+    return !v.calm || run || !!hand || !!look || !!dollAct || Math.abs(turnedGoal - turned) > 1e-4 || Math.abs(turnedVel) > 1e-5
   }
   const gesture = { ...DOLL_REST }
-  let lowered: Mode | null = null, turned = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
+  let lowered: Mode | null = null, turned = 0, turnedGoal = 0, turnedVel = 0, lastOutfit: Outfit | null = null, dollAct: DollAct | null = null, dollActStart = 0, dollActSpark = 0, dollActBeat = 0, dollActStep = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
 
   const api = {
     on, orbit, pick, draw, pace,
@@ -560,7 +607,7 @@ export function createWorld() {
     zoomAt(f: number, px?: number, py?: number) { if (all) all = false; orbit.zoomAt(f, px, py); clampAim(); fitted = false; if (view?.mode === 'tu') bay = clamp(frame.bayAt(orbit.goal.x), 0, frame.bays - 1); tell(); wake() },
     fit() { all = false; refit() },
     overview() { all = !all; refit() },
-    front() { before = { yaw: orbit.goal.yaw, pitch: orbit.goal.pitch }; const s = start(view!.mode); if (view!.mode === 'may') turned = 0; go(s) },
+    front() { before = { yaw: orbit.goal.yaw, pitch: orbit.goal.pitch }; const s = start(view!.mode); if (view!.mode === 'may') { turnedGoal = 0; turnedVel = 0 } go(s) },
     /** Trở về góc trước khi bấm chính diện. */
     previous() { if (before) { const b = before; before = null; go(b) } },
     hasPrevious: () => !!before,
@@ -579,8 +626,46 @@ export function createWorld() {
     spotOf(id: number) { const t = things.get(id); return t ? orbit.project([t.now.x, t.now.y + (shapeOf(t.model).h * t.now.s) / 2, t.now.z]) : null },
 
     // ── Mây
-    twirl(dx: number) { turned += dx * 0.0078; wake() },
-    get turned() { return turned }, set turned(v: number) { turned = v },
+    twirl(dx: number, dt = 16) {
+      const step = dx * 0.0082
+      turnedGoal += step
+      const inst = step / Math.max(8, Math.min(60, dt))
+      turnedVel = turnedVel * 0.55 + inst * 0.45
+      wake()
+    },
+    twirlLet(go: boolean) {
+      if (!go || view?.calm) turnedVel = 0
+      else turnedVel = clamp(turnedVel, -0.012, 0.012)
+      wake()
+    },
+    perform(act: DollAct | null) {
+      dollAct = act
+      if (!act) { wake(); return }
+      dollActStart = performance.now()
+      dollActSpark = 0
+      dollActBeat = performance.now()
+      dollActStep = 0
+      if (view?.mode === 'phong' && hall) {
+        const p = hall.doll
+        cat.watch([p.x, 1.8, p.z], 3.4)
+        if (act === 'meo') {
+          const tx = p.x + Math.sin(p.yaw) * 1.65, tz = p.z + Math.cos(p.yaw) * 1.65
+          cat.call(tx, tz)
+          cat.meow()
+          cat.highFive()
+          const toCat = Math.atan2(cat.x - p.x, cat.z - p.z)
+          turnedGoal = nearest(turnedGoal, toCat - p.yaw)
+          for (let i = 0; i < 4; i++) sparks.push({ x: (p.x + cat.x) / 2 + (i - 1.5) * 0.35, y: bottom + 1.4 + i * 0.2, z: (p.z + cat.z) / 2, vx: (i - 1.5) * 0.25, vy: 1.15, t: performance.now() + i * 110, tim: true })
+        } else if (act === 'nhay') {
+          cat.spinJump()
+        } else {
+          cat.cheer()
+          if (act === 'votay') cat.party()
+        }
+      }
+      wake()
+    },
+    get turned() { return turnedGoal }, set turned(v: number) { turned = turnedGoal = v; turnedVel = 0 },
 
     // ── Mochi
     tool(t: Tool) {
@@ -641,6 +726,39 @@ export function createWorld() {
     callCat() {
       const rug = cat.world.spots.tham
       if (!cat.busy) { cat.goTo(rug); cat.cheer(); wake() }
+    },
+    catMeow() {
+      cat.meow()
+      const p = mochi.point('tran')
+      sparks.push({ x: p[0], y: p[1] + 0.35, z: p[2], vx: 0, vy: 0.95, t: performance.now(), tim: true })
+      wake()
+    },
+    catWave() {
+      cat.highFive()
+      const p = mochi.point('tran')
+      for (let i = 0; i < 3; i++) sparks.push({ x: p[0] + (i - 1) * 0.25, y: p[1] + 0.25, z: p[2] + 0.2, vx: (i - 1) * 0.3, vy: 1.05, t: performance.now() + i * 60, tim: i === 1 })
+      wake()
+    },
+    catSpin() {
+      cat.spinJump()
+      const p = mochi.point('tran')
+      for (let i = 0; i < 5; i++) sparks.push({ x: p[0] + (i - 2) * 0.24, y: p[1] + 0.2, z: p[2], vx: (i - 2) * 0.45, vy: 1.35, t: performance.now() + i * 45, tim: i % 2 === 0 })
+      wake()
+    },
+    catToss() {
+      const w = cat.world.bounds, fx = Math.sin(cat.yaw), fz = Math.cos(cat.yaw)
+      cat.ball.held = false
+      cat.ball.x = clamp(cat.x + fx * 1.1, w.x0 + 0.2, w.x1 - 0.2)
+      cat.ball.z = clamp(cat.z + fz * 1.1, w.z0 + 0.2, w.z1 - 0.2)
+      cat.ball.vx = fx * 2.4 + (Math.random() - 0.5) * 1.4
+      cat.ball.vz = fz * 2.4 + (Math.random() - 0.5) * 1.4
+      cat.cheer()
+      wake()
+    },
+    catNap() {
+      const sleeping = cat.nap()
+      wake()
+      return sleeping
     },
     goTo(s: Place) { cat.goTo(s); wake() },
     catPoint: (z: Zone, s?: number) => orbit.project(mochi.point(z, s)),

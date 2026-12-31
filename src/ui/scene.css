@@ -45,10 +45,24 @@
   .catBar p { font-size: 12px; padding: 4px 6px; }
   .catBar progress { width: 95%; }
 }
-.mochiDock { position:absolute; z-index:2; top:calc(64px + env(safe-area-inset-top)); left:12px; background:#fffaf4f5; display:flex; border-radius:24px; padding:3px; box-shadow:0 3px 10px #82395b20; }
-.mochiDock button { border:0; background:transparent; color:#763751; padding:0 12px; min-height:44px; border-radius:22px; font-size:14px; font-weight:800; }
-.mochiDock button:last-child { background:#a43e66; color:white; }
-.mochiDock button:active { transform:scale(.96); }
+.roomPlayDock { position:absolute; z-index:3; top:calc(62px + env(safe-area-inset-top)); left:12px; display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+.roomPlayBar { background:#fffaf4f5; display:flex; align-items:center; gap:4px; border-radius:24px; padding:3px; box-shadow:0 3px 12px #82395b22; border:1.5px solid #f2cad8; }
+.roomPlayBar button { border:0; background:transparent; color:#763751; padding:0 13px; min-height:40px; border-radius:20px; font-size:13.5px; font-weight:800; white-space:nowrap; }
+.roomPlayBar button.stopAct { background:#a43e66; color:#fff; }
+.roomPlayBar button:active { transform:scale(.96); }
+.roomPlayMenu { background:#fffdf9fa; border:1.5px solid #f2cad8; border-radius:20px; padding:6px; display:grid; gap:4px; min-width:196px; box-shadow:0 10px 28px #68314c28; }
+.roomPlayMenu hr { border:0; border-top:1px solid #f3dce4; margin:2px 6px; }
+.roomPlayMenu button { border:0; background:transparent; color:#6b324e; text-align:left; padding:8px 12px; min-height:40px; border-radius:14px; font-size:14px; font-weight:800; }
+.roomPlayMenu button:hover, .roomPlayMenu button:focus-visible { background:#ffeef4; }
+.roomPlayMenu button[aria-pressed='true'], .roomPlayMenu button.accent { background:#a43e66; color:#fff; }
+.mayDock { position:absolute; z-index:2; bottom:8px; left:50%; transform:translateX(-50%); background:#fffaf4f5; display:flex; flex-wrap:wrap; justify-content:center; gap:4px; border-radius:24px; padding:3px; box-shadow:0 3px 10px #82395b20; max-width:calc(100% - 24px); }
+.mayDock button { border:0; background:transparent; color:#763751; padding:0 11px; min-height:40px; border-radius:20px; font-size:13px; font-weight:800; display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.mayDock button i { font-style:normal; font-size:15px; }
+.mayDock button[aria-pressed='true'] { background:#a43e66; color:white; }
+.mayDock button:active { transform:scale(.96); }
+.catBar .catTricks { gap:5px; max-width:min(100%, 440px); }
+.catBar .catTricks button { min-height:36px; padding:4px 10px; border-radius:18px; font-size:12.5px; background:#fffaf7f5; color:#763751; }
+@media (max-width: 420px) { .mayDock { left:8px; transform:none; } .mayDock button { padding:0 9px; font-size:12px; } }
 .catGuide { position:absolute; top:0; left:0; pointer-events:none; z-index:1; }
 .catGuide::before,.catGuide::after { content:''; position:absolute; border:2px solid white; border-radius:50%; box-shadow:0 1px 5px #85314e60; }
 .catGuide::before { width:30px; height:30px; margin:-17px; background:#fc93b53d; }

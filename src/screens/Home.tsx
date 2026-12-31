@@ -22,10 +22,16 @@ export function Home() {
   const s = useSave()
   const [open, setOpen] = useState<'settings' | 'photo' | null>(null)
   const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, feast = useMemo(() => feastOf(s), [s.done, s.fairs, s.studio.stars]), plan = useMemo(() => decorPlan(shelf, s.room, feast), [shelf, s.room, feast]), items = useMemo(() => (shelf ? decorItems(shelf) : []), [shelf])
-  const [nook, setNook] = useState(false), { pic } = useView(), [snap, take] = useSnap('phong', 1, feast)
+  const [nook, setNook] = useState(false), [menu, setMenu] = useState(false), menuBox = useRef<HTMLDivElement>(null), { pic } = useView(), [snap, take] = useSnap('phong', 1, feast)
   // Tiếp tục màn đang dở; nếu đã xong thì tới màn chưa qua kế tiếp.
   const next = !s.done.includes(s.lastLevel) || s.drafts[s.lastLevel] || s.drafts[1000 + s.lastLevel] ? s.lastLevel : LEVELS.find((l) => !s.done.includes(l.id))?.id
   useEffect(() => { if (pic === '3d') setNook(false) }, [pic])
+  useEffect(() => {
+    if (!menu) return
+    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuBox.current?.contains(e.target as Node)) setMenu(false) }
+    addEventListener('pointerdown', away, true); addEventListener('keydown', away)
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', away) }
+  }, [menu])
   return (
     <main className="home">
       <h1 className="sr">BBiSummer Princess, căn phòng nhỏ của công chúa</h1>
@@ -34,7 +40,21 @@ export function Home() {
           onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />} />
       {nook && <CatNook calm={s.settings.calm} onClose={() => setNook(false)} />}
       <div className="hud"><strong className="logo">BBiSummer Princess{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
-      <div className="continue">{pic==='3d' && <nav className="roomDoors" aria-label="Hoạt động trong phòng">{DOORS.map(([id,name,to])=><button key={id} className="tagbtn" onClick={()=>go(to)}>{name}</button>)}</nav>}<Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} /><Btn label="Phòng 2D" onClick={() => enterStudio('2d')} /><Btn label="Phòng 3D" onClick={() => enterStudio('3d')} /><Btn icon="play" kind="main" label={next ? `Chơi tiếp màn ${next}` : 'Xem lại các màn'} onClick={() => go(next ? `man/${next}` : 'man')} /></div>
+      <div className="continue">
+        <div className="homeMenuWrap" ref={menuBox}>
+          <Btn label={menu ? 'Đóng ▾' : 'Khám phá ▴'} pressed={menu} onClick={() => setMenu((v) => !v)} />
+          {menu && (
+            <nav className="homeDrawer" aria-label="Hoạt động trong phòng">
+              {DOORS.map(([id, name, to]) => <button key={id} type="button" onClick={() => { setMenu(false); go(to) }}>{name}</button>)}
+              <hr />
+              <button type="button" onClick={() => { setMenu(false); enterStudio(pic === '3d' ? '2d' : '3d') }}>Mở {pic === '3d' ? 'Phòng 2D' : 'Phòng 3D'}</button>
+            </nav>
+          )}
+        </div>
+        <Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} />
+        <Btn label={pic === '3d' ? 'Phòng 3D' : 'Phòng 2D'} onClick={() => enterStudio(pic === '3d' ? '3d' : '2d')} />
+        <Btn icon="play" kind="main" label={next ? `Màn ${next}` : 'Các màn'} onClick={() => go(next ? `man/${next}` : 'man')} />
+      </div>
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
       {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'room', title: `Căn phòng của ${s.princess}`, layout: shelf, outfit: s.outfit, room: s.room, feast }} onClose={() => setOpen(null)} />}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}

@@ -12,6 +12,7 @@ import { INVITES } from './data/fashion'
 import { LEVEL } from './data/levels'
 import { Home } from './screens/Home'
 import { initAudio } from './ui/audio'
+import { CuteLoading } from './ui/common'
 import { openView } from './ui/view'
 import { loadSave, useRoute, useSave } from './ui/store'
 
@@ -23,15 +24,14 @@ const DecorRoute = lazy(() => import('./screens/Decor').then((m) => ({ default: 
 const Dress = lazy(() => import('./screens/Dress').then((m) => ({ default: m.Dress })))
 const Invites = lazy(() => import('./screens/Dress').then((m) => ({ default: m.Invites })))
 const Album = lazy(() => import('./screens/Album').then((m) => ({ default: m.Album })))
-const Loading = ({ text = 'Đang mở…' }: { text?: string }) => <main className="pageLoading" role="status"><span>{text}</span></main>
-const WAIT = <Loading />
+const WAIT = <CuteLoading />
 function App() {
   const [page, id] = useRoute().split('/')
   const { settings } = useSave()
   useEffect(() => { document.documentElement.classList.toggle('calm', settings.calm) }, [settings.calm])
   switch (page) {
-    case 'studio': return <Suspense fallback={<Loading text="Đang mở phòng…" />}><Studio /></Suspense>
-    case 'choi-chung': case 'phong': case 'may-chu': return <Suspense fallback={<Loading text="Đang mở sảnh…" />}><Online page={page} code={id} /></Suspense>
+    case 'studio': return <Suspense fallback={<CuteLoading text="Đang mở phòng" />}><Studio /></Suspense>
+    case 'choi-chung': case 'phong': case 'may-chu': return <Suspense fallback={<CuteLoading text="Đang mở sảnh" />}><Online page={page} code={id} /></Suspense>
     case 'man': return <Suspense fallback={WAIT}>{LEVEL.has(Number(id)) && Number(id) < 1000 ? <Play key={id} id={Number(id)} /> : <Levels />}</Suspense>
     case 'trang-tri': return <Suspense fallback={WAIT}><DecorRoute id={id} /></Suspense>
     case 'tu-do': return <Suspense fallback={WAIT}><Dress /></Suspense>

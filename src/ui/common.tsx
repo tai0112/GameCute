@@ -119,5 +119,37 @@ export function PhotoDialog({ shot, onClose, saved, onDelete, snap }: { shot: Sh
     </Dialog>
   )
 }
+/** Màn hình chờ dễ thương với mèo Mochi nhún nhảy và hạt sao lấp lánh. */
+export function CuteLoading({ text = 'Đang mở', inline = false }: { text?: string; inline?: boolean }) {
+  return (
+    <div className={`pageLoading${inline ? ' inline' : ''}`} role="status" aria-live="polite">
+      <div className="loadCard">
+        <div className="loadMascot" aria-hidden="true">
+          <i className="loadSpark s1">♡</i>
+          <i className="loadSpark s2">✦</i>
+          <i className="loadSpark s3">✦</i>
+          <svg viewBox="0 0 100 96">
+            <path d="M22 40 L14 14 L38 26 Z" fill="#f7a05b" stroke="#6b3850" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M78 40 L86 14 L62 26 Z" fill="#f7a05b" stroke="#6b3850" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M21 34 L18 20 L32 27 Z" fill="#ffc4d6" />
+            <path d="M79 34 L82 20 L68 27 Z" fill="#ffc4d6" />
+            <ellipse cx="50" cy="54" rx="34" ry="29" fill="#fff3e2" stroke="#6b3850" strokeWidth="3.5" />
+            <path d="M24 38 Q50 22 76 38 Q68 26 50 25 Q32 26 24 38 Z" fill="#f7a05b" />
+            <path d="M46 26 L46 34 M50 25 L50 35 M54 26 L54 34" stroke="#c86531" strokeWidth="2.8" strokeLinecap="round" />
+            <ellipse cx="30" cy="59" rx="6" ry="3.8" fill="#ff94b2" opacity=".75" />
+            <ellipse cx="70" cy="59" rx="6" ry="3.8" fill="#ff94b2" opacity=".75" />
+            <circle cx="37" cy="51" r="4.8" fill="#431c2e" />
+            <circle cx="63" cy="51" r="4.8" fill="#431c2e" />
+            <circle cx="35.4" cy="49.3" r="1.7" fill="#fff" />
+            <circle cx="61.4" cy="49.3" r="1.7" fill="#fff" />
+            <ellipse cx="50" cy="56" rx="3" ry="2.2" fill="#f27a96" />
+            <path d="M44 60 Q47 64 50 60 Q53 64 56 60" fill="none" stroke="#6b3850" strokeWidth="2.6" strokeLinecap="round" />
+          </svg>
+        </div>
+        <span className="loadText">{text.replace(/…+$/, '')}<span className="loadDots" aria-hidden="true"><i /><i /><i /></span></span>
+      </div>
+    </div>
+  )
+}
 /** Lời dặn dài bị gọn còn hai dòng trên máy nhỏ; chạm vào để đọc hết, chạm lần nữa để gọn lại. */
 export const unfold = (e: { currentTarget: HTMLElement }) => { e.currentTarget.toggleAttribute('data-full') }

@@ -136,5 +136,28 @@ dialog { border: 2px solid var(--plum); border-radius: 24px; background: var(--p
 }
 .studio.market .wants .routeTo :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
 .studio.market .lines span, .studio.market .pickup { overflow-wrap: anywhere; }
-.pageLoading { display: grid; place-items: center; min-height: 100dvh; background: #fff1ea; color: #713457; font-weight: 800; padding: 24px; text-align: center; }
-.pageLoading span { background: #fffaf7; border: 2px solid #f5c9da; border-radius: 24px; padding: 14px 22px; box-shadow: 0 10px 28px #68314c18; }
+.pageLoading { position: relative; display: grid; place-items: center; min-height: 100dvh; background: radial-gradient(circle at 50% 40%, #fffaf7 0%, #ffe8f1 55%, #f4e4ff 100%); color: #713457; font-weight: 800; padding: 24px; text-align: center; overflow: hidden; }
+.pageLoading.inline { min-height: 220px; border-radius: 26px; background: radial-gradient(circle at 50% 40%, #fffaf7 0%, #ffedf4 75%); }
+.loadCard { display: flex; flex-direction: column; align-items: center; gap: 10px; background: #fffdf9ee; border: 2.5px solid #ffd0e0; border-radius: 30px; padding: 22px 28px 18px; box-shadow: 0 14px 36px #913d641e, 0 4px 0 #f4bfd2; }
+.loadMascot { position: relative; width: 88px; height: 84px; display: grid; place-items: center; }
+.loadMascot svg { width: 76px; height: 76px; animation: loadBounce 1.15s cubic-bezier(.34,1.2,.64,1) infinite; transform-origin: 50% 85%; }
+.loadMascot::after { content: ''; position: absolute; bottom: 2px; width: 46px; height: 10px; border-radius: 50%; background: #d48ba738; animation: loadShadow 1.15s ease-in-out infinite; }
+.loadSpark { position: absolute; font-style: normal; pointer-events: none; animation: loadTwinkle 1.4s ease-in-out infinite; }
+.loadSpark.s1 { top: -2px; left: 2px; color: #ff77a8; font-size: 16px; animation-delay: 0s; }
+.loadSpark.s2 { top: 4px; right: 0; color: #f6b84c; font-size: 15px; animation-delay: .4s; }
+.loadSpark.s3 { bottom: 16px; left: -6px; color: #b58ef2; font-size: 13px; animation-delay: .75s; }
+.loadText { display: flex; align-items: center; gap: 6px; font-size: 15px; color: #7a3659; }
+.loadDots { display: inline-flex; gap: 4px; align-items: center; }
+.loadDots i { width: 7px; height: 7px; border-radius: 50%; background: #ff7ca8; animation: loadDot 1s ease-in-out infinite; }
+.loadDots i:nth-child(2) { background: #ffb86c; animation-delay: .16s; }
+.loadDots i:nth-child(3) { background: #b594f5; animation-delay: .32s; }
+@keyframes loadBounce { 0%, 100% { transform: translateY(0) scale(1.04, .95); } 45% { transform: translateY(-11px) scale(.97, 1.05); } }
+@keyframes loadShadow { 0%, 100% { transform: scale(1); opacity: .65; } 45% { transform: scale(.74); opacity: .35; } }
+@keyframes loadTwinkle { 0%, 100% { transform: translateY(0) scale(.85); opacity: .45; } 50% { transform: translateY(-6px) scale(1.18); opacity: 1; } }
+@keyframes loadDot { 0%, 80%, 100% { transform: translateY(0) scale(.85); opacity: .5; } 40% { transform: translateY(-5px) scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loadMascot svg, .loadMascot::after, .loadSpark, .loadDots i { animation: none !important; } }
+.homeMenuWrap { position: relative; }
+.homeDrawer { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 4; min-width: 184px; background: #fffdf9fa; border: 1.5px solid #f2cad8; border-radius: 20px; padding: 6px; display: grid; gap: 4px; box-shadow: 0 10px 28px #68314c28; }
+.homeDrawer hr { border: 0; border-top: 1px solid #f3dce4; margin: 2px 6px; }
+.homeDrawer button { border: 0; background: transparent; color: #6b324e; text-align: left; padding: 8px 12px; min-height: 40px; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 800; }
+.homeDrawer button:hover, .homeDrawer button:focus-visible { background: #ffeef4; }
