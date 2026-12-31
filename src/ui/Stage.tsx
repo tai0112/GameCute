@@ -82,9 +82,25 @@ const NONE: number[] = []
 export function Stage(p: Props) {
   const { plan } = p, { pic } = useView(), l = useLayers(p.calm, true), flat = l.top === 'luoi', topRef = useRef(l.top), plane = useRef<Flat>(null), begun = useRef(false), solid = useRef<{ bay: number; all: boolean } | null>(null)
   topRef.current = l.top
-  const box = useRef<HTMLDivElement>(null), basket = useRef<HTMLElement>(null), ghost = useRef<HTMLDivElement>(null), scene = useRef<SceneApi>(null)
+  const box = useRef<HTMLDivElement>(null), basket = useRef<HTMLElement>(null), ghost = useRef<HTMLDivElement>(null), landing = useRef<HTMLDivElement>(null), scene = useRef<SceneApi>(null)
   const live = useRef(p), stop = useRef(() => {}), dragged = useRef(false)
   const [bay, setBay] = useState(0), [all, setAll] = useState(false), [focus, setFocus] = useState({ bay: 0, tier: 0 }), [note, setNote] = useState(''), [carried, carry] = useState<string | null>(null), [fromBag, setFromBag] = useState(false), [solo, setSolo] = useState(false)
+  const [flying, setFlying] = useState<{ model: string; from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
+  useLayoutEffect(() => {
+    if (!flying || !landing.current) return
+    const el = landing.current, { from, to } = flying
+    const mx = (from.x + to.x) / 2, my = Math.min(from.y, to.y) - 34
+    const anim = el.animate([
+      { transform: `translate3d(${from.x}px,${from.y}px,0) scale(1)`, opacity: 1 },
+      { transform: `translate3d(${mx}px,${my}px,0) scale(0.84)`, opacity: 0.96, offset: 0.45 },
+      { transform: `translate3d(${to.x}px,${to.y}px,0) scale(0.42)`, opacity: 0.12 },
+    ], { duration: 240, easing: 'cubic-bezier(.22,.82,.26,1)', fill: 'forwards' })
+    const done = () => setFlying((cur) => (cur === flying ? null : cur))
+    anim.onfinish = anim.oncancel = done
+    const card = basket.current?.querySelector<HTMLElement>(`[data-model="${flying.model}"]`)
+    card?.animate([{ transform: 'scale(0.88)' }, { transform: 'scale(1.07)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 260, delay: 110, easing: 'ease-out' })
+    return () => anim.cancel()
+  }, [flying])
   live.current = p
   // Mẫu theo khoang vừa xem hoặc vừa chạm; đang cầm món trên tay thì đứng yên để không nhảy dòng.
   const lastBay = useRef(0)
@@ -110,8 +126,7 @@ export function Stage(p: Props) {
   useLayoutEffect(() => { stop.current(); setSolo(false) }, [pic, l.top])
   useEffect(() => { if (l.top !== '3d') { begun.current = true; live.current.onReady?.() } }, [l.top])
   useEffect(() => () => stop.current(), [])
-  // Khoang đang xem do máy quay quyết định; đọc lại mỗi khi máy quay báo đổi.
-  useEffect(() => { if (flat || plan.lines.length < 2) return; const t = setInterval(() => { const w = room()?.info(); if (w) { setBay(w.bay); setAll(w.all) } }, 200); return () => clearInterval(t) }, [flat, plan, l.top])
+  const onView = useCallback((v: { bay: number; all: boolean }) => { setBay(v.bay); setAll(v.all) }, [])
 
   const locate = useCallback((i: number) => {
     const r = room()
@@ -154,16 +169,21 @@ export function Stage(p: Props) {
     const mark = (el: Element | null) => { if (el === over) return; over?.removeAttribute('data-over'); el?.setAttribute('data-over', ''); over = el }
     const bounds = browse ? basket.current?.getBoundingClientRect() : null
     const horizontalInBasket = (x: number, y: number) =>
-      !!browse && !!bounds && y >= bounds.top && y <= bounds.bottom && x >= bounds.left && x <= bounds.right && Math.abs(x - x0) > Math.abs(y - y0) * 1.5
+      !!browse && !!bounds && y >= bounds.top - 12 && y <= bounds.bottom + 12 && x >= bounds.left && x <= bounds.right && Math.abs(x - x0) > Math.abs(y - y0) * 1.15
     const move = (m: PointerEvent) => {
       if (m.pointerId !== id) return
       const x = m.clientX, y = m.clientY
       if (!on) {
-        // Vuốt ngang trong giỏ để đổi trang. Đi ra khỏi giỏ hoặc kéo chéo vào kệ thì cầm món.
+        // Khi đã khóa hướng vuốt ngang trong giỏ thì giữ nguyên cho tới khi nhấc tay để lướt mượt.
+        if (paging) { browse?.slide(x - x0); return }
         if (Math.hypot(x - x0, y - y0) < START) return
         if (live.current.locked) return
-        if (horizontalInBasket(x, y)) { paging = true; browse?.slide(x - x0); return }
-        if (paging) { browse?.cancel(); paging = false }
+        if (horizontalInBasket(x, y)) {
+          paging = true
+          try { basket.current?.setPointerCapture(id) } catch { /* Con trỏ vừa nhấc. */ }
+          browse?.slide(x - x0)
+          return
+        }
         on = dragged.current = true
         // Nút trong giỏ có thể đổi giữa chừng; giao con trỏ cho cả giỏ để không mất dấu ngón tay.
         if (h.from === null) try { basket.current?.setPointerCapture(id) } catch { /* Con trỏ vừa nhấc. */ }
@@ -211,8 +231,12 @@ export function Stage(p: Props) {
       const v = live.current, h2 = v.again ? v.again(h) : h
       // Áp dụng ngay để món trượt tiếp từ đúng điểm thả.
       if (h2 && drop && !v.locked) flushSync(() => { ok = to !== null ? to !== h2.from && send(h2, to) : inside(basket.current, drop.clientX, drop.clientY) && h2.from !== null && v.send(h2, 'bag') })
-      room()?.release(bagAt(model))
-      if (ok) return
+      const bagTarget = bagAt(model)
+      room()?.release(bagTarget)
+      if (ok) {
+        if (to === null && drop && !v.calm) setFlying({ model, from: { x: drop.clientX, y: drop.clientY - lift }, to: bagTarget })
+        return
+      }
       play('back')
       const c = canvas()
       // Thả trong khung tủ mà không trúng ô thì nói ngắn vì sao món quay về.
@@ -264,10 +288,10 @@ export function Stage(p: Props) {
           <div className="viewTools"><GridTool /></div>
         </> : pic === '2d' ? (
           <Plane api={plane} plan={plan} items={p.items} epoch={p.epoch} held={p.held?.from != null ? p.held.id : null} hint={p.hint ?? null} wait={p.wait ?? NONE} calm={p.calm} still={p.still} at={{ bay, all }} open={!begun.current} bagAt={bagAt} snap={p.snap}
-            onItem={down} onCancel={() => stop.current()} onView={(v) => { setBay(v.bay); setAll(v.all) }} onSolo={setSolo} tools={<GridTool />}
+            onItem={down} onCancel={() => stop.current()} onView={onView} onSolo={setSolo} tools={<GridTool />}
             onTap={(h) => { if (h?.t === 'cell') tapPlace(h.i); else if (h?.t === 'tu') tapPlace({ x: h.x, y: h.y, back: h.back }) }} />
         ) : (
-          <Scene api={scene} base="tu" label="Tủ mỹ phẩm 3D và mèo Mochi. Phím mũi tên để xoay, cộng và trừ để phóng, số 0 để vừa khung." calm={p.calm} pins={p.pins} tools={<GridTool />} onSolo={setSolo}
+          <Scene api={scene} base="tu" label="Tủ mỹ phẩm 3D và mèo Mochi. Phím mũi tên để xoay, cộng và trừ để phóng, số 0 để vừa khung." calm={p.calm} pins={p.pins} tools={<GridTool />} onSolo={setSolo} onView={onView}
             // Chỉ đưa máy quay sang khoang khác khi người chơi đã đổi khoang lúc ở 2D.
             resume={!begun.current ? undefined : solid.current && solid.current.bay === bay && solid.current.all === all ? null : { bay, all }}
             show={{ plan, items: p.items, epoch: p.epoch, held: p.held?.from != null ? p.held.id : null, hint: p.hint ?? null, wait: p.wait ?? NONE, light: !!p.light, still: !!p.still, bagAt, snap: p.snap }}
@@ -293,6 +317,7 @@ export function Stage(p: Props) {
           onLook={p.held && !flat ? () => { const h = p.held!, m = p.modelOf(h.id), r = canvas()?.getBoundingClientRect(), q = room()?.spotOf(h.id), from = h.from !== null && q && r ? { x: q.x + r.x, y: q.y + r.y } : bagAt(m); p.onHeld(null); if (topRef.current === '3d') scene.current?.inspect(h.id, m, p.nameOf(h.id), from, () => bagAt(m)); else plane.current?.inspect(h.id, m, p.nameOf(h.id), () => bagAt(m)) } : undefined} />
       )}
       <div hidden className="floatingItem" ref={ghost}>{carried && <Thumb model={carried} size={1} />}</div>
+      {flying && <div className="floatingItem" ref={landing}><Thumb model={flying.model} size={1} /></div>}
     </>
   )
 }

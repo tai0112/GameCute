@@ -1,7 +1,7 @@
 import {Cottage,useJournal} from "./Cottage"
 import './duo.css'
 import {isDuo,duo,together} from '../../shared/duo'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import qrcode from 'qrcode-generator'
 import { shoppingRules, type ShoppingRule, BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, SEATS, type Badge, type Mode } from '../../shared/protocol'
 import { encodeLook, readLook } from '../../shared/look'
@@ -16,10 +16,10 @@ import { fairOf, tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
 import { Btn, Confirm } from '../ui/common'
 import { getSave, go, useSave } from '../ui/store'
-import { Counter } from './Counter'
 import { isShop, shift } from '../../shared/shops'
-import { Market } from './Market'
-import { Match } from './Match'
+const Counter = lazy(() => import('./Counter').then((m) => ({ default: m.Counter })))
+const Market = lazy(() => import('./Market').then((m) => ({ default: m.Market })))
+const Match = lazy(() => import('./Match').then((m) => ({ default: m.Match })))
 import './studio.css'
 import './online.css'
 
@@ -166,7 +166,7 @@ function Session({ code, base }: { code: string; base: Base }) {
   )
   return (
     <>
-      {s.match && s.room.phase !== 'lobby' && s.table ? (isShop(s.match.mode) ? <Counter key={s.match.id} net={net} s={s} onRest={rest} onQuit={quit} /> : s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
+      {s.match && s.room.phase !== 'lobby' && s.table ? <Suspense fallback={<main className="pageLoading" role="status"><span>Đang mở ván…</span></main>}>{isShop(s.match.mode) ? <Counter key={s.match.id} net={net} s={s} onRest={rest} onQuit={quit} /> : s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />}</Suspense> : <Lobby net={net} s={s} base={base} onQuit={quit} />}
       {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bé được giữ 30 giây…</p>}
     </>
   )
@@ -216,7 +216,8 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
   const current=c.rule??'classic'
   const [category,chooseGroup]=useState(0)
   useEffect(()=>{chooseGroup(Math.max(0,aisles.findIndex(g=>g.rules.includes(current))))},[current,c.mode])
-  const [filter,choose]=useState('all')
+  const [filter, setFilter] = useState(() => { try { return sessionStorage.getItem('bbisummer-loc') || 'all' } catch { return 'all' } })
+  const choose = (k: string) => { setFilter(k); try { sessionStorage.setItem('bbisummer-loc', k) } catch { /* bỏ qua */ } }
   const duoMode=isDuo(c.mode)
   const wrongSize=duoMode&&room.seats.length!==2
   const uneven=c.rule==='team'&&room.seats.length===3

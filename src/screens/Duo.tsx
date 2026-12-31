@@ -2,9 +2,10 @@ import { Mochi } from '../art/Room'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { duo, costs, dist, fruit, pack, toys, words, outfits, themes, clawPos, row, together } from '../../shared/duo'
 import type { Net, NetState } from '../net/client'
-import { Princess } from '../art/Princess'
+import { DollShot } from '../art/pictures'
 import { readLook } from '../../shared/look'
 import { play } from '../ui/audio'
+import { failed, useView } from '../ui/view'
 import { useBeat } from './MatchParts'
 import './duo.css'
 
@@ -32,7 +33,9 @@ function Sketch({ lines, send, draw }: { lines: number[][]; send: (...v: number[
           }
         }}
         onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) set([...draft, ...point(e)])
+          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+          const [x, y] = point(e)
+          set((old) => (old.length >= 2 && Math.hypot(x - old[old.length - 2], y - old[old.length - 1]) < 4 ? old : [...old, x, y]))
         }}
         onPointerCancel={() => set([])}
         onPointerUp={(e) => {
@@ -91,11 +94,7 @@ function Model({ code }: { code: number }) {
     dress: clothes[1][(code >> 2) & 3],
     shoes: clothes[2][code >> 4],
   }
-  return (
-    <svg viewBox="0 0 240 390" height="155">
-      <Princess outfit={outfit} />
-    </svg>
-  )
+  return <DollShot outfit={outfit} backdrop="dau" />
 }
 export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
   const m = s.match!,
@@ -353,11 +352,11 @@ function Crane({ elapsed, axis, left, grab }: { elapsed: () => number; axis: num
   const ref = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const model = useRef<ReturnType<typeof import('../art/claw').machine> | null>(null)
-  const [solid, toggle] = useState(false)
+  const { solid } = useView()
   useEffect(() => {
     let active = true
     const el = canvas.current,
-      lost = () => toggle(false)
+      lost = () => failed()
     el?.addEventListener('webglcontextlost', lost)
     if (solid)
       import('../art/claw')
@@ -365,7 +364,7 @@ function Crane({ elapsed, axis, left, grab }: { elapsed: () => number; axis: num
           if (active && canvas.current) model.current = machine(canvas.current)
         })
         .catch(() => {
-          if (active) toggle(false)
+          if (active) failed()
         })
     return () => {
       active = false
@@ -397,7 +396,6 @@ function Crane({ elapsed, axis, left, grab }: { elapsed: () => number; axis: num
         {solid && <canvas ref={canvas} />}
       </div>
       <div className="pairActions">
-        <button onClick={() => toggle(!solid)}>{solid ? '2D' : '3D'}</button>
         <button className="go" disabled={!left} onClick={grab}>
           {axis ? 'Gắp ngay ↓' : 'Chốt cột ↔'}
         </button>

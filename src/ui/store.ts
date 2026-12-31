@@ -77,9 +77,25 @@ export function importImages(raw: unknown, next: Save) {
   if (list && typeof list === 'object') for (const p of next.album) if (Object.hasOwn(list, p.id) && okImage(list[p.id])) putImage(p.id, list[p.id] as string)
 }
 export const getSave = () => state
-export function update(change: Partial<Save> | ((s: Save) => Partial<Save>)) {
-  state = { ...state, ...(typeof change === 'function' ? change(state) : change) }
+let saveTimer = 0
+function flushDeferred() {
+  if (!saveTimer) return
+  clearTimeout(saveTimer); saveTimer = 0
   persist()
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  addEventListener('pagehide', flushDeferred)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushDeferred() })
+}
+export function update(change: Partial<Save> | ((s: Save) => Partial<Save>), defer = false) {
+  state = { ...state, ...(typeof change === 'function' ? change(state) : change) }
+  if (defer) {
+    clearTimeout(saveTimer)
+    saveTimer = window.setTimeout(flushDeferred, 300)
+  } else {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0 }
+    persist()
+  }
   listeners.forEach((l) => l())
 }
 export const useSave = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, getSave)

@@ -40,16 +40,20 @@ function Decor({ layout }: { layout: Layout }) {
   const [filter, setFilter] = useState({ kind: '', tone: '', theme: '' })
   const [open, setOpen] = useState<'look' | 'list' | 'clear' | 'photo' | null>(null)
 
-  const write = (l: Layout) => update((s) => ({ layouts: s.layouts.map((x) => (x.id === l.id ? l : x)) }))
+  const write = (l: Layout, defer = false) => update((s) => ({ layouts: s.layouts.map((x) => (x.id === l.id ? l : x)) }), defer)
   const commit = (patch: Partial<Layout>) => { setPast((p) => [...p.slice(-49), layout]); setFuture([]); write({ ...layout, ...patch }); setMsg('') }
   const undo = () => { const l = past.at(-1); if (l) { setPast(past.slice(0, -1)); setFuture([layout, ...future]); write({ ...l, name: layout.name }); hold(null) } }
   const redo = () => { const l = future[0]; if (l) { setFuture(future.slice(1)); setPast([...past, layout]); write({ ...l, name: layout.name }); hold(null) } }
 
-  const isBorrowed = (m: string) => !owned.cosmetics.has(m) && layout.borrowed.includes(m)
-  const list = COSMETICS.filter((c) => (owned.cosmetics.has(c.id) || layout.borrowed.includes(c.id)) && (!filter.kind || c.kind === filter.kind) && (!filter.tone || c.tone === filter.tone) && (!filter.theme || c.theme === filter.theme))
-  const goods: Good[] = tab === 'item' ? list.map((c) => ({ id: bagId(c.id, turn), model: c.id, name: c.name, tag: isBorrowed(c.id) ? <em title="Chỉ dùng trong kệ này">Mượn</em> : undefined })) : (Object.keys(STICKERS) as StickerKind[]).map((k) => ({ id: bagId('st:' + k, turn), model: 'st:' + k, name: STICKERS[k] }))
+  const list = useMemo(() => COSMETICS.filter((c) => (owned.cosmetics.has(c.id) || layout.borrowed.includes(c.id)) && (!filter.kind || c.kind === filter.kind) && (!filter.tone || c.tone === filter.tone) && (!filter.theme || c.theme === filter.theme)), [owned.cosmetics, layout.borrowed, filter])
+  const goods = useMemo<Good[]>(() => (tab === 'item'
+    ? list.map((c) => ({ id: bagId(c.id, turn), model: c.id, name: c.name, tag: !owned.cosmetics.has(c.id) && layout.borrowed.includes(c.id) ? <em title="Chỉ dùng trong kệ này">Mượn</em> : undefined }))
+    : (Object.keys(STICKERS) as StickerKind[]).map((k) => ({ id: bagId('st:' + k, turn), model: 'st:' + k, name: STICKERS[k] }))), [tab, list, turn, owned.cosmetics, layout.borrowed])
   const plan = useMemo(() => decorPlan(layout, save.room), [layout.shelf, layout.rows, layout.wall, save.room]), items = useMemo(() => decorItems(layout), [layout])
-  const modelOf = (n: number) => { const u = uidOf(n); return layout.items.find((i) => i.uid === u)?.model ?? (layout.stickers.find((s) => s.uid === u) ? 'st:' + layout.stickers.find((s) => s.uid === u)!.kind : u.split(':').slice(1, -1).join(':')) }
+  const itemByUid = useMemo(() => new Map(layout.items.map((i) => [i.uid, i])), [layout.items])
+  const stickerByUid = useMemo(() => new Map(layout.stickers.map((s) => [s.uid, s])), [layout.stickers])
+  const itemById = useMemo(() => new Map(items.map((x) => [x.id, x])), [items])
+  const modelOf = (n: number) => { const u = uidOf(n); const it = itemByUid.get(u); if (it) return it.model; const st = stickerByUid.get(u); return st ? 'st:' + st.kind : u.split(':').slice(1, -1).join(':') }
   const nameOf = (n: number) => { const m = modelOf(n); return m.startsWith('st:') ? STICKERS[m.slice(3) as StickerKind] : COSMETIC.get(m)!.name }
 
   /** Kết quả nếu thả món này ở đây; null nếu ngoài tủ hoặc quá chật. */
@@ -96,13 +100,13 @@ function Decor({ layout }: { layout: Layout }) {
     <main className="studio solo oldplay">
       <header>
         <Btn icon="back" label="Về phòng" bare onClick={() => go('')} />
-        <input className="name" aria-label="Tên kệ" value={layout.name} maxLength={40} onChange={(e) => write({ ...layout, name: e.target.value })} />
+        <input className="name" aria-label="Tên kệ" value={layout.name} maxLength={40} onChange={(e) => write({ ...layout, name: e.target.value }, true)} />
         <Btn icon="undo" label="Hoàn tác" bare disabled={!past.length} onClick={undo} /><Btn icon="redo" label="Làm lại" bare disabled={!future.length} onClick={redo} />
         <ViewSwitch />
       </header>
       <Stage plan={plan} items={items} goods={goods} epoch={`ke:${layout.id}`} held={held} onHeld={hold} modelOf={modelOf} nameOf={nameOf} send={send} snap={(n, model, to) => landing(n, model, to)?.spot ?? null} calm={save.settings.calm}
         empty={<p className="empty">Chưa có món nào hợp bộ lọc này.</p>}
-        grid={<div className="flat">{Array.from({ length: layout.rows }, (_, t) => <section key={t} className="flatTier"><h3>Tầng {t + 1}</h3>{layout.items.filter((i) => i.tier === t).sort((a, b) => a.u - b.u).map((i) => face(items.find((x) => x.id === numOf(i.uid))!))}<button disabled={!held} onClick={() => fill(t)} aria-label={`Đặt vào tầng ${t + 1}`}>+</button></section>)}<section className="flatTier"><h3>Hình dán</h3>{layout.stickers.map((s) => face(items.find((x) => x.id === numOf(s.uid))!))}</section></div>}
+        grid={<div className="flat">{Array.from({ length: layout.rows }, (_, t) => <section key={t} className="flatTier"><h3>Tầng {t + 1}</h3>{layout.items.filter((i) => i.tier === t).sort((a, b) => a.u - b.u).map((i) => face(itemById.get(numOf(i.uid))!))}<button disabled={!held} onClick={() => fill(t)} aria-label={`Đặt vào tầng ${t + 1}`}>+</button></section>)}<section className="flatTier"><h3>Hình dán</h3>{layout.stickers.map((s) => face(itemById.get(numOf(s.uid))!))}</section></div>}
         shelfTop={
           <div className="filters">
             <div className="seg"><button type="button" aria-pressed={tab === 'item'} onClick={() => setTab('item')}>Mỹ phẩm</button><button type="button" aria-pressed={tab === 'sticker'} onClick={() => setTab('sticker')}>Trang trí</button></div>

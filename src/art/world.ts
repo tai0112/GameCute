@@ -78,7 +78,7 @@ export function createWorld() {
   const things = new Map<number, Thing>(), sparks: { x: number; y: number; z: number; vx: number; vy: number; t: number; tim?: boolean }[] = []
   let view: Show | null = null, dirty = true, worn = '', prev = 0, used = 0, epoch = '', seen = '', planKey = '', drawn = false
   let doors: ReturnType<typeof drawDoors> = null, opened = 0
-  let bay = 0, all = false, fitted = true, before: { yaw: number; pitch: number } | null = null, told = ''
+  let bay = 0, all = false, fitted = true, before: { yaw: number; pitch: number } | null = null, infoNow: ViewInfo = { bay: 0, all: false, zoom: 1, back: false, turned: false }, hasInfo = false
   let hand: Thing | null = null, press: number | null = null, handAt = { x: 0, y: 0, lift: 0, out: false }, over: { spot: Spot; goal: Goal } | null = null, look: Thing | null = null, spin = 0, tip = 0
   let tool: Tool = 'tay', wand: V3 | null = null, comb: V3 | null = null
   const on: { draw?: () => void; view?: (v: ViewInfo) => void; cat?: (e: string) => void; wake: () => void } = { wake: () => {} }
@@ -139,8 +139,8 @@ export function createWorld() {
     else { g.x = clamp(g.x, b.x0, b.x1); g.z = clamp(g.z, b.z0, b.z1); g.y = clamp(g.y, bottom, bottom + 8) }
   }
   function tell() {
-    const n = nearest(0, orbit.goal.yaw), v: ViewInfo = { bay, all, zoom: Math.round((fit(view?.mode ?? 'tu').span / orbit.goal.span) * 100) / 100, back: Math.cos(orbit.goal.yaw) < 0.12, turned: Math.abs(n) > 0.05 || Math.abs(orbit.goal.pitch - front().pitch) > 0.05 }, k = JSON.stringify(v)
-    if (k !== told) { told = k; on.view?.(v) }
+    const n = nearest(0, orbit.goal.yaw), v: ViewInfo = { bay, all, zoom: Math.round((fit(view?.mode ?? 'tu').span / orbit.goal.span) * 100) / 100, back: Math.cos(orbit.goal.yaw) < 0.12, turned: Math.abs(n) > 0.05 || Math.abs(orbit.goal.pitch - front().pitch) > 0.05 }
+    if (!hasInfo || v.bay !== infoNow.bay || v.all !== infoNow.all || v.zoom !== infoNow.zoom || v.back !== infoNow.back || v.turned !== infoNow.turned) { hasInfo = true; infoNow = v; on.view?.(v) }
   }
   const go = (a: Partial<Aim>) => { orbit.fly(a); tell(); wake() }
   function refit() { row = 0; limits(view!.mode); go(fit(view!.mode)); fitted = true; tell() }
@@ -499,9 +499,11 @@ export function createWorld() {
         else { const far = Math.hypot(t.spot!.x - t.now.x, t.spot!.y - t.now.y) > 0.6; send(t, 'arc', rest(t.spot!), far ? 270 : 150, !far ? 0 : moved.length > 1 && t !== moved[0] ? 0.22 : 0.5, far && moved.length > 1 ? (t === moved[0] ? -1 : 1) : 0) }
       }
       for (const t of [...things.values()]) {
-        if (at.has(t.id) || t === hand || t === look || t.move === 'bag') continue
+        if (at.has(t.id) || t.move === 'bag') continue
+        t.cell = -1; t.spot = null
+        if (t === hand || t === look) continue
         const p = v.bagAt(t.model)
-        t.cell = -1; t.spot = null; send(t, 'bag', { ...fromPage(p.x, p.y), s: 0.35 }, 200, 0.25)
+        send(t, 'bag', { ...fromPage(p.x, p.y), s: 0.35 }, 200, 0.25)
       }
       for (const t of things.values()) {
         if (t === hand || t === look || !t.spot) continue
@@ -546,7 +548,7 @@ export function createWorld() {
     get looking() { return !!look }, get holding() { return !!hand },
 
     // ── Máy quay
-    info: () => JSON.parse(told || '{"bay":0,"all":false,"zoom":1,"back":false,"turned":false}') as ViewInfo,
+    info: (): ViewInfo => ({ ...infoNow }),
     scale: () => orbit.H / orbit.now.span,
     turn(dx: number, dy: number, dt?: number) { before = null; orbit.turn(dx, Math.abs(dy) < Math.abs(dx) * 0.32 ? 0 : dy * 0.45, dt); tell(); wake() },
     let(go: boolean) { orbit.let(go && !view?.calm); wake() },

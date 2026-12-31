@@ -1,11 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { useView } from '../ui/view'
-import { GOODS } from './goods'
 import { hasDeep, onDeep, snapShape } from './lazy'
 import { SHAPES, STICKER_SHAPES, type Shape } from './models'
 
 /** Ảnh nhỏ chụp từ chính mô hình 3D. Ở chế độ 2D trả về null để nơi gọi dùng tranh vẽ. */
-function sheet(shapes: () => Map<string, Shape>) {
+export function thumbSheet(shapes: () => Map<string, Shape>) {
   let pics: Map<string, string> | null = null, busy = false
   const subs = new Set<() => void>()
   function run() {
@@ -24,5 +23,4 @@ function sheet(shapes: () => Map<string, Shape>) {
   const listen = (f: () => void) => { subs.add(f); run(); return () => { subs.delete(f) } }, quiet = () => () => {}
   return () => { const on = useView().solid; return useSyncExternalStore(on ? listen : quiet, () => (on ? pics : null)) }
 }
-export const useThumbs = sheet(() => new Map<string, Shape>([...SHAPES, ...Object.entries(STICKER_SHAPES).map(([k, s]) => ['st:' + k, s] as const)]))
-export const useGoods = sheet(() => GOODS)
+export const useThumbs = thumbSheet(() => new Map<string, Shape>([...SHAPES, ...Object.entries(STICKER_SHAPES).map(([k, s]) => ['st:' + k, s] as const)]))

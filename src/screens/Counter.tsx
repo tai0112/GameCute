@@ -1,6 +1,6 @@
-import {isDuo} from '../../shared/duo'
-import {DuoBoard} from './Duo'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react'
+import { isDuo } from '../../shared/duo'
+const DuoBoard = lazy(() => import('./Duo').then((m) => ({ default: m.DuoBoard })))
 import { isShop, notes, order, shops, validOrder, type ShopMode } from '../../shared/shops'
 import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
@@ -35,10 +35,10 @@ export function Counter({net,s,onRest,onQuit}:{net:Net;s:NetState;onRest:()=>voi
   useBeat(100,room.phase==='countdown')
   if(!isShop(m.mode)) return null
   return <main className="studio net parlour" data-shop={m.mode}>
-    <header><button onClick={onRest}>Về phòng</button>{!m.pair&&<ViewSwitch/>}<Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
+    <header><button onClick={onRest}>Về phòng</button><ViewSwitch/><Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
     <div className="shopScroll">
       {m.start!==null && net.now()>=m.start &&
-        (isDuo(m.mode)?m.pair&&<DuoBoard key={m.pair.stage} net={net} s={s}/>:<Ticket mode={m.mode} net={net} s={s}/>)}
+        (isDuo(m.mode)?m.pair&&<Suspense fallback={<p className="empty" role="status">Đang mở trò chơi…</p>}><DuoBoard key={m.pair.stage} net={net} s={s}/></Suspense>:<Ticket mode={m.mode} net={net} s={s}/>)}
     </div>
     {m.start===null && <div className="count3">Đang mở tiệm…</div>}
     {m.start!==null && !m.result && <Countdown net={net} start={m.start} go="Mở tiệm!"/>}
@@ -137,7 +137,7 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
       {bloom&&<div className="stems">{o.choices.map(f=>{const left=o.pattern.filter(x=>x===f).length-a.filter(x=>x===f).length;return left!==0&&<span key={f}>{f} {left>0?'còn '+left:'dư '+(-left)}</span>})}</div>}
       {echo&&hidden&&<span>Đã nhớ {a.length}/{o.pattern.length} hình</span>}
       {tea&&<span>🧋 {Math.round(a.length/o.recipe.length*100)}% · {mix}/3 lần lắc</span>}
-      {mode==='cake'&&baked&&<div>Vuốt để bắt kem tuỳ thích<svg viewBox="0 0 220 68" className="icingPad" onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){const r=e.currentTarget.getBoundingClientRect();pipe(old=>[...old.slice(-120),[(e.clientX-r.left)*220/r.width,(e.clientY-r.top)*68/r.height]])}}}><rect x="4" y="5" width="212" height="58" rx="29" fill="#f6c48c"/>{icing.map(([x,y],k)=><circle key={k} cx={x} cy={y} r="8" fill="#fff6f3" stroke="#f7c8da"/>)}</svg></div>}
+      {mode==='cake'&&baked&&<div>Vuốt để bắt kem tuỳ thích<svg viewBox="0 0 220 68" className="icingPad" onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*220/r.width,y=(e.clientY-r.top)*68/r.height;pipe(old=>{const prev=old.at(-1);return prev&&Math.hypot(x-prev[0],y-prev[1])<5?old:[...old.slice(-120),[x,y]]})}}}><rect x="4" y="5" width="212" height="58" rx="29" fill="#f6c48c"/>{icing.map(([x,y],k)=><circle key={k} cx={x} cy={y} r="8" fill="#fff6f3" stroke="#f7c8da"/>)}</svg></div>}
       {mode==='parcel'&&full&&<div className="giftFold" style={{transform:'rotate('+((3-mix)*-4)+'deg)'}}>{['📦 Gấp giấy','💌 Gài thiệp','🎀 Thắt nơ','🎁 Xong rồi'][mix]}</div>}
     </div>
     <fieldset disabled={!!s.match?.result||!!s.pending.length||s.link!=='on'}>

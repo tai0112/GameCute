@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPE, type ReactNode, type Ref } from 'react'
 import { COSMETIC, KIND_NAMES, type Kind } from '../data/cosmetics'
 import { onPage, pageCount, settle, swipeDirection, turn, type Pages } from '../engine/pages'
 import type { Good } from './Stage'
@@ -6,6 +6,7 @@ import { play } from './audio'
 
 /** Bề ngang nhỏ nhất của thẻ, kể cả khe. */
 const CARD = 74
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim()
 export interface Browse {
   slide: (dx: number) => void
   release: (dx: number, elapsed: number) => void
@@ -25,9 +26,12 @@ interface Props {
 }
 /** Giỏ chia trang. Vuốt ngang trên thẻ hoặc trên dải trang để duyệt, kéo thẻ lên kệ để đặt. */
 export function Basket(p: Props) {
-  const area = useRef<HTMLDivElement>(null)
+  const area = useRef<HTMLDivElement>(null), searchBox = useRef<HTMLInputElement>(null)
   const [size, setSize] = useState<'thu' | 'vua' | 'mo'>('vua'), [kind, setKind] = useState<Kind | ''>(''), [fit, setFit] = useState({ cols: 5, rows: 1, side: false })
+  const [searching, setSearching] = useState(false), [query, setQuery] = useState('')
   const [mem, setMem] = useState<{ key: string; pages: Pages | null }>({ key: '', pages: null })
+  useEffect(() => { setQuery(''); setSearching(false) }, [p.fresh])
+  useEffect(() => { if (searching) searchBox.current?.focus() }, [searching])
   useLayoutEffect(() => {
     const el = area.current
     if (!el) return
@@ -40,11 +44,16 @@ export function Basket(p: Props) {
     read()
     const o = new ResizeObserver(read); o.observe(el)
     return () => o.disconnect()
-  }, [size])
-  const kinds = p.top ? [] : (Object.keys(KIND_NAMES) as Kind[]).filter((k) => p.goods.some((g) => COSMETIC.get(g.model)?.kind === k))
+  }, [size, searching])
+  const kinds = useMemo(() => (p.top ? [] : (Object.keys(KIND_NAMES) as Kind[]).filter((k) => p.goods.some((g) => COSMETIC.get(g.model)?.kind === k))), [p.top, p.goods])
   const only = kind && kinds.includes(kind) ? kind : ''
-  const list = only ? p.goods.filter((g) => COSMETIC.get(g.model)?.kind === only) : p.goods, models = list.map((g) => g.model), key = `${p.fresh}|${only}`
-  const pages = settle(mem.key === key ? mem.pages : null, models, fit.cols * fit.rows), count = pageCount(pages), at = new Map(list.map((g) => [g.model, g]))
+  const q = norm(query)
+  const { models, at } = useMemo(() => {
+    const l = p.goods.filter((g) => (!only || COSMETIC.get(g.model)?.kind === only) && (!q || norm(g.name).includes(q)))
+    return { models: l.map((g) => g.model), at: new Map(l.map((g) => [g.model, g])) }
+  }, [p.goods, only, q])
+  const key = `${p.fresh}|${only}|${q}`
+  const pages = settle(mem.key === key ? mem.pages : null, models, fit.cols * fit.rows), count = pageCount(pages)
   // Ghi nhớ trang ngay lúc vẽ để lần sau so với đúng trang đang thấy.
   if (mem.key !== key || mem.pages !== pages) setMem({ key, pages })
   // Move a single composited track. Pointer motion never updates React state.
@@ -63,8 +72,11 @@ export function Basket(p: Props) {
   function glide(x: number, speed = 0) {
     reset()
     if (!track.current || !x || reduced) return
-    state.animation = track.current.animate([{ transform: translate(x) }, { transform: translate(0) }],
-      { duration: Math.min(250, 115 + Math.abs(x) / (2.6 + speed)), easing: 'cubic-bezier(.18,.76,.26,1)' })
+    track.current.style.transform = translate(x)
+    const anim = track.current.animate([{ transform: translate(x) }, { transform: translate(0) }],
+      { duration: Math.min(240, 120 + Math.abs(x) / (2.8 + speed)), easing: 'cubic-bezier(.22,.82,.26,1)' })
+    state.animation = anim
+    anim.onfinish = anim.oncancel = () => { if (state.animation === anim) { state.animation = null; if (track.current) track.current.style.transform = '' } }
   }
   useLayoutEffect(() => {
     glide(state.enter, state.speed)
@@ -87,7 +99,7 @@ export function Basket(p: Props) {
         state.width = track.current.clientWidth
       }
       const edge = dx > 0 ? pages.page === 0 : pages.page === count - 1
-      state.dx = Math.sign(dx) * (edge ? Math.min(30, Math.abs(dx) * 0.18) : Math.min(Math.abs(dx), state.width))
+      state.dx = Math.sign(dx) * (edge ? Math.min(36, Math.abs(dx) * 0.22) : Math.min(Math.abs(dx), state.width))
       if (!state.frame) state.frame = requestAnimationFrame(() => {
         state.frame = 0
         if (track.current) track.current.style.transform = translate(state.dx)
@@ -95,7 +107,7 @@ export function Basket(p: Props) {
     },
     release(dx, elapsed) {
       const dir = swipeDirection(dx, elapsed)
-      if (dir) { state.speed = Math.min(3,Math.abs(dx)/Math.max(16,elapsed)); flip(dir) }
+      if (dir) { state.speed = Math.min(3, Math.abs(dx) / Math.max(16, elapsed)); flip(dir) }
       else glide(state.dx)
     },
     cancel: () => glide(state.dx),
@@ -104,15 +116,19 @@ export function Basket(p: Props) {
   const hot = useRef(0), press = (f: () => void) => ({ onPointerUp: (e: RPE) => { if (e.pointerType !== 'touch') return; hot.current = performance.now(); f() }, onClick: () => { if (performance.now() - hot.current > 700) f() } })
   const grow = (up: boolean) => setSize(up ? 'mo' : 'vua')
 
-  /** Dải giữa: vuốt ngang đổi trang, vuốt dọc mở hoặc thu giỏ. */
+  /** Dải giữa: vuốt ngang đổi trang, vuốt dọc mở hoặc thu giỏ. Khóa trục sau 6px để vuốt mượt. */
   function swipe(e: RPE) {
     if (!e.isPrimary || e.button) return
     const start = e.timeStamp
     const x = e.clientX, y = e.clientY, id = e.pointerId, el = e.currentTarget
+    let axis: 'x' | 'y' | null = null
     try { el.setPointerCapture(id) } catch { /* Con trỏ vừa nhấc. */ }
     const move = (m: Event) => {
       const q = m as PointerEvent
-      if (q.pointerId === id && Math.abs(q.clientX - x) > Math.abs(q.clientY - y)) browse.slide(q.clientX - x)
+      if (q.pointerId !== id) return
+      const dx = q.clientX - x, dy = q.clientY - y
+      if (!axis && Math.hypot(dx, dy) >= 6) axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+      if (axis === 'x') browse.slide(dx)
     }
     const end = (m: Event) => {
       const q = m as PointerEvent
@@ -120,7 +136,7 @@ export function Basket(p: Props) {
       el.removeEventListener('pointermove', move); el.removeEventListener('lostpointercapture', end)
       el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end)
       const dx = q.clientX - x, dy = q.clientY - y
-      if (q.type === 'pointerup' && Math.abs(dx) > Math.abs(dy)) browse.release(dx, q.timeStamp - start)
+      if (q.type === 'pointerup' && axis === 'x') browse.release(dx, q.timeStamp - start)
       else { browse.cancel(); if (q.type === 'pointerup' && Math.abs(dy) >= 24 && !fit.side) grow(dy < 0) }
     }
     el.addEventListener('pointermove', move); el.addEventListener('lostpointercapture', end)
@@ -151,9 +167,20 @@ export function Basket(p: Props) {
           <button aria-label="Trang trước" disabled={pages.page === 0} {...press(() => flip(-1))}>‹</button>
           <div className="strip" onPointerDown={swipe}><i aria-hidden="true" /><span aria-live="polite">Trang {pages.page + 1}/{count}</span></div>
           <button aria-label="Trang sau" disabled={pages.page >= count - 1} {...press(() => flip(1))}>›</button>
+          {p.goods.length > 0 && (
+            <button type="button" className="findBtn" aria-label="Tìm sản phẩm" title="Tìm sản phẩm" aria-pressed={searching} onClick={() => { play('tap'); setSearching((v) => { if (v) setQuery(''); return !v }) }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" /><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+            </button>
+          )}
           {kinds.length > 1 && (count > 1 || only) && <select aria-label="Lọc loại" value={only} onChange={(e) => setKind(e.target.value as Kind | '')}><option value="">Mọi loại</option>{kinds.map((k) => <option key={k} value={k}>{KIND_NAMES[k]}</option>)}</select>}
           {p.onLook && <button aria-label="Soi món đang chọn" title="Soi món đang chọn" onClick={p.onLook}>🔍</button>}
         </div>
+        {searching && (
+          <div className="bagSearch">
+            <input ref={searchBox} type="search" value={query} placeholder="Tìm tên sản phẩm…" aria-label="Tìm tên sản phẩm" onChange={(e) => setQuery(e.target.value)} />
+            {query && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => { setQuery(''); searchBox.current?.focus() }}>×</button>}
+          </div>
+        )}
         <div className="bagWindow"><div className="bagTrack" ref={track}>
         {preview(-1)}
         <div className="goods3 bagGrid" ref={area} style={{ gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))` }} onClick={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === 'I') p.onBlank() }}
@@ -168,7 +195,7 @@ export function Basket(p: Props) {
             if (Math.abs(w.delta) < 18) return
             w.time = now; w.delta = 0; flip(d > 0 ? 1 : -1)
           }}>
-          {p.goods.length ? cards.map((m) => {
+          {p.goods.length ? (models.length ? cards.map((m) => {
             const g = at.get(m)
             return g ? (
               <button className="bagCard" key={m} data-model={m} aria-label={g.name} title={g.name} aria-pressed={p.heldModel === m} data-gone={(p.gone === m && g.n === 1) || undefined}
@@ -178,8 +205,8 @@ export function Basket(p: Props) {
                 {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}
               </button>
             ) : <i key={m} aria-hidden="true" />
-          }) : p.empty ?? <p>Giỏ đã trống. Bấm Kiểm tra khi bé thấy ổn nhé.</p>}
-          {p.goods.length > 0 && Array.from({ length: blanks }, (_, k) => <i key={'trong' + k} aria-hidden="true" />)}
+          }) : <p className="empty">Không tìm thấy sản phẩm “{query.trim()}”.</p>) : p.empty ?? <p>Giỏ đã trống. Bấm Kiểm tra khi bé thấy ổn nhé.</p>}
+          {models.length > 0 && Array.from({ length: blanks }, (_, k) => <i key={'trong' + k} aria-hidden="true" />)}
         </div>
         {preview(1)}
         </div></div>

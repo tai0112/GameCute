@@ -110,35 +110,36 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     })
     const withRoom = (f: (room: Room, seat: number, now: number) => void) => { if (s.data.room) f(s.data.room, s.data.seat!, now()) }
 
-    on('time', (ack) => ack(now()))
+    const reply = <T,>(ack: unknown, v: T) => { if (typeof ack === 'function') ack(v) }
+    on('time', (ack) => reply(ack, now()))
     on('create', (p, ack) => {
-      if (p?.data !== dataVersion()) return ack({ ok: false, error: STALE })
+      if (p?.data !== dataVersion()) return reply(ack, { ok: false, error: STALE })
       const q = quota(s)
-      if (++q.made > 30 || rooms.size >= MAX_ROOMS) return ack({ ok: false, error: 'Đang có nhiều phòng quá. Bé đợi một phút rồi thử lại nhé.' })
+      if (++q.made > 30 || rooms.size >= MAX_ROOMS) return reply(ack, { ok: false, error: 'Đang có nhiều phòng quá. Bé đợi một phút rồi thử lại nhé.' })
       quit()
       const room = makeRoom()
       const seat = room.join(p.name, p.badge, now(), p.look)
-      ack(typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
+      reply(ack, typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
     })
     on('join', (p, ack) => {
-      if (p?.data !== dataVersion()) return ack({ ok: false, error: STALE })
+      if (p?.data !== dataVersion()) return reply(ack, { ok: false, error: STALE })
       const q = quota(s)
-      if (q.bad >= 8) return ack({ ok: false, error: 'Bé nhập sai mã nhiều lần quá. Đợi một phút rồi thử lại nhé.' })
+      if (q.bad >= 8) return reply(ack, { ok: false, error: 'Bé nhập sai mã nhiều lần quá. Đợi một phút rồi thử lại nhé.' })
       const room = rooms.get(String(p.code))
-      if (!room) { q.bad++; return ack({ ok: false, error: 'Không tìm thấy phòng này. Bé xem lại mã sáu số nhé.' }) }
+      if (!room) { q.bad++; return reply(ack, { ok: false, error: 'Không tìm thấy phòng này. Bé xem lại mã sáu số nhé.' }) }
       quit()
       const seat = room.join(p.name, p.badge, now(), p.look)
-      ack(typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
+      reply(ack, typeof seat === 'string' ? { ok: false, error: seat } : enter(room, seat.seat, seat.key))
     })
     on('resume', (p, ack) => {
-      if (p?.data !== dataVersion()) return ack({ ok: false, error: STALE })
+      if (p?.data !== dataVersion()) return reply(ack, { ok: false, error: STALE })
       const q = quota(s)
       const room = q.bad < 8 ? rooms.get(String(p.code)) : undefined
       const seat = room?.resume(p.key, now())
-      if (!room || !seat) { q.bad++; return ack({ ok: false, error: 'Ghế của bé đã hết hạn giữ. Bé vào lại bằng mã phòng nhé.' }) }
-      ack(enter(room, seat.seat, seat.key))
+      if (!room || !seat) { q.bad++; return reply(ack, { ok: false, error: 'Ghế của bé đã hết hạn giữ. Bé vào lại bằng mã phòng nhé.' }) }
+      reply(ack, enter(room, seat.seat, seat.key))
     })
-    on('sync', (ack) => ack(s.data.room ? { room: s.data.room.view(), match: s.data.room.matchView(s.data.seat!) } : null))
+    on('sync', (ack) => reply(ack, s.data.room ? { room: s.data.room.view(), match: s.data.room.matchView(s.data.seat!) } : null))
     on('config', (c) => withRoom((r, seat) => r.setConfig(seat, c)))
     on('ready', (v) => withRoom((r, seat, t) => r.ready(seat, v, t)))
     on('furnish', (v) => withRoom((r, seat) => { if(s.data.hearts>=1){s.data.hearts-=0.5;r.furnish(seat,v)} }))

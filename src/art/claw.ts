@@ -80,6 +80,7 @@ export function machine(canvas: HTMLCanvasElement) {
         if (o instanceof T.Sprite) o.material.dispose()
       })
       r.dispose()
+      r.forceContextLoss()
     },
   }
 }

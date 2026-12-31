@@ -46,7 +46,7 @@ export function Play({ id }: { id: number }) {
 
   useEffect(() => { update({ lastLevel: id }) }, [id])
   // Gợi ý vị trí tự tắt sau hai giây.
-  useEffect(() => { if (!glow) return; const t = setTimeout(() => { setGlow(null); setMsg(level.note.replace('Mây', () => save.princess)) }, 2000); return () => clearTimeout(t) }, [glow, level])
+  useEffect(() => { if (!glow) return; const t = setTimeout(() => { setGlow(null); setMsg(level.note.replace('Mây', () => save.princess)) }, 2000); return () => clearTimeout(t) }, [glow, level, save.princess])
   const commit = (next: Placement, undoing = false) => {
     if (!undoing) setPast((l) => [...l.slice(-99), placement])
     setPlacement(next); hold(null); setGlow(null); setMsg(level.note.replace('Mây', () => save.princess))

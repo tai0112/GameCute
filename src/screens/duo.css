@@ -223,10 +223,14 @@
   border-radius: 20px;
   width: 100%;
 }
-.runway svg {
+.runway :is(svg, img) {
   display: block;
-  max-width: 115px;
+  max-width: 122px;
+  height: 155px;
+  width: auto;
   margin: auto;
+  border-radius: 14px;
+  object-fit: cover;
 }
 @media (min-width: 680px), (min-aspect-ratio: 3/2) and (min-width: 520px) {
   .pairBoard {

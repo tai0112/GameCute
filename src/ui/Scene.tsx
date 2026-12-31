@@ -30,6 +30,7 @@ interface Props {
   onCancel?: () => void
   onReady?: () => void
   onFail?: () => void
+  onView?: (v: ViewInfo) => void
   /** Thêm nút vào bảng khung nhìn. */
   tools?: ReactNode
   /** Nút mở bảng khung nhìn chỉ cần ở cảnh tủ. */
@@ -75,7 +76,7 @@ export function Scene(p: Props) {
     } catch { live.current.onFail?.(); return }
     const el = m.canvas; canvas.current = el
     el.tabIndex = 0; el.setAttribute('role', 'application'); el.setAttribute('aria-label', live.current.label)
-    w.on.wake = m.request; w.on.view = (v) => { setInfo(v); setPrior(w.hasPrevious()) }; setInfo(w.info())
+    w.on.wake = m.request; w.on.view = (v) => { setInfo(v); setPrior(w.hasPrevious()); live.current.onView?.(v) }; const v0 = w.info(); setInfo(v0); live.current.onView?.(v0)
     w.on.draw = () => { place(); purr(w.cat.purr) }
     w.on.cat = (e) => {
       if (e === 'tim') { if (!live.current.show.still) update((s) => ({ studio: { ...s.studio, hearts: s.studio.hearts + 1 } })); setSay('Mochi thích lắm! ♥'); play('tap') }

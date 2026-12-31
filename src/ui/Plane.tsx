@@ -244,9 +244,11 @@ export function Plane(p: Props) {
       else { const long = Math.hypot(t.spot!.x - t.now.x, t.spot!.y - t.now.y) > 0.6; t.burst = true; send(t, 'arc', rest(t.spot!), long ? 290 : 150, !long ? 0 : moved.length > 1 && t !== moved[0] ? 0.22 : 0.5, long && moved.length > 1 ? (t === moved[0] ? -1 : 1) : 0) }
     }
     for (const t of [...me.things.values()]) {
-      if (at.has(t.id) || t === me.hand || t.move === 'bag') continue
+      if (at.has(t.id) || t.move === 'bag') continue
+      t.cell = -1; t.spot = null
+      if (t === me.hand) continue
       const b = p.bagAt(t.model)
-      t.cell = -1; t.spot = null; send(t, 'bag', fromPage(b.x, b.y, 0.35), 210, 0.25)
+      send(t, 'bag', fromPage(b.x, b.y, 0.35), 210, 0.25)
     }
     for (const t of me.things.values()) {
       if (t === me.hand || !t.spot) continue

@@ -16,7 +16,7 @@ export function gl(): Gl {
 }
 export const hasGl = () => !!one
 /** Bỏ ngữ cảnh đã mất để lần sau tạo lại từ đầu. */
-export function dropGl() { if (!one) return; const o = one; one = null; targets.clear(); o.kit.dispose(); o.renderer.dispose(); o.renderer.forceContextLoss(); o.canvas.remove() }
+export function dropGl() { if (!one) return; const o = one; one = null; for (const t of targets.values()) t.dispose(); targets.clear(); rawPool.clear(); o.kit.dispose(); o.renderer.dispose(); o.renderer.forceContextLoss(); o.canvas.remove() }
 
 export interface Scene3D { resize: (w: number, h: number) => void; draw: (t: number) => boolean; ready?: () => boolean }
 /**
@@ -67,23 +67,32 @@ export function mount(host: HTMLElement, scene: Scene3D, on: { draw?: () => void
 
 /** Chụp một cảnh ra ảnh, không đụng tới khung đang hiển thị. Chỉ đọc điểm ảnh đúng lúc chụp. */
 const targets = new Map<string, T.WebGLRenderTarget>()
+const rawPool = new Map<string, Uint8Array>()
 export function shoot(scene: T.Scene, camera: T.OrthographicCamera, w: number, h: number, background: string | null): HTMLCanvasElement {
-  const { renderer } = gl(), key = `${w}x${h}`, target = targets.get(key) ?? new T.WebGLRenderTarget(w, h, { samples: 4 }), old = scene.background
-  // Ảnh nhỏ chụp hàng loạt nên giữ lại khung chụp; ảnh lớn thì trả ngay.
-  if (w <= 400) targets.set(key, target)
+  const { renderer } = gl(), key = `${w}x${h}`, small = w <= 400
+  const target = targets.get(key) ?? new T.WebGLRenderTarget(w, h, { samples: 4 }), old = scene.background
+  // Ảnh nhỏ chụp hàng loạt nên giữ lại khung chụp và bộ đệm điểm ảnh; ảnh lớn thì trả ngay.
+  if (small) targets.set(key, target)
   scene.background = null
   const alpha = renderer.getClearAlpha()
   renderer.setClearAlpha(0); renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera)
-  const raw = new Uint8Array(w * h * 4)
+  const raw = small ? (rawPool.get(key) ?? new Uint8Array(w * h * 4)) : new Uint8Array(w * h * 4)
+  if (small) rawPool.set(key, raw)
   renderer.readRenderTargetPixels(target, 0, 0, w, h, raw)
-  renderer.setRenderTarget(null); renderer.setClearAlpha(alpha); scene.background = old; if (w > 400) target.dispose()
+  renderer.setRenderTarget(null); renderer.setClearAlpha(alpha); scene.background = old; if (!small) target.dispose()
   const out = document.createElement('canvas'); out.width = w; out.height = h
-  const x = out.getContext('2d')!, img = x.createImageData(w, h)
-  for (let r = 0; r < h; r++) for (let i = 0; i < w; i++) {
-    const s = ((h - 1 - r) * w + i) * 4, d = (r * w + i) * 4, a = raw[s + 3]
-    if (!a) continue
-    for (let k = 0; k < 3; k++) img.data[d + k] = Math.min(255, (raw[s + k] * 255) / a)
-    img.data[d + 3] = a
+  const x = out.getContext('2d')!, img = x.createImageData(w, h), dst = img.data, row = w * 4
+  for (let r = 0; r < h; r++) {
+    let s = (h - 1 - r) * row, d = r * row
+    for (let i = 0; i < w; i++, s += 4, d += 4) {
+      const a = raw[s + 3]
+      if (!a) continue
+      const inv = 255 / a
+      dst[d] = Math.min(255, raw[s] * inv)
+      dst[d + 1] = Math.min(255, raw[s + 1] * inv)
+      dst[d + 2] = Math.min(255, raw[s + 2] * inv)
+      dst[d + 3] = a
+    }
   }
   x.putImageData(img, 0, 0)
   if (background) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = background; x.fillRect(0, 0, w, h) }

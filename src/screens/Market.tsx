@@ -4,7 +4,7 @@ import { draftShape } from '../art/draft'
 import { GOODS } from '../art/goods'
 import type { Market as Scene, Pick as Hit, Sign, Walker } from '../art/Market3D'
 import type { Load } from '../art/doll'
-import { useGoods } from '../art/thumbs'
+import { thumbSheet } from '../art/thumbs'
 import { coupons, dish, eventZone, mass, mealZones, quote, reward, saving, spent, subtotal, PICK_MS, strategic, stars, tripScore, type Fair, receiptQuiz, fairOf, matched, money, priceOf, PRODUCT, tierName, unitsOf, ZONES, type Place, type ZoneId } from '../../shared/market'
 import { readLook } from '../../shared/look'
 import { COLORS } from '../../shared/protocol'
@@ -26,6 +26,7 @@ const PLAIN: Load[] = [{ color: '#e9b26b', geo: 'pill' }, { color: '#e8475c', ge
 const worn = new Map<string, ReturnType<typeof readLook>>()
 const outfitOf = (look: string) => { let o = worn.get(look); if (!o) { if (worn.size > 24) worn.clear(); worn.set(look, (o = readLook(look))) } return o }
 const nameOf = (p: Place) => (p === 'quay' ? 'quầy thu ngân' : p === 'cua' ? 'cửa vào' : `khu ${ZONES[p].name}`)
+const useGoods = thumbSheet(() => GOODS)
 const Pic = ({ sku, size = 60 }: { sku: string; size?: number }) => { const src = useGoods()?.get(sku); return src ? <img className="thumb" src={src} alt="" width={size} height={size} draggable={false} /> : <GoodIcon sku={sku} size={size} /> }
 const GoodIcon = memo(({ sku, size }: { sku: string; size: number }) => { const g = GOODS.get(sku)!, k = Math.max(g.h, g.w) * 1.1; return <svg className="thumb" viewBox={`${-k / 2} ${-(g.h + k) / 2} ${k} ${k}`} width={size} height={size} aria-hidden="true" dangerouslySetInnerHTML={{ __html: draftShape('hang:' + sku, g) }} /> })
 
