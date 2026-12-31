@@ -29,3 +29,23 @@
 .bouquet span{position:absolute;inset:0;transform-origin:50% 88%;text-align:center}
 .bouquet span:after{content:'';display:block;width:4px;height:45px;background:#649969;margin:-4px auto 0;border-radius:8px}
 @media(max-height:740px){.shopArt svg{height:80px}.bouquet{zoom:.75}}
+.counterView{position:relative;height:clamp(125px,23dvh,230px);isolation:isolate}
+.counterView .shopArt,.counterView canvas{display:grid;width:100%;height:100%;place-items:center}
+.counterView canvas{touch-action:none;cursor:grab}
+.counterView canvas:active{cursor:grabbing}
+.counterView .layer[data-pic="3d"]::after{content:"↔ Xoay";position:absolute;right:6px;bottom:3px;font-size:12px;font-weight:800;pointer-events:none}
+@media(max-width:620px){.parlour>header{flex-wrap:wrap}.parlour .rivals{order:5;flex-basis:100%}}
+@media(max-height:570px){.counterView{height:92px}}
+.worktop{position:relative}
+.scanProduct{position:absolute;left:10px;top:10px;background:white;border-radius:16px;padding:6px 9px;font-weight:bold;pointer-events:none;z-index:2}
+@media(prefers-reduced-motion:no-preference){
+  .shopArt[data-effect=shake]{animation:stirCup .34s ease-out}
+  .shopArt[data-effect=till],.scanProduct{animation:scanLine .24s ease-out}
+  .shopArt[data-effect=bloom] .bouquet span:last-child{animation:addStem .28s ease-out}
+  .shopArt[data-effect=cake] svg{animation:riseCup .33s ease-out;transform-origin:50% 95%}
+  @keyframes stirCup{25%{transform:translateX(-10px) rotate(-9deg)}70%{transform:translateX(9px) rotate(7deg)}}
+  @keyframes scanLine{from{opacity:.3;transform:translateX(-24px)}}
+  @keyframes addStem{from{translate:0 -25px;opacity:.35}}
+  @keyframes riseCup{from{transform:translateY(6px) scale(.91)}}
+}
+.shopArt[data-effect=""],.calm .scanProduct{animation:none}

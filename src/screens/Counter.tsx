@@ -1,9 +1,31 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { isShop, notes, order, shops, validOrder, type ShopMode } from '../../shared/shops'
 import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
 import { Countdown, Results, Rivals, Timer, useBeat } from './MatchParts'
+import { Views, ViewSwitch } from '../ui/Views'
+import { useSave } from '../ui/store'
+import type { Display, counterScene } from '../art/counterScene'
 import './counter.css'
+
+function Model({data,ready,fail}:{data:Display;ready:()=>void;fail:()=>void}){
+  const ref=useRef<HTMLCanvasElement>(null)
+  const scene=useRef<ReturnType<typeof counterScene>|null>(null)
+  const latest=useRef({data,ready})
+  latest.current={data,ready}
+  useEffect(()=>{
+    let active=true, frame=0
+    void import('../art/counterScene').then(({counterScene})=>{
+      if(!active||!ref.current)return
+      scene.current=counterScene(ref.current,fail)
+      scene.current.update(latest.current.data)
+      frame=requestAnimationFrame(()=>latest.current.ready())
+    }).catch(()=>{if(active)fail()})
+    return ()=>{active=false;cancelAnimationFrame(frame);scene.current?.dispose();scene.current=null}
+  },[fail])
+  useEffect(()=>{scene.current?.update(data)},[data.a,data.baked,data.mix,data.calm])
+  return <canvas ref={ref} aria-label="Mô hình quầy 3D. Kéo để xoay, chạm đúp để về chính diện."/>
+}
 
 export function Counter({net,s,onRest,onQuit}:{net:Net;s:NetState;onRest:()=>void;onQuit:()=>void}){
   const m=s.match!, room=s.room!
@@ -11,10 +33,10 @@ export function Counter({net,s,onRest,onQuit}:{net:Net;s:NetState;onRest:()=>voi
   useBeat(100,room.phase==='countdown')
   if(!isShop(m.mode)) return null
   return <main className="studio net parlour" data-shop={m.mode}>
-    <header><button onClick={onRest}>Về phòng</button><Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
+    <header><button onClick={onRest}>Về phòng</button><ViewSwitch/><Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
     <div className="shopScroll">
       {m.start!==null && net.now()>=m.start &&
-        <Ticket key={m.round} mode={m.mode} net={net} s={s}/>}
+        <Ticket mode={m.mode} net={net} s={s}/>}
     </div>
     {m.start===null && <div className="count3">Đang mở tiệm…</div>}
     {m.start!==null && !m.result && <Countdown net={net} start={m.start} go="Mở tiệm!"/>}
@@ -50,10 +72,18 @@ function Oven({done,level}:{done:()=>void;level:number}){
     <button className="go" onClick={()=>{if(Math.abs(position()-.5)<=.18)done();else{setMiss(true);play('back')}}}>{miss?'Thử lại khi vào vùng xanh':'Lấy bánh khi vào vùng xanh'}</button></div>
 }
 function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
-  const {id,level,round}=s.match!, o=order(mode,id,level,round)
+  const {id,level,round}=s.match!, o=useMemo(()=>order(mode,id,level,round),[mode,id,level,round])
   const [a,set]=useState<string[]>([]),[msg,say]=useState(''),[baked,bake]=useState(false)
   const [hidden,hide]=useState(false), [mix,shake]=useState(0)
   const origin=useRef(0), moved=useRef(false)
+  const {settings:{calm}}=useSave()
+  useEffect(()=>{
+    if(mode!=='echo'||hidden||s.match?.result)return
+    const timer=setTimeout(()=>hide(true),Math.max(1800,4300-level*160))
+    return ()=>clearTimeout(timer)
+  },[mode,round,hidden,level,s.match?.result])
+  const [ticket,change]=useState(round)
+  if(ticket!==round){change(round);set([]);say('');bake(false);hide(false);shake(0)}
   const echo=mode==='echo', bloom=mode==='bloom', till=mode==='till', tea=mode==='tea'
   const oven=mode==='cake' && a.length===1 && !baked
   const mixing=tea || mode==='parcel'
@@ -61,8 +91,9 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
   const full=till?scanned:(echo||bloom)?a.length===o.pattern.length:a.length===o.recipe.length
   const ready=full && (!mixing||mix>=3)
   const values=till?scanned?notes.map(String):[o.items[a.length].icon]:echo||bloom?o.choices:o.options[a.length]??[]
-  const prompt=till?scanned?'Chọn tiền thừa · mỗi nút tính theo nghìn đồng':'Chạm máy quét theo từng dòng trên phiếu':echo?hidden?'Chạm lại dãy hình từ trái sang phải':'Nhớ dãy hình rồi bấm che mẫu':bloom?'Chọn đủ số hoa trên phiếu':oven?'Canh lò nướng':full?'Kiểm tra đơn trước khi giao':(tea?['Chọn vị trà','Chọn lượng đường','Chọn đá','Thêm topping','Chọn vị bổ sung']:mode==='cake'?['Chọn bột','Phủ kem','Trang trí','Thêm hình đường']:['Chọn quà','Chọn giấy','Cài nơ','Gắn thiệp'])[a.length]
+  const prompt=till?scanned?'Chọn tiền thừa · mỗi nút tính theo nghìn đồng':'Chạm máy quét theo từng dòng trên phiếu':echo?hidden?'Chạm lại dãy hình từ trái sang phải':'Nhớ dãy hình trước khi tự che nhé':bloom?'Chọn đủ số hoa trên phiếu':oven?'Canh lò nướng':full?'Kiểm tra đơn trước khi giao':(tea?['Chọn vị trà','Chọn lượng đường','Chọn đá','Thêm topping','Chọn vị bổ sung']:mode==='cake'?['Chọn bột','Phủ kem','Trang trí','Thêm hình đường']:['Chọn quà','Chọn giấy','Cài nơ','Gắn thiệp'])[a.length]
   const cash=a.slice(o.items.length).reduce((n,v)=>n+Number(v),0)
+  useEffect(()=>{if(round>0)play('win')},[round])
   const reset=()=>{set([]);say('');shake(0);bake(false);hide(false)}
   const add=(v:string)=>{set([...a,v]);say('');play('place')}
   const submit=()=>{
@@ -73,7 +104,7 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
       else {set([]);bake(false);shake(0);hide(false)}
       return
     }
-    play('win');net.serve(a)
+    net.serve(a)
   }
   const stir=()=>{shake(v=>Math.min(3,v+1));play('tap')}
   return <div className="boutique">
@@ -84,16 +115,21 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
       o.recipe.map((v,i)=><span key={i} data-current={i===a.length}>{v}</span>)}
     </div>
     <div className="worktop">
-      <div className="shopArt" key={a.length+'-'+mix}>
+      <div className="counterView">
+      <Views calm={calm} solid={(ready,fail)=><Model data={{mode,a,mix,baked,calm,options:o.options,items:o.items}} ready={ready} fail={fail}/>} plane={()=>
+      <div className="shopArt" data-effect={calm?'':mix?'shake':mode} key={round+'-'+a.length+'-'+mix+'-'+baked}>
         {tea?<div className="boba" style={{background:'linear-gradient(to top,'+(['#ff9fb5','#adcd91','#ffcc74','#c79074'][o.options[0].indexOf(a[0])]??'#fff')+' '+a.length/o.recipe.length*100+'%,#fff9 0)'}}>{a.length>=4?'● ● ●':'◕‿◕'}</div>:
         mode==='cake'?a.length===0?'🥣':oven?'♨️':<Cupcake a={a} options={o.options}/>:
         till?scanned?'💵':o.items[a.length].icon:mode==='parcel'?full?'🎁':a[0]??'🛍️':bloom?<div className="bouquet">{a.map((v,i)=><span key={i} style={{transform:'rotate('+((i-(a.length-1)/2)*18)+'deg)'}}>{v}</span>)}🎀</div>:'🐱'}
       </div>
+      }/>
+      </div>
+      {till&&!scanned&&<div className="scanProduct" key={a.length}>{o.items[a.length].icon} × {o.items[a.length].qty}</div>}
       <div className="picked">{till?scanned?'Đã trả '+(cash*1000).toLocaleString('vi-VN')+'đ':'Đã quét '+a.length+'/'+o.items.length:a.join(' · ')||'✦'}</div>
     </div>
     <fieldset disabled={!!s.match?.result||!!s.pending.length||s.link!=='on'}>
-      <b role="status">{msg||prompt}</b>
-      {oven?<Oven level={level} done={()=>{bake(true);play('place')}}/>:echo&&!hidden?<button className="go" onClick={()=>hide(true)}>Che mẫu</button>:
+      <b role="status">{s.pending.length?'Đang giao đơn…':msg||prompt}</b>
+      {oven?<Oven key={round} level={level} done={()=>{bake(true);play('place')}}/>:echo&&!hidden?<button className="go" onClick={()=>hide(true)}>Che mẫu</button>:
        full&&mixing&&!ready?<button className="mixPad" style={{touchAction:'none'}}
          onPointerDown={e=>{moved.current=false;origin.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
          onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)&&Math.abs(e.clientX-origin.current)>38){moved.current=true;origin.current=e.clientX;stir()}}}

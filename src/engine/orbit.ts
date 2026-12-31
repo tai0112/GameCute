@@ -3,7 +3,7 @@ export interface Aim { yaw: number; pitch: number; x: number; y: number; z: numb
 export type V3 = [number, number, number]
 const TAU = Math.PI * 2
 const DRAG_GAIN = 0.004875 // rad / CSS px
-const COAST_MS = 55
+const COAST_MS = 36
 export const deg = (d: number) => (d * Math.PI) / 180
 /** Góc tương đương với `to` nằm gần `from` nhất: đi từ 359° sang 0° chỉ xoay một độ. */
 export const nearest = (from: number, to: number) => from + ((((to - from) % TAU) + TAU * 1.5) % TAU) - Math.PI
@@ -46,7 +46,7 @@ export class Orbit {
     this.coasting = go && speed > 0.0006
     if (!this.coasting) { this.vx = this.vy = 0; return }
     // Giới hạn tổng góc trôi cả khi vuốt chéo (tích phân vận tốc giảm mũ).
-    const scale = Math.min(1, deg(7) / (speed * COAST_MS))
+    const scale = Math.min(1, deg(3) / (speed * COAST_MS))
     this.vx *= scale; this.vy *= scale
   }
   /** Bay tới một góc nhìn theo đường ngắn nhất. */

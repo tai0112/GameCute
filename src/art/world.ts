@@ -5,7 +5,7 @@ import type { Outfit } from '../engine/outfit'
 import { clamp, deg, hitBall, hitBox, nearest, Orbit, type Aim, type V3 } from '../engine/orbit'
 import { fitShelf, paired as pairedOn, tierY } from '../engine/fit'
 import { BACK, BAY, Frame, INSIDE, TIER, type Plan } from '../engine/plan'
-import { DOLL_CAPS, flare, makeDoll } from './doll'
+import { DOLL_CAPS, flare, makeDoll, REST as DOLL_REST } from './doll'
 import { gl, shoot } from './gl'
 import { ACCENT, chestOf, drawFrame, floorOf, SKY } from './frame'
 import { buildHall, buildSet, drawDoors, drawLining, type Hall } from './hall'
@@ -123,7 +123,7 @@ export function createWorld() {
   /** Khung vừa khít cho từng kiểu xem, giữ nguyên góc đang nhìn. */
   function fit(mode: Mode): Aim {
     const a = aspect(), g = orbit.goal, keep = { yaw: g.yaw, pitch: g.pitch }
-    if (mode === 'phong') { const b = hall!.box, w = b.x1 - b.x0, d = b.z1 - b.z0, wide = (w * 0.78 + d * 0.62) * (a < 0.8 ? 0.87 : 1); return { ...keep, x: (b.x0 + b.x1) / 2, y: bottom + (a < 0.8 ? 2 : 3), z: (b.z0 + b.z1) / 2, span: Math.max(wide / a, 14.6) } }
+    if (mode === 'phong') { const b = hall!.box, w = b.x1 - b.x0, d = b.z1 - b.z0, wide = (w * 0.78 + d * 0.62) * (a < 0.8 ? 0.81 : 0.97); return { ...keep, x: (b.x0 + b.x1) / 2, y: bottom + (a < 0.8 ? 1.65 : 3), z: (b.z0 + b.z1) / 2, span: Math.max(wide / a, 14.6) } }
     if (mode === 'meo') {
       const span = Math.max(3.45, 3.15 / a)
       const space = orbit.H < 490 && a > 1 ? 0.025 : Math.min(0.13, 75 / orbit.H)
@@ -233,13 +233,13 @@ export function createWorld() {
   /** Điểm trong cảnh ứng với một điểm bất kỳ trên trang, dùng cho giỏ nằm ngoài khung vẽ. */
   function fromPage(x: number, y: number): Pose { const r = renderer.domElement.getBoundingClientRect(), p = ahead(x - r.left, y - r.top, 14); return { ...REST, x: p[0], y: p[1] - 0.4, z: p[2], s: 0.7, r: 0 } }
   const size = (m: string) => Math.min(1, 1.1 / shapeOf(m).w)
-  function step(t: Thing, now: number, calm: boolean) {
+  function step(t: Thing, now: number, calm: boolean, dt: number) {
     const n = t.now
     if (t.move === 'drag') {
       const p = carry(handAt.x, handAt.y - handAt.lift), y = p[1] - (handAt.lift ? 0 : shapeOf(t.model).h * n.s * 0.5), vx = p[0] - n.x
       // Bám sát ngón tay; chỉ độ nghiêng mềm theo vận tốc, tối đa 5 độ.
-      t.vx += (vx - t.vx) * 0.25; n.x = p[0]; n.y = y; n.z = p[2]
-      n.tilt = calm ? 0 : clamp(-t.vx * 0.9, -0.087, 0.087); n.s += (size(t.model) * 1.06 - n.s) * 0.3; n.glow += (0.6 - n.glow) * 0.3; n.squash = 0
+      t.vx += (vx * 16 / dt - t.vx) * (1 - Math.exp(-dt / 48)); n.x = p[0]; n.y = y; n.z = p[2]
+      n.tilt = calm ? 0 : clamp(-t.vx * 0.9, -0.087, 0.087); n.s += (size(t.model) * 1.06 - n.s) * (1 - Math.exp(-dt / 42)); n.glow += (0.6 - n.glow) * (1 - Math.exp(-dt / 42)); n.squash = 0
       return true
     }
     if (t.move === 'soi') {
@@ -349,7 +349,7 @@ export function createWorld() {
       doors.set(k)
       if (k < 1) run = true; else { doors.dispose(); doors = null }
     }
-    for (const x of things.values()) if (step(x, now, v.calm)) run = true
+    for (const x of things.values()) if (step(x, now, v.calm, Math.max(5, dt))) run = true
     const { list, px } = visibleBays(), detail = px > 24 || low === still, key = list.join() + detail
     if (key !== seen) { seen = key; dirty = true }
     if (dirty) {
@@ -428,7 +428,15 @@ export function createWorld() {
       const k = JSON.stringify(v.outfit)
       if (k !== worn) { worn = k; doll.dress(v.outfit, null) }
       const p = hall.doll; doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z); doll.root.rotation.y = p.yaw + turned
-      doll.draw(living, under, now, v.pose, v.calm)
+      const aim = hand?.now
+      const watch = v.mode === 'phong' && Math.hypot(cat.x-p.x,cat.z-p.z)<4
+      const gaze = aim || watch && cat
+      const delta = gaze ? nearest(0,Math.atan2(gaze.x-p.x,gaze.z-p.z)-doll.root.rotation.y) : 0
+      const ease = v.calm ? 1 : 1-Math.exp(-dt/105)
+      gesture.turn += ((v.mode==='may'?0:clamp(delta,-0.55,0.55))-gesture.turn)*ease
+      gesture.reach += ((aim && !v.calm ? 0.85 : 0)-gesture.reach)*ease
+      gesture.up += ((watch ? -0.15 : 0)-gesture.up)*ease
+      doll.draw(living, under, now, v.pose, v.calm, gesture)
     }
     living.end(); busy.end(); touch.end(); under.end()
     renderer.render(scene, camera)
@@ -436,6 +444,7 @@ export function createWorld() {
     if (!drawn) drawn = true
     return !v.calm || run || !!hand || !!look
   }
+  const gesture = { ...DOLL_REST }
   let lowered: Mode | null = null, turned = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
 
   const api = {
@@ -485,9 +494,9 @@ export function createWorld() {
       }
       for (const t of moved) {
         t.burst = true
-        if (t === hand || t.move === 'drag') { hand = null; send(t, 'drop', rest(t.spot!), 170) }
+        if (t === hand || t.move === 'drag') { hand = null; send(t, 'drop', rest(t.spot!), 165, 0.095) }
         // Hai món đổi chỗ đi hai cung khác nhau: một cao ở trước, một thấp hơn.
-        else { const far = Math.hypot(t.spot!.x - t.now.x, t.spot!.y - t.now.y) > 0.6; t.burst = far; send(t, 'arc', rest(t.spot!), far ? 270 : 150, !far ? 0 : moved.length > 1 && t !== moved[0] ? 0.22 : 0.5, far && moved.length > 1 ? (t === moved[0] ? -1 : 1) : 0) }
+        else { const far = Math.hypot(t.spot!.x - t.now.x, t.spot!.y - t.now.y) > 0.6; send(t, 'arc', rest(t.spot!), far ? 270 : 150, !far ? 0 : moved.length > 1 && t !== moved[0] ? 0.22 : 0.5, far && moved.length > 1 ? (t === moved[0] ? -1 : 1) : 0) }
       }
       for (const t of [...things.values()]) {
         if (at.has(t.id) || t === hand || t === look || t.move === 'bag') continue
@@ -520,7 +529,7 @@ export function createWorld() {
     },
     drag(x: number, y: number, out: boolean) { const r = renderer.domElement.getBoundingClientRect(); handAt.x = x - r.left; handAt.y = y - r.top; handAt.out = out; wake() },
     /** Chỗ đang nằm dưới món cầm trên tay. */
-    aimed(): Goal | null { if (hand && view) step(hand, performance.now(), view.calm); return target()?.goal ?? null },
+    aimed(): Goal | null { if (hand && view) step(hand, performance.now(), view.calm, 16); return target()?.goal ?? null },
     /** Buông tay. Nếu lệnh không đổi chỗ món này thì đưa nó về điểm xuất phát. */
     release(bagAt?: { x: number; y: number }) {
       const t = hand

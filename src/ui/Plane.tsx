@@ -136,13 +136,13 @@ export function Plane(p: Props) {
     sh.style.display = gap < 0 || gap > TIER ? 'none' : ''
     if (gap >= 0) { sh.setAttribute('cy', (gap - 0.015).toFixed(3)); sh.setAttribute('rx', (shapeOf(t.model).w * n.s * (0.54 + gap * 0.12)).toFixed(3)); sh.setAttribute('opacity', (0.3 - Math.min(0.18, gap * 0.14)).toFixed(2)) }
   }
-  function step(t: Thing, now: number, calm: boolean): boolean {
+  function step(t: Thing, now: number, calm: boolean, dt: number): boolean {
     const n = t.now
     if (t.move === 'still') return false
     if (t.move === 'drag') {
       const q = toUnit(me.handAt.x, me.handAt.y - me.handAt.lift), vx = q.x - n.x
-      t.vx += (vx - t.vx) * 0.25; n.x = q.x; n.y = q.y - (me.handAt.lift ? 0 : shapeOf(t.model).h * n.s * 0.5)
-      n.tilt = calm ? 0 : clamp(-t.vx * 0.9 * flip(), -0.12, 0.12); n.s += (Math.min(1, 1.1 / shapeOf(t.model).w) * 1.08 - n.s) * 0.35; n.up = 1; n.squash = 0
+      t.vx += (vx * 16 / dt - t.vx) * (1 - Math.exp(-dt / 48)); n.x = q.x; n.y = q.y - (me.handAt.lift ? 0 : shapeOf(t.model).h * n.s * 0.5)
+      n.tilt = calm ? 0 : clamp(-t.vx * 0.9 * flip(), -0.12, 0.12); n.s += (Math.min(1, 1.1 / shapeOf(t.model).w) * 1.08 - n.s) * (1 - Math.exp(-dt / 38)); n.up = 1; n.squash = 0
       return Math.abs(t.vx) > 0.002
     }
     const u = Math.min(1, (now - t.t0) / t.ms), e = ease(u), hop = calm ? 0 : Math.sin(Math.PI * u) * t.arc, mix = (i: 'x' | 'y' | 's' | 'up') => t.from[i] + (t.to[i] - t.from[i]) * e
@@ -192,13 +192,16 @@ export function Plane(p: Props) {
     m.setAttribute('x', String(o.spot.x * flip() - w / 2)); m.setAttribute('y', String(-o.spot.y - h)); m.setAttribute('width', String(w)); m.setAttribute('height', String(h))
     e.setAttribute('cx', String(o.spot.x * flip())); e.setAttribute('cy', String(-o.spot.y)); e.setAttribute('rx', String(w * 0.6))
   }
+  const previousFrame = useRef(0)
   function tick(t: number) {
+    const dt = clamp(t - previousFrame.current || 16, 5, 48), now = performance.now()
+    previousFrame.current = t
     me.raf = 0
     let run = false
     if (me.fly) { const a = me.fly, u = Math.min(1, (performance.now() - a.t0) / 320), e = ease(u); me.x = a.from.x + (a.x - a.from.x) * e; me.y = a.from.y + (a.y - a.from.y) * e; me.span = a.from.span + (a.span - a.from.span) * e; paint(); if (u < 1) run = true; else me.fly = null }
-    for (const x of me.things.values()) if (x.move !== 'still') { if (step(x, performance.now(), live.current.calm)) run = true; show(x) }
+    for (const x of me.things.values()) if (x.move !== 'still') { if (step(x, now, live.current.calm, dt)) run = true; show(x) }
     if (me.hand) aimMark()
-    void t; if (run) wake()
+    if (run) wake()
   }
   const wake = () => { if (!me.raf) me.raf = requestAnimationFrame(tick) }
 
@@ -236,9 +239,9 @@ export function Plane(p: Props) {
       show(t)
     }
     for (const t of moved) {
-      if (t === me.hand || t.move === 'drag') { me.hand = null; t.burst = true; send(t, 'drop', rest(t.spot!), 180) }
+      if (t === me.hand || t.move === 'drag') { me.hand = null; t.burst = true; send(t, 'drop', rest(t.spot!), 165, 0.095) }
       // Hai món đổi chỗ đi hai cung khác nhau.
-      else { const long = Math.hypot(t.spot!.x - t.now.x, t.spot!.y - t.now.y) > 0.6; t.burst = long; send(t, 'arc', rest(t.spot!), long ? 290 : 150, !long ? 0 : moved.length > 1 && t !== moved[0] ? 0.22 : 0.5, long && moved.length > 1 ? (t === moved[0] ? -1 : 1) : 0) }
+      else { const long = Math.hypot(t.spot!.x - t.now.x, t.spot!.y - t.now.y) > 0.6; t.burst = true; send(t, 'arc', rest(t.spot!), long ? 290 : 150, !long ? 0 : moved.length > 1 && t !== moved[0] ? 0.22 : 0.5, long && moved.length > 1 ? (t === moved[0] ? -1 : 1) : 0) }
     }
     for (const t of [...me.things.values()]) {
       if (at.has(t.id) || t === me.hand || t.move === 'bag') continue
@@ -267,7 +270,7 @@ export function Plane(p: Props) {
       if (!has) bump(); front(me.hand); wake()
     },
     drag(x, y, out) { const r = svg.current!.getBoundingClientRect(); me.handAt.x = x - r.left; me.handAt.y = y - r.top; me.handAt.out = out; wake() },
-    aimed() { if (me.hand) step(me.hand, performance.now(), live.current.calm); return target()?.goal ?? null },
+    aimed() { if (me.hand) step(me.hand, performance.now(), live.current.calm, 16); return target()?.goal ?? null },
     release(bagAt) {
       const t = me.hand
       me.hand = null; if (mark.current) mark.current.style.display = foot.current!.style.display = 'none'

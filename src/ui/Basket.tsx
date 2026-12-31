@@ -49,7 +49,7 @@ export function Basket(p: Props) {
   if (mem.key !== key || mem.pages !== pages) setMem({ key, pages })
   // Move a single composited track. Pointer motion never updates React state.
   const track = useRef<HTMLDivElement>(null)
-  const motion = useRef({ dx: 0, frame: 0, width: 0, animation: null as Animation | null, enter: 0 })
+  const motion = useRef({ dx: 0, frame: 0, width: 0, animation: null as Animation | null, enter: 0, speed: 0 })
   const state = motion.current
   const reduced = p.calm || typeof matchMedia === "undefined" || matchMedia('(prefers-reduced-motion: reduce)').matches
   const translate = (x: number) => `translate3d(${x}px,0,0)`
@@ -60,20 +60,21 @@ export function Basket(p: Props) {
     state.dx = state.frame = state.width = 0
     if (track.current) track.current.style.transform = ''
   }
-  function glide(x: number) {
+  function glide(x: number, speed = 0) {
     reset()
     if (!track.current || !x || reduced) return
     state.animation = track.current.animate([{ transform: translate(x) }, { transform: translate(0) }],
-      { duration: Math.min(265, 145 + Math.abs(x) * 0.34), easing: 'cubic-bezier(.18,.76,.26,1)' })
+      { duration: Math.min(250, 115 + Math.abs(x) / (2.6 + speed)), easing: 'cubic-bezier(.18,.76,.26,1)' })
   }
   useLayoutEffect(() => {
-    glide(state.enter)
+    glide(state.enter, state.speed)
+    state.speed = 0
     state.enter = 0
     return reset
   }, [pages, key, reduced])
   function flip(dir: 1 | -1) {
     const next = turn(pages, models, dir)
-    if (next === pages) { glide(state.dx); return }
+    if (next === pages) { state.speed = 0; glide(state.dx); return }
     state.enter = dir * (state.width || area.current?.clientWidth || 0) + state.dx
     play('tap')
     setMem({ key, pages: next })
@@ -94,7 +95,7 @@ export function Basket(p: Props) {
     },
     release(dx, elapsed) {
       const dir = swipeDirection(dx, elapsed)
-      if (dir) flip(dir)
+      if (dir) { state.speed = Math.min(3,Math.abs(dx)/Math.max(16,elapsed)); flip(dir) }
       else glide(state.dx)
     },
     cancel: () => glide(state.dx),
@@ -171,7 +172,7 @@ export function Basket(p: Props) {
             const g = at.get(m)
             return g ? (
               <button className="bagCard" key={m} data-model={m} aria-label={g.name} title={g.name} aria-pressed={p.heldModel === m} data-gone={(p.gone === m && g.n === 1) || undefined}
-                onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; p.onDown(e, g, count > 1 && e.pointerType !== 'mouse' ? browse : undefined) }} onContextMenu={(e) => e.preventDefault()} onClick={(e) => p.onTap(e, g)}>
+                onPointerDown={(e) => { if (!e.isPrimary || e.button || p.locked) return; p.onDown(e, g, count > 1 ? browse : undefined) }} onContextMenu={(e) => e.preventDefault()} onClick={(e) => p.onTap(e, g)}>
                 <span className="goodsArt">{p.thumb(m)}</span>
                 <span className="goodsName">{g.name}</span>
                 {(g.n ?? 0) > 1 && <small>×{g.n}</small>}{g.tag}

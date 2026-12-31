@@ -16,15 +16,15 @@ describe('máy quay', () => {
     for (let i = 0; i < 2700; i++) { o.turn(-1, 0.6); o.step(16, false); expect(Math.abs(o.now.yaw - old)).toBeLessThan(0.02); old = o.now.yaw }
     expect(o.now.yaw).toBeGreaterThan(deg(720)); expect(o.now.pitch).toBeLessThanOrEqual(o.high + 1e-9)
   })
-  test.each([30, 60, 120])('bám tay, dừng trong 7° sau khi vuốt ở %i Hz', (hz) => {
+  test.each([30, 60, 120])('bám tay, dừng trong 3° sau khi vuốt ở %i Hz', (hz) => {
     const o = new Orbit(), dt = 1000 / hz, steps = hz / 5
     for (let i = 0; i < steps; i++) { o.turn(-100 / steps, 0, dt); o.step(dt, false) }
     const release = o.now.yaw
     expect(release).toBeCloseTo(0.4875, 6)
     o.let(true)
     for (let i = 0; i < hz; i++) o.step(dt, false)
-    expect(o.now.yaw - release).toBeGreaterThan(deg(6))
-    expect(o.now.yaw - release).toBeLessThanOrEqual(deg(7))
+    expect(o.now.yaw - release).toBeGreaterThan(deg(2.5))
+    expect(o.now.yaw - release).toBeLessThanOrEqual(deg(3))
     expect(o.step(dt, false)).toBe(false)
   })
   test('dừng khi chạm lại, kéo chậm, hủy hoặc giảm chuyển động', () => {
@@ -42,7 +42,7 @@ describe('máy quay', () => {
     o.let(false); o.turn(30, 30)
     const { yaw, pitch } = o.now
     o.let(true); o.step(1000, false)
-    expect(Math.hypot(o.now.yaw - yaw, o.now.pitch - pitch)).toBeLessThanOrEqual(deg(7))
+    expect(Math.hypot(o.now.yaw - yaw, o.now.pitch - pitch)).toBeLessThanOrEqual(deg(3))
   })
   test('bước nhảy thời gian không đổi kết quả; phóng giữ điểm dưới ngón tay', () => {
     const run = (hz: number) => { const o = new Orbit(); o.fly({ yaw: 2, x: 3, span: 5 }); for (let i = 0; i < hz * 0.3; i++) o.step(1000 / hz, false); return o.now }

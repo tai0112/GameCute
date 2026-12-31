@@ -272,7 +272,7 @@ export function makeKit(): Kit {
 }
 /** Đo nhịp khung hình và tự đổi nấc tải; ngưỡng lên và xuống khác nhau để không nhấp nháy. */
 export class Pace {
-  static DPR = [1.75, 1.35, 1, 1]
+  static DPR = [1.75, 1.35, 1, 0.85]
   level = 0
   gaps: number[] = []
   private sum = 0; private count = 0; private bad = 0; private good = 0

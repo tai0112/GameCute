@@ -59,3 +59,7 @@
   .calm .catGuide::before,.calm .careRing { animation:none; }
 }
 @keyframes carePulse { 50% { transform:scale(1.24); opacity:.6; } }
+.home .roomDoors{display:flex;justify-content:center;gap:5px;flex:1 0 100%;flex-wrap:wrap}
+.home .roomDoors .tagbtn{padding:4px 9px;font-size:clamp(12px,3.3vw,15px)}
+@media(min-width:760px){.home .roomDoors{justify-content:flex-end}}
+@media(max-height:520px){.home .roomDoors{flex:0 1 auto}.home .continue{gap:3px}.home .roomDoors .tagbtn{font-size:12px;padding:3px 6px}}

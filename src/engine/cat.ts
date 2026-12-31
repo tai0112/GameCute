@@ -279,10 +279,11 @@ export class Cat {
       pitch -= this.brushing ? 0.31 : 0.12
     }
     if (m === 'an') { pitch = 0.32 + Math.sin(f * 15) * 0.06; yaw = 0 }
+    if (look && resting && !t && !lie) roll += clamp(yaw * -0.32, -0.19, 0.19)
     if (this.turned) { pitch -= 0.2; roll += 0.16 }
     move('yaw', yaw, 0.11); move('pitch', pitch, 0.13); move('roll', roll, 0.15)
     // Khép mắt theo mức hưởng ứng; mở chậm hơn khép.
-    const blink = (f + 1.3) % 3.7 < 0.13 ? 1 : 0, lid = Math.max(blink, lie && !this.grooming && !t && !look ? 0.93 : 0, z === 'cam' ? s * 0.8 : z === 'lung' ? s * 0.6 : s * 0.95) * (1 - hurry)
+    const blink = (f + 1.3 + 0.26*Math.sin(f*0.74)) % 3.7 < 0.14 ? 1 : 0, lid = Math.max(blink, lie && !this.grooming && !t && !look ? 0.93 : 0, z === 'cam' ? s * 0.8 : z === 'lung' ? s * 0.6 : s * 0.95) * (1 - hurry)
     move('lid', lid, blink ? 0.03 : lid > p.lid ? 0.14 : 0.32)
     const twitch = this.flick * Math.sin(this.flick * 26) * 0.5, fold = z === 'tran' ? 0.5 * s : 0.2 * s
     move('earL', (z === 'ma-trai' ? 0.55 * s : fold) + (t?.p[0] ?? 1) * 0 + ((t?.p[0] ?? 1) >= 0 ? twitch : twitch * 0.4) + (low ? -0.2 : 0) + hurry * 0.7, 0.05)

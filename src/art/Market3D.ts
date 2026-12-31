@@ -17,7 +17,7 @@ export interface Sign { zone: Place; x: number; y: number; brief: boolean }
 
 /** Một người đi chợ: giữ nhịp chân, hướng và chỗ đứng riêng theo mã ghế, không tạo lại khi có gói mạng. */
 class Shopper {
-  doll: Doll = makeDoll(); worn = ''; x = 0; z = 0; yaw = 0; ox = 0; oz = 0; fresh = true; pickAt = -1e4; sadAt = -1e4
+  doll: Doll = makeDoll(); worn = ''; x = 0; z = 0; yaw = 0; ox = 0; oz = 0; fresh = true; target = ""; pickAt = -1e4; sadAt = -1e4
   move: Move = { dist: 0, go: 0, turn: 0, up: 0, mood: 0, reach: 0, wave: 0, basket: null, small: false }
   constructor() { this.doll.root.rotation.order = 'YXZ' }
 }
@@ -114,7 +114,8 @@ export function createMarket(host: HTMLElement, now: () => number, events: { onD
       const row = stay.get(w.trip.to) ?? [], [sx, sz] = moving ? LANE[w.seat % 4] : spread(w.trip.to, row.indexOf(w.seat), row.length)
       p.ox = ease(p.ox, sx, 6); p.oz = ease(p.oz, sz, 6)
       const X = x + p.ox, Z = z + p.oz, far = Math.hypot(X - p.x, Z - p.z), jump = p.fresh || far > 1.5
-      const dx = ahead[0] - behind[0], dz = ahead[1] - behind[1], want = moving && Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : turnTo(w.trip.to)
+      const target = !moving && local-p.pickAt < 620 && p.target ? goods.find(g=>g.sku===p.target) : null
+      const dx = ahead[0] - behind[0], dz = ahead[1] - behind[1], want = moving && Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : target ? Math.atan2((target.lo[0]+target.hi[0])/2-X,(target.lo[2]+target.hi[2])/2-Z) : turnTo(w.trip.to)
       p.yaw = jump || calm ? want : p.yaw + (nearest(p.yaw, want) - p.yaw) * (1 - Math.exp(-s * (moving ? 13 : 8)))
       if (!jump) m.dist += far
       p.x = X; p.z = Z; p.fresh = false
@@ -122,7 +123,7 @@ export function createMarket(host: HTMLElement, now: () => number, events: { onD
       const reach = clamp(1 - Math.abs((local - p.pickAt) / 260 - 1), 0, 1), sad = local - p.sadAt < 2600
       m.reach = moving ? 0 : reach * reach * (3 - 2 * reach); m.wave = ease(m.wave, w.wave && !moving ? 1 : 0, 7)
       // Đầu quay về hướng sắp đi trước, thân xoay theo sau; đứng thì liếc nhìn hàng rồi nhìn về phía máy quay.
-      const look = moving ? clamp(nearest(0, want - p.yaw), -0.6, 0.6) : clamp(nearest(0, orbit.now.yaw - p.yaw) * 0.38, -0.55, 0.55); m.turn = ease(m.turn, look, 9)
+      const look = moving || target ? clamp(nearest(0, want - p.yaw), -0.6, 0.6) : clamp(nearest(0, orbit.now.yaw - p.yaw) * 0.38, -0.55, 0.55); m.turn = ease(m.turn, look, 9)
       // Máy quay ở trên cao nên hơi ngẩng mặt để luôn thấy mắt.
       m.up = 0.42 * Math.sin(orbit.now.pitch) * Math.max(0.25, Math.cos(nearest(0, orbit.now.yaw - p.yaw)))
       m.mood = sad ? 2 : w.wave || w.mood === 1 || (local - p.pickAt > 200 && local - p.pickAt < 1500) ? 1 : moving ? 0 : w.mood; m.small = px < 62; m.basket = { load: w.load, color: w.color, mark: w.seat }
@@ -146,7 +147,7 @@ export function createMarket(host: HTMLElement, now: () => number, events: { onD
     front: () => { orbit.fly({ yaw: 0, pitch: TILT }); fit(); wake() }, rotate: (a: number) => { orbit.fly({ yaw: orbit.goal.yaw + a }); if (fitted) fit(); wake() }, zoom: () => 1,
     set(w: Walker[], c: boolean, l: boolean, to: Place) { walkers = w; calm = c; light = l; if (to !== target) { target = to; told = '' } wake() },
     /** Người chơi vừa lấy một món: với tay ngay, không chờ máy chủ; món chỉ vào giỏ khi đã xác nhận. */
-    reach(seat: number, sku?: string) { const p = people.get(seat); if (p) p.pickAt = performance.now(); if (sku) flash = { sku, t: performance.now() }; wake() },
+    reach(seat: number, sku?: string) { const p = people.get(seat); if (p) { p.pickAt = performance.now(); p.target = sku ?? "" } if (sku) flash = { sku, t: performance.now() }; wake() },
     puzzled(seat: number) { const p = people.get(seat); if (p) p.sadAt = performance.now(); wake() },
     cheer() { cat.cheer(); wake() },
     /** Cho kiểm thử: vị trí trên khung vẽ của một món hoặc một khu. */
