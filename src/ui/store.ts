@@ -6,6 +6,9 @@ const DB = 'bbisummer-princes', STORE = 'save', KEY = 'main'
 let state = newSave()
 let db: IDBDatabase | null = null
 const listeners = new Set<() => void>()
+interface CloudHooks { onSaveChanged?: () => void; onPhotoPut?: (id: string, url: string) => void; onPhotoDrop?: (id: string) => void }
+let cloudHooks: CloudHooks = {}
+export function registerCloudHooks(h: CloudHooks) { cloudHooks = h }
 /** Lý do game không lưu được, hiện cho người chơi biết. */
 export let saveProblem = ''
 
@@ -55,9 +58,10 @@ function persist() {
 // ───── Tệp ảnh 3D: mỗi ảnh một khóa riêng, không làm nặng bản lưu chính.
 const images = new Map<string, string>()
 export const okImage = (v: unknown): v is string => typeof v === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 4_000_000
-export function putImage(id: string, url: string) {
+export function putImage(id: string, url: string, fromCloud = false) {
   images.set(id, url)
   try { db?.transaction(STORE, 'readwrite').objectStore(STORE).put(url, `img:${id}`) } catch { /* Ảnh vẫn dựng lại được từ trạng thái. */ }
+  if (!fromCloud) cloudHooks.onPhotoPut?.(id, url)
 }
 export async function getImage(id: string): Promise<string | null> {
   const had = images.get(id)
@@ -65,7 +69,7 @@ export async function getImage(id: string): Promise<string | null> {
   try { const v = await wrap(db.transaction(STORE).objectStore(STORE).get(`img:${id}`)); if (okImage(v)) { images.set(id, v); return v } } catch { /* Coi như không có. */ }
   return null
 }
-export function dropImage(id: string) { images.delete(id); try { db?.transaction(STORE, 'readwrite').objectStore(STORE).delete(`img:${id}`) } catch { /* bỏ qua */ } }
+export function dropImage(id: string) { images.delete(id); try { db?.transaction(STORE, 'readwrite').objectStore(STORE).delete(`img:${id}`) } catch { /* bỏ qua */ }; cloudHooks.onPhotoDrop?.(id) }
 /** Bản xuất gồm cả tệp ảnh, để chuyển sang máy khác không mất ảnh gốc. */
 export async function exportSave() {
   const out: Record<string, string> = {}
@@ -97,6 +101,7 @@ export function update(change: Partial<Save> | ((s: Save) => Partial<Save>), def
     persist()
   }
   listeners.forEach((l) => l())
+  cloudHooks.onSaveChanged?.()
 }
 export const useSave = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, getSave)
 export function useOwned() {

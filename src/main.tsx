@@ -15,6 +15,7 @@ import { initAudio } from './ui/audio'
 import { CuteLoading } from './ui/common'
 import { openView } from './ui/view'
 import { loadSave, useRoute, useSave } from './ui/store'
+import { initCloud } from './net/sync'
 
 const Studio = lazy(() => import('./screens/Studio'))
 const Online = lazy(() => import('./screens/Online'))
@@ -40,4 +41,4 @@ function App() {
     default: return <Home />
   }
 }
-void Promise.all([loadSave(), openView()]).then(() => { initAudio(); createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>) })
+void Promise.all([loadSave(), openView()]).then(() => { initAudio(); void initCloud(); createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>) })

@@ -198,3 +198,16 @@ dialog { border: 2px solid var(--plum); border-radius: 24px; background: var(--p
 @keyframes dance2d { from { transform: rotate(-2.5deg) translateY(0); } to { transform: rotate(2.5deg) translateY(-6px); } }
 .may2d-sway { animation: sway2d 1.1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 90%; }
 @keyframes sway2d { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+
+/* Tài khoản & Đồng bộ đám mây */
+.cloudCard { display: grid; gap: 8px; background: linear-gradient(135deg, #fff2f8, #f4eeff); border: 1.5px solid #f0c4d7; border-radius: 18px; padding: 12px; margin-bottom: 10px; }
+.cloudHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cloudHead small { display: block; color: #7e4b68; font-size: 0.82rem; }
+.cloudTabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #fff9fc; padding: 3px; border-radius: 14px; border: 1px solid #f2cad8; }
+.cloudTabs button { border: 0; background: transparent; color: #7a3c5c; font-weight: 800; font-size: 0.88rem; padding: 7px 8px; border-radius: 11px; }
+.cloudTabs button[aria-selected='true'] { background: linear-gradient(135deg, #ff84b2, #b84a7e); color: #fff; }
+.cloudFields { display: grid; gap: 6px; }
+.cloudFields input { width: 100%; min-height: 42px; border: 1.5px solid #e4b5c8; border-radius: 12px; padding: 6px 11px; background: #fffdf9; font-size: 15px; }
+.cloudCheck { display: flex; align-items: flex-start; gap: 8px; font-size: 0.85rem; color: #673250; cursor: pointer; }
+.cloudCheck input { margin-top: 3px; width: 18px; height: 18px; accent-color: #b84a7e; flex: none; }
+.cloudChoice { background: #fff9e6; border: 1.5px solid #ebd089; border-radius: 14px; padding: 8px 10px; font-size: 0.86rem; }

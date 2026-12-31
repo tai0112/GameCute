@@ -7,6 +7,9 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
 import { Server, type Socket } from 'socket.io'
 import { dataVersion, TICK, type Joined, type ToClient, type ToServer } from '../shared/protocol'
 import { addresses } from './address'
+import { createApi } from './api'
+import { loadSecret } from './auth'
+import { GameDb } from './db'
 import { Room } from './room'
 
 interface Data { room?: Room; seat?: number; tokens: number; at: number; hearts: number }
@@ -19,16 +22,24 @@ const MAX_ROOMS = 40
 const STALE = 'Game trên máy này khác phiên bản với máy chủ. Bé tải lại trang nhé.'
 const loopback = (ip = '') => ip === '::1' || ip.replace('::ffff:', '').startsWith('127.')
 
-export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => performance.now() }: { dist: string; port: number; host?: string; /** Địa chỉ được chọn bằng tay. */ ip?: string; now?: () => number }) {
+export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => performance.now(), dataDir }: { dist: string; port: number; host?: string; /** Địa chỉ được chọn bằng tay. */ ip?: string; now?: () => number; /** Thư mục chứa SQLite & ảnh, hoặc ':memory:' khi chạy test. */ dataDir?: string }) {
   const root = resolve(dist)
+  const resolvedData = dataDir ?? (process.env.VITEST ? ':memory:' : join(root, '..', 'data'))
+  const db = new GameDb(resolvedData === ':memory:' ? ':memory:' : join(resolvedData, 'gamecute.db'))
+  const secret = loadSecret(resolvedData)
+  const api = createApi({ db, secret, uploadsDir: resolvedData === ':memory:' ? null : join(resolvedData, 'uploads') })
   const rooms = new Map<string, Room>()
   const http = createServer((req, res) => { void serve(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end() }) })
 
   async function serve(req: IncomingMessage, res: ServerResponse) {
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return }
     let path: string
     try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://lan').pathname) } catch { res.writeHead(400).end(); return }
     res.setHeader('X-Content-Type-Options', 'nosniff')
+    if (path.startsWith('/api/') && path !== '/api/lan') {
+      await api.handle(req, res, path)
+      return
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return }
     if (path === '/api/lan') {
       // Danh sách card mạng chỉ dành cho chính máy chủ, khách không cần biết.
       const mine = loopback(req.socket.remoteAddress)
@@ -161,6 +172,6 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     for (const [k, q] of tries) if (t - q.at > 60_000) tries.delete(k)
   }, TICK)
 
-  await new Promise<void>((ok, no) => { http.once('error', no); http.listen(port, host, () => { http.off('error', no); ok() }) }).catch((e) => { clearInterval(beat); void io.close(); throw e })
-  return { port: (http.address() as AddressInfo).port, rooms, io, close: async () => { clearInterval(beat); await io.close() } }
+  await new Promise<void>((ok, no) => { http.once('error', no); http.listen(port, host, () => { http.off('error', no); ok() }) }).catch((e) => { clearInterval(beat); db.close(); void io.close(); throw e })
+  return { port: (http.address() as AddressInfo).port, rooms, io, db, close: async () => { clearInterval(beat); db.close(); await io.close() } }
 }

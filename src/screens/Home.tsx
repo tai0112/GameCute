@@ -8,6 +8,7 @@ import { play, syncMusic } from '../ui/audio'
 import { Btn, Confirm, Dialog, PhotoDialog, useSnap } from '../ui/common'
 import { download } from '../ui/files'
 import { dropImage, exportSave, getSave, go, importImages, saveProblem, update, useOwned, useSave } from '../ui/store'
+import { hasLocalProgress, loginAccount, logoutAccount, pullCloudToLocal, pushLocalToCloud, registerAccount, scheduleCloudPush, syncImportedSaveToCloud, useCloud } from '../net/sync'
 import { decorItems, decorPlan } from '../engine/decor'
 import type { RoomDecor, RoomSpace } from '../engine/plan'
 import type { DollAct } from '../art/doll'
@@ -50,9 +51,16 @@ export function Home() {
       const next = { ...old }
       if (d) next[space] = d; else delete next[space]
       try { localStorage.setItem(ROOM_DECOR_KEY, JSON.stringify(next)) } catch { /* bỏ qua */ }
+      scheduleCloudPush()
       return next
     })
   }
+  const updateCare = (next: Care) => { setCare(next); scheduleCloudPush() }
+  useEffect(() => {
+    const syncExtra = () => { setDecors(readRoomDecors()); setCare(readCare()) }
+    window.addEventListener('bbisummer-cloud-sync', syncExtra)
+    return () => window.removeEventListener('bbisummer-cloud-sync', syncExtra)
+  }, [])
   const shelf = s.layouts.find((l) => l.id === s.favorite) ?? null, feast = useMemo(() => feastOf(s), [s.done, s.fairs, s.studio.stars]), plan = useMemo(() => decorPlan(shelf, s.room, space === 'khach' ? feast : [], space, decors[space]), [shelf, s.room, feast, space, decors]), items = useMemo(() => (shelf && space === 'khach' ? decorItems(shelf) : []), [shelf, space])
   const [nook, setNook] = useState(false), [menu, setMenu] = useState(false), menuBox = useRef<HTMLDivElement>(null), { pic } = useView(), [snap, take] = useSnap('phong', 1, feast)
   // Tiếp tục màn đang dở; nếu đã xong thì tới màn chưa qua kế tiếp.
@@ -100,7 +108,7 @@ export function Home() {
   const tapAct = (act: DollAct) => {
     const starting = acting !== act
     doAct(act)
-    if (starting) setCare((old) => applyCareBoost(old, act))
+    if (starting) setCare((old) => { const next = applyCareBoost(old, act); scheduleCloudPush(); return next })
   }
   return (
     <main className="home">
@@ -126,7 +134,7 @@ export function Home() {
           space={space}
           acting={acting}
           care={care}
-          onCare={setCare}
+          onCare={updateCare}
           onRoom={switchRoom}
           onAct={doAct}
           onDecor={() => setOpen('decor')}
@@ -202,8 +210,127 @@ function Room2({ feast, shelf, space, decor, act, onAct, onMochi }: { feast: num
   return <div className="room2" ref={box} data-wide={wide || undefined} style={{ '--wall': wallBg, '--floor': floorBg } as React.CSSProperties}><svg className="room" viewBox={`0 0 ${p.w} ${p.h}`}><RoomContents princess={s.princess} plan={p} room={s.room} shelf={shelf} outfit={s.outfit} feast={space === 'khach' ? feast : undefined} space={space} decor={decor} act={act} onAct={onAct} calm={s.settings.calm} actions={{ levels: () => go('man'), decor: () => go('trang-tri'), dress: () => go('tu-do'), album: () => go('album'), mochi: onMochi }} /></svg></div>
 }
 
+function AccountSection() {
+  const cloud = useCloud()
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [handle, setHandle] = useState('')
+  const [password, setPassword] = useState('')
+  const [keepLocal, setKeepLocal] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const [chooseAfterLogin, setChooseAfterLogin] = useState(false)
+
+  if (!cloud.online && !cloud.user) {
+    return (
+      <div className="cloudCard">
+        <b>☁️ Tài khoản & Đồng bộ</b>
+        <small>Đang chơi ngoại tuyến. Khi kết nối máy chủ game, bé có thể đăng nhập để đồng bộ nhiều máy.</small>
+      </div>
+    )
+  }
+
+  if (cloud.user) {
+    const statusText = cloud.status === 'syncing' ? 'Đang đồng bộ…' : cloud.status === 'error' ? (cloud.error || 'Chưa đồng bộ được') : cloud.status === 'offline' ? 'Đang ngoại tuyến' : cloud.revision > 0 ? `Đã đồng bộ (bản #${cloud.revision})` : 'Chưa có bản lưu trên máy chủ'
+    return (
+      <div className="cloudCard">
+        <div className="cloudHead">
+          <div>
+            <b>👑 @{cloud.user.handle}</b>
+            <small>Mã nhà: <b>#{cloud.user.houseCode}</b> · {statusText}</small>
+          </div>
+          <Btn label="Đăng xuất" disabled={busy} onClick={async () => { setBusy(true); setChooseAfterLogin(false); await logoutAccount(); setBusy(false); setNote('Đã đăng xuất. Dữ liệu trên máy vẫn còn nguyên.') }} />
+        </div>
+        {chooseAfterLogin && (
+          <div className="cloudChoice">
+            <p>Tài khoản này đã có bản lưu và máy hiện tại cũng đang có tiến độ. Bé muốn chọn bản nào?</p>
+            <div className="row">
+              <Btn kind="main" label="Tải từ tài khoản về máy" disabled={busy} onClick={async () => {
+                setBusy(true); const r = await pullCloudToLocal(); setBusy(false); setChooseAfterLogin(false)
+                setNote(r.ok ? 'Đã tải toàn bộ tiến độ từ tài khoản về máy!' : (r.error ?? 'Tải thất bại.'))
+              }} />
+              <Btn label="Đẩy dữ liệu máy này lên tài khoản" disabled={busy} onClick={async () => {
+                setBusy(true); const r = await pushLocalToCloud(true, true); setBusy(false); setChooseAfterLogin(false)
+                setNote(r.ok ? 'Đã nhập toàn bộ tiến độ máy này lên tài khoản!' : (r.error ?? 'Đẩy thất bại.'))
+              }} />
+            </div>
+          </div>
+        )}
+        <div className="row">
+          <Btn label="⬆️ Đẩy máy này lên tài khoản" disabled={busy} onClick={async () => {
+            setBusy(true); const r = await pushLocalToCloud(true, true); setBusy(false)
+            setNote(r.ok ? 'Đã lưu toàn bộ tiến độ, trang trí 3 phòng và ảnh lên tài khoản!' : (r.error ?? 'Chưa đẩy được.'))
+          }} />
+          <Btn label="⬇️ Tải từ tài khoản về máy" disabled={busy} onClick={async () => {
+            setBusy(true); const r = await pullCloudToLocal(); setBusy(false)
+            setNote(r.ok ? (r.hasSave ? 'Đã tải tiến độ mới nhất từ tài khoản về máy!' : 'Tài khoản chưa có bản lưu nào.') : (r.error ?? 'Chưa tải được.'))
+          }} />
+        </div>
+        {note && <small role="status">{note}</small>}
+      </div>
+    )
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true); setNote('')
+    if (mode === 'register') {
+      const r = await registerAccount(handle, password, keepLocal)
+      setBusy(false)
+      if (!r.ok) { setNote(r.error ?? 'Không tạo được tài khoản.'); return }
+      setPassword('')
+      setNote(keepLocal ? 'Tạo tài khoản thành công và đã đẩy toàn bộ tiến độ máy này lên tài khoản!' : 'Tạo tài khoản thành công!')
+      return
+    }
+    const r = await loginAccount(handle, password)
+    if (!r.ok) { setBusy(false); setNote(r.error ?? 'Đăng nhập thất bại.'); return }
+    setPassword('')
+    if (!r.hasSave) {
+      if (hasLocalProgress()) {
+        const up = await pushLocalToCloud(true, true)
+        setNote(up.ok ? 'Đăng nhập thành công và đã tự động đẩy tiến độ máy này lên tài khoản!' : 'Đăng nhập thành công!')
+      } else setNote('Đăng nhập thành công!')
+      setBusy(false)
+      return
+    }
+    if (hasLocalProgress()) {
+      setChooseAfterLogin(true)
+      setBusy(false)
+      return
+    }
+    const pulled = await pullCloudToLocal()
+    setBusy(false)
+    setNote(pulled.ok ? 'Đăng nhập thành công và đã tải tiến độ từ tài khoản!' : (pulled.error ?? 'Đăng nhập thành công!'))
+  }
+
+  return (
+    <form className="cloudCard" onSubmit={(e) => void submit(e)}>
+      <div className="cloudTabs" role="tablist">
+        <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setNote('') }}>Đăng nhập</button>
+        <button type="button" role="tab" aria-selected={mode === 'register'} onClick={() => { setMode('register'); setNote('') }}>Tạo tài khoản mới</button>
+      </div>
+      <div className="cloudFields">
+        <input type="text" placeholder="Tên tài khoản (VD: maycute)" autoComplete="username" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={24} />
+        <input type="password" placeholder="Mật khẩu / mã PIN (4+ ký tự)" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={4} maxLength={64} />
+      </div>
+      {mode === 'register' && (
+        <label className="cloudCheck">
+          <input type="checkbox" checked={keepLocal} onChange={(e) => setKeepLocal(e.target.checked)} />
+          <span>Giữ & nhập toàn bộ tiến độ đang có trên máy vào tài khoản mới</span>
+        </label>
+      )}
+      <div className="row end" style={{ marginTop: 6 }}>
+        <button type="submit" className="btn main" disabled={busy}>
+          <span>{busy ? 'Đang xử lý…' : mode === 'register' ? 'Tạo tài khoản & đồng bộ' : 'Đăng nhập'}</span>
+        </button>
+      </div>
+      {note && <small role="status">{note}</small>}
+    </form>
+  )
+}
+
 function Settings({ onClose }: { onClose: () => void }) {
   const { settings, room } = useSave(), { grid } = useView()
+  const cloud = useCloud()
   const owned = useOwned()
   const [msg, setMsg] = useState('')
   const [ask, setAsk] = useState<{ title: string; text: string; yes: string; run: () => void } | null>(null)
@@ -229,11 +356,18 @@ function Settings({ onClose }: { onClose: () => void }) {
     setSharing(null); setMsg('')
     try {
       const raw = JSON.parse(await file.text()), next = parseSave(raw)
-      setAsk({ title: 'Dùng bản lưu này?', text: `Bản lưu của ${next.princess} có ${next.done.length} màn đã qua và ${next.layouts.length} kệ. Tiến độ đang có trên máy sẽ được thay thế.`, yes: 'Thay bằng bản lưu', run: () => { importImages(raw, next); update(next); syncMusic(); setMsg('Đã nhập bản lưu.') } })
+      setAsk({ title: 'Dùng bản lưu này?', text: `Bản lưu của ${next.princess} có ${next.done.length} màn đã qua và ${next.layouts.length} kệ. Tiến độ đang có trên máy${cloud.user ? ` và trên tài khoản @${cloud.user.handle}` : ''} sẽ được thay thế.`, yes: 'Thay bằng bản lưu', run: () => {
+        importImages(raw, next); update(next); syncMusic()
+        if (cloud.user) {
+          setMsg('Đã nhập bản lưu, đang đồng bộ lên tài khoản…')
+          void syncImportedSaveToCloud().then((r) => setMsg(r.ok ? 'Đã nhập bản lưu và đồng bộ lên tài khoản thành công!' : `Đã nhập trên máy, nhưng chưa đồng bộ được: ${r.error ?? ''}`))
+        } else setMsg('Đã nhập bản lưu.')
+      } })
     } catch (e) { setMsg(e instanceof SyntaxError ? 'Tệp này không phải JSON hợp lệ.' : (e as Error).message) }
   }
   return (
     <Dialog title="Cài đặt" onClose={onClose}>
+      <AccountSection />
       <Name key={msg} />
       {([['music', 'Nhạc nền'], ['sfx', 'Hiệu ứng âm thanh'], ['calm', 'Giảm chuyển động']] as const).map(([k, label]) => (
         <label key={k} className="switch"><span>{label}</span><input type="checkbox" role="switch" checked={settings[k]} onChange={() => set(k)} /></label>
