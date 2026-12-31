@@ -7,7 +7,7 @@ import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 6
+export const PROTOCOL = 7
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -20,12 +20,14 @@ export const RACE_LIMIT = 5 * 60_000
 export const RACE_TAIL = 15_000
 export const BLITZ_LIMIT = 90_000
 
-export type Mode = 'coop' | 'free' | 'race' | 'blitz' | 'market'
+import { shops, isShop, type ShopMode } from './shops'
+export type Mode = ShopMode | 'coop' | 'free' | 'race' | 'blitz' | 'market'
 export type Badge = 'tho' | 'meo' | 'dau' | 'may'
 export const MODES: Record<Mode, { name: string; text: string }> = {
   coop: { name: 'Chung một kệ', text: 'Cả nhóm dùng chung giỏ và kệ. Xếp đúng mẫu là cùng thắng, không tính giờ.' },
   free: { name: 'Trang trí tự do', text: 'Cùng bày một căn phòng theo ý thích. Chủ phòng bấm Hoàn tất khi đã xinh.' },
   race: { name: 'Đua xếp kệ', text: 'Mỗi người một bàn, cùng một đề. Ai xếp xong trước thì thắng.' },
+  ...shops,
   market: { name: 'Đi chợ', text: 'Mua đúng danh sách, vừa đủ tiền. Ai có hóa đơn đúng đầu tiên thì thắng.' },
   blitz: { name: 'Đua 90 giây', text: 'Cùng chuỗi kệ, mỗi ô đúng được một điểm. Hết giờ ai nhiều điểm hơn thì thắng.' },
 }
@@ -37,7 +39,7 @@ export const COLORS = [
   { hex: '#c9356a', mark: '●' }, { hex: '#2f6fd0', mark: '▲' }, { hex: '#1f8463', mark: '■' }, { hex: '#8a49c4', mark: '★' },
 ] as const
 
-export const isRace = (m: Mode) => m === 'race' || m === 'blitz' || m === 'market'
+export const isRace = (m: Mode) => isShop(m) || m === 'race' || m === 'blitz' || m === 'market'
 export { SIZES }
 /** level = 0 nghĩa là bốc thăm. size là thứ tự trong SIZES. */
 export const shoppingRules = {
@@ -70,7 +72,7 @@ export type Action =
   | { kind: 'move'; item: number; from: number; to: number; other: number | null }
   | { kind: 'store'; item: number; from: number }
 export type ShopAction = { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay'; answer?: number }
-export type Act = Action | { kind: 'check' } | ShopAction
+export type Act = {kind:'serve'; answer:string[]} | Action | { kind: 'check' } | ShopAction
 export interface Op { match: string; round: number; id: string; rev: number; act: Act }
 export type Reason = 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'
 export type { Grade } from '../src/engine/studio'
@@ -114,7 +116,7 @@ export interface ToClient {
 
 /** Các màn vừa cỡ phòng, không cắt bớt món nào. Màn tủ lớn chỉ dành cho cỡ XL trở lên. */
 export const levelsFor = (size: number) => Array.from({ length: LAST }, (_, i) => i + 1).filter((n) => about(n).bays <= baysOf(size))
-export const levelsOf = (mode: Mode, size: number) => (mode === 'market' ? Array.from({ length: MARKET_LEVELS }, (_, i) => i + 1) : levelsFor(size))
+export const levelsOf = (mode: Mode, size: number) => isShop(mode) ? Array.from({length:12},(_,i)=>i+1) : (mode === 'market' ? Array.from({ length: MARKET_LEVELS }, (_, i) => i + 1) : levelsFor(size))
 
 let version = ''
 /** Dấu vân tay của danh mục và đề, để không trộn trình duyệt cũ với máy chủ mới. */

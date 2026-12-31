@@ -1,0 +1,46 @@
+export const shops = {
+  tea: {name:'🧋 Trà sữa', text:'Chọn vị, đường, đá và topping theo phiếu. Vuốt để lắc trà.'},
+  cake: {name:'🧁 Tiệm bánh', text:'Chọn bột, canh lò ở vùng xanh rồi phủ kem và trang trí.'},
+  till: {name:'🛒 Thu ngân', text:'Quét từng món, trừ phiếu giảm giá rồi chọn tiền trả khách.'},
+  bloom: {name:'💐 Tiệm hoa', text:'Chọn đủ hoa theo mẫu, theo thứ tự tùy ý rồi bó lại.'},
+  parcel: {name:'🎁 Gói quà', text:'Chọn quà, giấy và nơ rồi vuốt để thắt nơ.'},
+  echo: {name:'🐾 Mèo ghi nhớ', text:'Nhớ dãy hình rồi chạm lại theo đúng thứ tự.'}
+}
+export type ShopMode = keyof typeof shops
+export const isShop = (mode:string): mode is ShopMode => Object.hasOwn(shops,mode)
+export const shift = (n:number) => n<=4?'Sáng dịu dàng':n<=8?'Giờ tan học':'Lễ hội sao'
+export const notes = [1,2,5,10,20,50,100]
+export const flowers = ['🌷','🌼','🌹','🌻','🪻','🌸']
+export const faces = ['🐰','🐱','🐶','🐼','🐸','🐥']
+const goods = ['🍎','🍇','🥛','🍪','🍉','🥐','🥕','🧀']
+export function order(mode:ShopMode,id:string,level:number,round:number){
+  let seed = 17
+  for(const c of id+'-'+level+'-'+round) seed = Math.imul(seed ^ c.charCodeAt(0),16777619)
+  const pick = (n:number) => ((seed = Math.imul(seed,1664525)+1013904223 | 0)>>>8)%n
+  const tier = Math.floor((level-1)/4)
+  const options = mode==='tea' ? [['🍓 Dâu','🍵 Matcha','🥭 Xoài','🍫 Cacao'],['0% đường','50% đường','100% đường'],['Không đá','Ít đá','Nhiều đá'],['⚫ Trân châu','🍮 Pudding','🥥 Thạch dừa','🫘 Đậu đỏ']]
+    : mode==='cake' ? [['🍫 Cacao','🌾 Vani','🍵 Matcha'],['🍓 Kem dâu','🥛 Kem sữa','🫐 Kem việt quất'],['🍒','🍪','🌈','🍑'],['⭐','💗','🎀']]
+    : mode==='parcel' ? [['🧸','🪆','🎨','🚂'],['🩷 Hồng','💙 Lam','💛 Vàng'],['🎀 Nơ','🌸 Hoa','🦋 Bướm'],['💌','🍀','🔔']] : []
+  if(mode!=='tea' && level<5) options.splice(3)
+  if(mode==='tea' && level>=7) options.push(['🍯 Mật ong','🧋 Sữa','🍋 Chanh'])
+  const recipe = options.map(row=>row[pick(row.length)])
+  const choices = mode==='echo'?faces:flowers
+  const pattern = Array.from({length:3+Math.floor(level/3)},()=>choices[pick(choices.length)])
+  const stock = [...goods]
+  const items = Array.from({length:2+tier},()=>({icon:stock.splice(pick(stock.length),1)[0],price:5+pick(15+level),qty:tier?1+pick(2):1}))
+  const discount = level>=4?1+pick(8):0
+  const total = items.reduce((a,b)=>a+b.price*b.qty,0)-discount
+  const paid = (Math.floor(total/50)+1)*50
+  return {options,recipe,choices,pattern,items,discount,paid,change:paid-total}
+}
+export function validOrder(mode:ShopMode,id:string,level:number,round:number,answer:unknown){
+  if(!Array.isArray(answer)||answer.length>64||answer.some(x=>typeof x!=='string'||x.length>32)) return false
+  const o=order(mode,id,level,round)
+  if(mode==='till'){
+    const cash=answer.slice(o.items.length)
+    return o.items.every((it,i)=>it.icon===answer[i]) && cash.every(x=>notes.map(String).includes(x)) && cash.reduce((a,b)=>a+Number(b),0)===o.change
+  }
+  const expected=mode==='echo'||mode==='bloom'?o.pattern:o.recipe
+  const arrange=(v:string[])=>mode==='bloom'?[...v].sort():v
+  return JSON.stringify(arrange(answer))===JSON.stringify(arrange(expected))
+}

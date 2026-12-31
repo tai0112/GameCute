@@ -235,6 +235,9 @@ export class Net {
   }
   private get running() { const { match } = this.state; if (match && !match.result && match.start !== null && !this.clocked) return true; /* Vừa mở trang, chưa biết giờ: cứ gửi, máy chủ tự xét sớm hay trễ. */ return !!match && match.start !== null && this.now() >= match.start && !match.result && (match.end === null || this.now() < match.end) }
   /** Nhờ máy chủ chấm cả bàn. Các món đang chờ được gửi trước nên luôn chấm đúng bàn đang thấy. */
+  serve(answer:string[]) {
+    if (this.running && !this.state.pending.length) this.push({kind:'serve', answer},0)
+  }
   check() { if (this.running && !this.state.pending.some((p) => p.op.act.kind === 'check')) this.push({ kind: 'check' }, this.state.table?.rev ?? 0) }
 
   /** Giỏ chợ nhìn thấy: giỏ đã xác nhận cộng các lần nhặt, trả còn chờ. */

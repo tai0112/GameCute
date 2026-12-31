@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
+import { isShop, shift } from '../../shared/shops'
 import { fairOf, audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
 import { BADGES, COLORS, following, isRace } from '../../shared/protocol'
 import { puzzle } from '../engine/studio'
@@ -40,7 +41,7 @@ export function Rivals({ s }: { s: NetState }) {
     <ul className="rivals" aria-label="Tiến độ">
       {m.progress.map((p) => {
         const who = room.seats.find((x) => x.seat === p.seat), full = Math.max(1, m.mode === 'coop' || m.mode === 'free' ? m.board.length : p.total)
-        const text = p.finished !== null && race ? 'Xong!' : m.mode === 'blitz' ? `★${p.bank} +${p.count}` : race ? `${p.count}/${p.total}` : p.count
+        const text = p.finished !== null && race ? 'Xong!' : isShop(m.mode) ? `★ ${p.count}` : m.mode === 'blitz' ? `★${p.bank} +${p.count}` : race ? `${p.count}/${p.total}` : p.count
         return (
           <li key={p.seat} style={{ '--c': COLORS[p.seat].hex } as CSSProperties} data-me={p.seat === s.seat || undefined} data-off={!who?.online || who.left || undefined} title={who?.name}>
             <span><i aria-hidden="true">{who ? BADGES[who.badge].icon : '·'}</i><b>{COLORS[p.seat].mark} {who?.name ?? 'Đã rời'}</b><em>{text}</em></span>
@@ -69,7 +70,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
   const r = s.match!.result!, room = s.room!, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat, race = isRace(r.mode)
   const first = r.ranks.filter((x) => x.rank === 1)
   const [hide, setHide] = useState(false)
-  const title = !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
+  const title = isShop(r.mode) && !r.won ? 'Hết giờ, chưa có đơn đúng' : !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
   const next = following(r, room.config.size)
   const players = room.seats.filter(x => !x.left)
   const votes = players.filter(x => x.next)
@@ -80,7 +81,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
       <h2>{title}</h2>
       {next && <div className="nextRound">
         <Btn kind="main" pressed={!!me?.next} disabled={s.link !== 'on'} label={me?.next ? 'Đã chọn · Bấm để hủy' : next <= r.level ? 'Chơi từ màn đầu' : 'Màn tiếp theo'} onClick={() => net.nextLevel(s.match!.id, !me?.next)} />
-        <strong>Màn {next} · {r.mode === 'market' ? fairOf(next).title : puzzle(next).title}</strong>
+        <strong>Màn {next} · {isShop(r.mode) ? shift(next) : r.mode === 'market' ? fairOf(next).title : puzzle(next).title}</strong>
         <small>{votes.length}/{players.length} bé chọn màn này · Cả nhóm chọn cùng màn để bắt đầu.</small>
       </div>}
       {r.mode === 'coop' && <p>{s.match!.level ? `Màn ${s.match!.level} · ${puzzle(s.match!.level).title} · ` : ''}{clock(r.time, true)}</p>}
@@ -88,7 +89,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
         {r.ranks.map((x) => (
           <li key={x.seat} data-me={x.seat === s.seat || undefined}>
             {race && <b className="rank">{x.rank ?? '–'}</b>}<i aria-hidden="true">{BADGES[x.badge].icon}</i>
-            <span><b>{x.name}</b><small style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.rank === null && race ? 'đã rời ván' : r.mode === 'blitz' ? `${x.count} điểm` : `${x.count} món ${race ? 'đúng' : ''}${x.time !== null ? ` · ${clock(x.time, true)}` : ''}`}</small></span>
+            <span><b>{x.name}</b><small style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.rank === null && race && !isShop(r.mode) ? 'đã rời ván' : isShop(r.mode) || r.mode === 'blitz' ? `${x.count} điểm` : `${x.count} món ${race ? 'đúng' : ''}${x.time !== null ? ` · ${clock(x.time, true)}` : ''}`}</small></span>
           </li>
         ))}
       </ol>
@@ -97,7 +98,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
       <p role="status">{room.seats.filter((x) => !x.left).length < 2 ? 'Cần thêm một bé để chơi lại.' : me?.ready || me?.next ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : ''}</p>
       <div className="row end">
         <Btn label="Về sảnh" onClick={onQuit} />
-        <Btn label={r.mode === 'market' ? 'Xem chợ' : 'Xem tủ'} onClick={() => setHide(true)} />
+        <Btn label={isShop(r.mode) ? 'Xem quầy' : r.mode === 'market' ? 'Xem chợ' : 'Xem tủ'} onClick={() => setHide(true)} />
         {host && <Btn label="Đổi màn" onClick={net.lobby} />}
         <Btn kind={next ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã chọn chơi lại' : 'Chơi lại'} onClick={() => net.ready(!me?.ready)} />
       </div>

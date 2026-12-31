@@ -13,6 +13,8 @@ import { fairOf, tierName, tierOf } from '../../shared/market'
 import { findLan, Net, session, type Lan, type NetState } from '../net/client'
 import { Btn, Confirm } from '../ui/common'
 import { getSave, go, useSave } from '../ui/store'
+import { Counter } from './Counter'
+import { isShop, shift } from '../../shared/shops'
 import { Market } from './Market'
 import { Match } from './Match'
 import './studio.css'
@@ -160,7 +162,7 @@ function Session({ code, base }: { code: string; base: Base }) {
   )
   return (
     <>
-      {s.match && s.room.phase !== 'lobby' && s.table ? (s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
+      {s.match && s.room.phase !== 'lobby' && s.table ? (isShop(s.match.mode) ? <Counter key={s.match.id} net={net} s={s} onRest={rest} onQuit={quit} /> : s.match.mode === 'market' ? <Market net={net} s={s} onRest={rest} onQuit={quit} /> : <Match net={net} s={s} onRest={rest} onQuit={quit} />) : <Lobby net={net} s={s} base={base} onQuit={quit} />}
       {s.link !== 'on' && <p className="netline" role="status">Mất kết nối. Đang nối lại, ghế của bé được giữ 30 giây…</p>}
     </>
   )
@@ -231,11 +233,11 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
             {(Object.keys(shoppingRules) as ShoppingRule[]).map(rule => <button key={rule} disabled={!host} aria-pressed={(c.rule ?? 'classic') === rule} onClick={() => net.config({rule})}><b>{shoppingRules[rule].name}</b><small>{shoppingRules[rule].text}</small></button>)}
           </div>}
           <div className="picks">
-            {c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
-            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}, {tierOf(n).lines} dòng</option>)
+            {!isShop(c.mode) && c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
+            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{isShop(c.mode) ? levelsOf(c.mode,c.size).map(n=><option key={n} value={n}>Màn {n} · {shift(n)}</option>) : c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}, {tierOf(n).lines} dòng</option>)
               : CHAPTERS.map((ch) => { const l = levelsOf(c.mode, c.size).filter((n) => n >= ch.from && n <= ch.to); return l.length > 0 && <optgroup key={ch.from} label={ch.tier === 'dau' ? ch.name : `${ch.name} · ${TIER_NAMES[ch.tier]}`}>{l.map((n) => <option key={n} value={n}>Màn {n} · {about(n).title} · {about(n).cells} món</option>)}</optgroup> })}</select></label>}
           </div>
-          {c.mode === 'market' ? <p>Mọi người cùng danh sách và cùng số tiền. Lấy nhầm thì trả lại được, chỉ thanh toán ở quầy.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
+          {isShop(c.mode) ? <p>Cả phòng nhận cùng chuỗi đơn trong 90 giây. Mỗi đơn đúng được 1 điểm. Nhiều điểm nhất sẽ thắng!</p> : c.mode === 'market' ? <p>Mọi người cùng danh sách và cùng số tiền. Lấy nhầm thì trả lại được, chỉ thanh toán ở quầy.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
         </section>
       </div>
       <div className="readybar">

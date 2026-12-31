@@ -152,3 +152,24 @@ it('chỉ phục vụ tệp trong dist và chặn trang lạ', async () => {
   expect((await fetchRaw('/socket.io/?EIO=4&transport=polling', { Origin: 'http://trang-la.example' })).status).toBe(403)
   expect((await fetchRaw('/socket.io/?EIO=4&transport=polling', { Origin: `http://127.0.0.1:${hub.port}` })).status).toBe(200)
 })
+
+import { order } from '../shared/shops'
+it('hai máy cùng pha trà, gửi lặp chỉ tính một lần, bình chọn màn tiếp', async () => {
+  const bots = await party(2, {mode:'tea', size:1, level:1})
+  const [a,b]=bots
+  const id=a.match!.id
+  skew+=1100
+  const act = {kind:'serve' as const,answer:order('tea',id,1,0).recipe}
+  expect((await a.op(act,'tea1')).ok).toBe(true)
+  expect((await a.op(act,'tea1')).ok).toBe(true)
+  await until(()=>a.match?.round===1)
+  expect(b.match!.round).toBe(0)
+  skew+=91000
+  await until(()=>bots.every(x=>x.match?.result))
+  for(const bot of bots){
+    expect(bot.match!.result!.ranks[0]).toMatchObject({rank:1,count:1,seat:a.seat})
+    bot.s.emit('nextLevel',id,true)
+  }
+  await until(()=>bots.every(x=>x.match?.level===2))
+  for(const bot of bots){expect(bot.match!.round).toBe(0);bot.s.disconnect()}
+})

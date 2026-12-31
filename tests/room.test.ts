@@ -286,3 +286,24 @@ it.each([1, 11, 21])('hóa đơn bí mật màn %i kiểm tra tiền tại máy 
   expect(send(0, { kind: 'pay', answer: answer + 1 }).reason).toBe('bill')
   expect(send(0, { kind: 'pay', answer }).ok).toBe(true)
 })
+
+import { order, shops, validOrder, type ShopMode } from '../shared/shops'
+it.each(Object.keys(shops) as ShopMode[])('đấu tiệm %s cùng đề, kiểm điểm, chống gửi lặp và xếp hạng', mode=>{
+  const {room,send,g}=setup(2,{mode,level:12})
+  const m=room.match!
+  expect(m.end!-m.start!).toBe(90000)
+  for(let level=1;level<=12;level++){
+    const o=order(mode,m.id,level,0)
+    const answer=mode==='till'?[...o.items.map(i=>i.icon),...Array(o.change).fill('1')]:mode==='bloom'?[...o.pattern].reverse():mode==='echo'?o.pattern:o.recipe
+    expect(validOrder(mode,m.id,level,0,answer)).toBe(true)
+    if(level!==12)continue
+    g.t+=1000
+    expect(send(0,{kind:'serve',answer:[]}).ok).toBe(false)
+    expect(send(0,{kind:'serve',answer},'same').ok).toBe(true)
+    expect(send(0,{kind:'serve',answer},'same').ok).toBe(true)
+    expect(room.matchView(0)?.round).toBe(1)
+    expect(room.matchView(1)?.round).toBe(0)
+  }
+  room.tick(m.end!+1)
+  expect(m.result?.ranks[0]).toMatchObject({seat:0,count:1,rank:1})
+})
