@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COSMETIC } from '../data/cosmetics'
+import { studioCoins } from '../data/shop'
 import { about, BAY_NAMES, blank, CAP, cellsOf, grade, hintCell, LAST, MAX, modelOf, nameOf, OLD, partAt, puzzle, SIZES, baysOf, type Board } from '../engine/studio'
 import type { Action } from '../../shared/protocol'
 import { apply, inverse, judge } from '../../shared/table'
@@ -64,7 +65,13 @@ export default function Studio() {
     save({ parts: { ...s.parts, [level]: r.parts } })
     if (!r.ok) { say(`${g!.parts.length > 1 && r.parts.length ? `Khoang ${r.parts.map((k) => BAY_NAMES[k]).join(', ')} xong rồi! ` : ''}Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); play('tap'); return }
     if (done) return
-    save({ sealed: [...s.sealed, level], stars: s.stars.includes(g!.level) ? s.stars : [...s.stars, g!.level] })
+    const first = !s.stars.includes(g!.level)
+    const earned = studioCoins(g!.level, cells, first)
+    update((x) => ({
+      coins: x.coins + earned,
+      studio: { ...x.studio, sealed: [...x.studio.sealed, level], stars: first ? [...x.studio.stars, g!.level] : x.studio.stars },
+    }))
+    say(`Tủ xinh quá! Bé nhận được +${earned} 🪙 xu!`)
     play('win'); stage.current?.party()
   }
   function help() {

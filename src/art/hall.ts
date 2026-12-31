@@ -91,6 +91,8 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
   const floorB = dc?.floorB ?? (space === 'tam' ? '#f6fffd' : space === 'ngu' ? '#fae6d8' : '#fcdcbf')
   const rugCol = dc?.rug ?? (space === 'tam' ? '#fff8f2' : space === 'ngu' ? '#e6d8ff' : room.rug)
   const accentCol = dc?.accent ?? (space === 'tam' ? '#ffc6d6' : space === 'ngu' ? '#ffb6cd' : '#ffabc4')
+  const activeProps = new Set(dc?.props ?? (space === 'ngu' ? ['ngu-gau'] : space === 'tam' ? ['tam-nen'] : ['khach-khung']))
+  const hasProp = (id: string) => activeProps.has(id)
   const geo: Geo = space === 'ngu' ? 'star' : space === 'tam' ? 'ball' : f.plan.look ? STYLES[f.plan.look].wall : f.plan.wall === 'dau' ? 'heart' : f.plan.wall === 'tim' ? 'star' : 'ball'
 
   const rig = new Rig(), group = new T.Group(); group.position.y = y; scene.add(group); group.updateMatrixWorld(); group.add(rig.root)
@@ -184,6 +186,48 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
       put('tube', '#ffffff', 0.4, 1.48, 0.25, 0.36, 0.32, 0.36)
       put('tube', '#ffe295', 0.1, 1.42, -0.44, 0.48, 0.22, 0.48)
     })
+    // Đồ bày trí mua trong Chợ (Phòng ngủ)
+    if (hasProp('ngu-gau')) {
+      prop('decor-ngu-gau', bed.x + 1.15, bed.z - 1.35, -0.25, 1.0, 1.3, 1.0, 1.4, (put) => {
+        put('ball', '#d9a074', 0, 1.56, 0, 0.62, 0.66, 0.56, 'matte')
+        put('ball', '#d9a074', 0, 2.08, 0, 0.56, 0.54, 0.52, 'matte')
+        for (const q of [-1, 1]) {
+          put('ball', '#c78c62', q * 0.26, 2.34, 0, 0.22, 0.22, 0.18, 'matte')
+          put('ball', '#d9a074', q * 0.34, 1.62, 0.12, 0.22, 0.28, 0.24, 'matte')
+        }
+        put('heart', accentCol, 0, 1.66, 0.28, 0.28, 0.26, 0.08)
+      })
+    }
+    if (hasProp('ngu-den')) {
+      const bw = on(walls[0].joint)
+      for (let i = -3; i <= 3; i++) {
+        const sx = i * 2.1, sy = 7.45 + Math.abs(i) * 0.16
+        bw('star', i % 2 ? '#ffe98a' : '#fff6c8', sx, sy, 0.28, 0.48, 0.48, 0.16, 'metal')
+      }
+    }
+    if (hasProp('ngu-cay')) {
+      prop('decor-ngu-cay', 7.3, 0.1, 0, 1.3, 2.2, 1.3, 2.4, (put) => {
+        put('cone', '#ffd6e4', 0, 0.48, 0, 1.05, 0.96, 1.05, 'gloss', Math.PI)
+        put('torus', '#fffaf4', 0, 0.94, 0, 1.1, 0.14, 1.1)
+        for (const [dx, dy, dz, r] of [[0, 1.48, 0, 0.62], [-0.36, 1.32, 0.2, 0.46], [0.36, 1.36, -0.18, 0.48], [0.1, 1.82, 0.1, 0.44]]) {
+          put('ball', '#7fd19e', dx, dy, dz, r, r * 0.85, r, 'matte')
+        }
+      })
+    }
+    if (hasProp('ngu-tranh')) {
+      const lw = on(walls[2].joint)
+      lw('box', GOLD, -1.8, 5.4, 0.18, 2.3, 1.8, 0.14, 'metal')
+      lw('box', '#5b4b8a', -1.8, 5.4, 0.26, 2.0, 1.5, 0.08)
+      lw('ball', '#ffe89c', -2.2, 5.6, 0.34, 0.48, 0.48, 0.12)
+      lw('star', '#fff4b8', -1.3, 5.3, 0.34, 0.36, 0.36, 0.1, 'metal')
+    }
+    if (hasProp('ngu-tinhdau')) {
+      prop('decor-ngu-tinhdau', tea.x + 0.55, tea.z - 0.3, 0, 0.8, 2.2, 0.8, 2.2, (put) => {
+        put('tube', '#c9b2fa', 0, 1.56, 0, 0.52, 0.56, 0.52, 'gloss')
+        put('cone', '#ffffff', 0, 1.98, 0, 0.46, 0.34, 0.46, 'glass')
+        put('ball', '#f4ecff', 0, 2.32, 0, 0.24, 0.24, 0.24, 'glass')
+      })
+    }
     doll = { x: 1.0, z: 6.4, yaw: 0.05 }
     spots = {
       dung: { x: doll.x, z: doll.z, yaw: doll.yaw, y: 0 },
@@ -245,6 +289,50 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
     })
     const nest = { x: 6.4, z: 8.6 }
     prop('o', nest.x, nest.z, 0, 2.3, 0.55, 2.1, 1, (put) => { put('tube', '#fff3e0', 0, 0.06, 0, 2.1, 0.12, 1.9, 'matte'); put('torus', '#a8e5d3', 0, 0.2, 0, 2.3, 0.42, 2.1) })
+    // Đồ bày trí mua trong Chợ (Phòng tắm)
+    if (hasProp('tam-nen')) {
+      prop('decor-tam-nen', sink.x - 1.95, sink.z + 0.35, 0, 1.1, 1.8, 1.0, 2.0, (put) => {
+        put('tube', '#fff6e0', 0, 0.56, 0, 0.72, 1.12, 0.72)
+        put('tube', '#ff9cb8', -0.14, 1.32, 0, 0.28, 0.44, 0.28)
+        put('tube', '#ffe4a8', 0.18, 1.24, 0.1, 0.24, 0.3, 0.24)
+        put('ball', '#ffcf56', -0.14, 1.6, 0, 0.14, 0.2, 0.14, 'metal')
+        put('ball', '#ffcf56', 0.18, 1.46, 0.1, 0.12, 0.18, 0.12, 'metal')
+      })
+    }
+    if (hasProp('tam-vit')) {
+      prop('decor-tam-vit', tub.x - 0.55, tub.z + 1.35, 0.4, 1.2, 1.8, 1.2, 1.9, (put) => {
+        for (const [dx, dz, s] of [[0, 0, 1], [0.55, -0.35, 0.72], [-0.45, -0.45, 0.65]]) {
+          put('ball', '#ffe066', dx, 1.34, dz, 0.38 * s, 0.3 * s, 0.44 * s)
+          put('ball', '#ffe066', dx, 1.54 + 0.04 * s, dz + 0.14 * s, 0.26 * s, 0.24 * s, 0.26 * s)
+          put('cone', '#ff8c42', dx, 1.52 + 0.04 * s, dz + 0.28 * s, 0.1 * s, 0.14 * s, 0.1 * s, 'gloss', Math.PI / 2)
+        }
+      })
+    }
+    if (hasProp('tam-cay')) {
+      prop('decor-tam-cay', -7.6, 4.8, 0, 1.3, 2.0, 1.3, 2.2, (put) => {
+        put('cone', '#f5d2b3', 0, 0.44, 0, 1.0, 0.88, 1.0, 'matte', Math.PI)
+        for (const [dx, dy, dz, r] of [[0, 1.2, 0, 0.52], [-0.34, 1.12, 0.2, 0.38], [0.34, 1.15, -0.15, 0.4], [0, 1.48, 0, 0.34]]) {
+          put('ball', '#85d6a6', dx, dy, dz, r, r * 0.78, r, 'gloss')
+        }
+      })
+    }
+    if (hasProp('tam-khay')) {
+      prop('decor-tam-khay', tub.x, tub.z - 0.1, 0, 3.3, 1.8, 1.1, 1.9, (put) => {
+        put('box', WOOD, 0, 1.36, 0, 3.24, 0.12, 0.82)
+        put('tube', accentCol, -0.65, 1.6, 0, 0.34, 0.36, 0.34)
+        put('box', '#fffdf8', 0.48, 1.48, 0, 0.74, 0.14, 0.52)
+        put('ball', '#ff9cb8', 0.48, 1.62, 0, 0.22, 0.22, 0.22)
+      })
+    }
+    if (hasProp('tam-den')) {
+      const bw = on(walls[0].joint)
+      for (const [cx, cy, s] of [[-4.4, 7.2, 1.15], [1.6, 7.45, 0.95]]) {
+        bw('ball', '#ffffff', cx, cy, 0.65, 1.2 * s, 0.76 * s, 0.7 * s, 'glass')
+        bw('ball', '#ffffff', cx - 0.45 * s, cy - 0.12 * s, 0.65, 0.8 * s, 0.58 * s, 0.62 * s, 'glass')
+        bw('ball', '#ffffff', cx + 0.48 * s, cy - 0.1 * s, 0.65, 0.82 * s, 0.6 * s, 0.62 * s, 'glass')
+        bw('star', '#fff0a6', cx, cy - 0.62 * s, 0.65, 0.34 * s, 0.34 * s, 0.12, 'metal')
+      }
+    }
     doll = { x: 0.0, z: 6.4, yaw: 0.1 }
     spots = {
       dung: { x: doll.x, z: doll.z, yaw: doll.yaw, y: 0 },
@@ -281,6 +369,46 @@ export function buildHall(kit: Kit, scene: T.Object3D, f: Frame, bottom: number)
       put('box', '#ff8cae', -0.1, 1.62, 0.1, 1.15, 0.16, 0.86, 'gloss', 0, 0.35); put('box', '#fffdf8', -0.08, 1.62, 0.12, 1.1, 0.1, 0.84, 'matte', 0, 0.35); put('heart', '#fff', -0.1, 1.71, 0.1, 0.4, 0.4, 0.05, 'gloss', -Math.PI / 2, 0.35); put('tube', '#a8e5d3', 0.6, 1.8, -0.5, 0.4, 0.5, 0.4); for (let i = 0; i < 5; i++) put('ball', i % 2 ? '#ffc6d6' : '#fff', 0.6 + Math.sin(i * 1.26) * 0.2, 2.16, -0.5 + Math.cos(i * 1.26) * 0.2, 0.28, 0.28, 0.28)
     })
     prop('gio', R + 2.1, 7.8, 0, 1.5, 1.2, 1.5, 1.6, (put) => { put('cone', '#e8c08e', 0, 0.42, 0, 1.4, 0.84, 1.4, 'matte', Math.PI); put('torus', '#c99b66', 0, 0.82, 0, 1.42, 0.16, 1.42, 'matte'); put('ball', '#a8e5d3', -0.25, 0.95, 0, 0.5, 0.5, 0.5); put('ball', '#ffcf7a', 0.25, 0.98, 0.15, 0.44, 0.44, 0.44); put('star', '#ff9dbb', 0, 1.05, -0.28, 0.5, 0.5, 0.2) })
+    // Đồ bày trí mua trong Chợ (Phòng khách)
+    if (hasProp('khach-khung')) {
+      const lw = on(walls[2].joint)
+      lw('box', accentCol, 2.4, 5.2, 0.18, 2.0, 1.55, 0.14)
+      lw('box', '#fffdf8', 2.4, 5.2, 0.25, 1.7, 1.25, 0.08)
+      lw('heart', '#ff7da8', 2.4, 5.2, 0.32, 0.55, 0.55, 0.08)
+    }
+    if (hasProp('khach-bong')) {
+      prop('decor-khach-bong', R + 3.4, 2.8, 0, 1.4, 4.4, 1.4, 4.5, (put) => {
+        for (const [dx, dy, dz, c] of [[0, 3.6, 0, '#ff9ac2'], [-0.45, 3.25, 0.25, '#c5b4ff'], [0.42, 3.35, -0.2, '#a8e5d3']] as const) {
+          put('ball', c, dx, dy, dz, 0.72, 0.86, 0.72, 'gloss')
+          put('tube', '#fffdf8', dx * 0.5, dy * 0.48, dz * 0.5, 0.04, dy * 0.85, 0.04)
+        }
+      })
+    }
+    if (hasProp('khach-tra')) {
+      prop('decor-khach-tra', R + 2.0, 5.0, 0, 1.2, 2.4, 1.2, 2.4, (put) => {
+        put('tube', '#fff8ef', -0.45, 1.62, -0.45, 0.72, 0.08, 0.72)
+        put('tube', '#ffb8d0', -0.58, 1.74, -0.45, 0.26, 0.18, 0.26)
+        put('tube', '#a8e5d3', -0.32, 1.74, -0.42, 0.26, 0.18, 0.26)
+        put('tube', '#ffe08a', -0.45, 1.9, -0.45, 0.24, 0.16, 0.24)
+      })
+    }
+    if (hasProp('khach-hoa')) {
+      prop('decor-khach-hoa', x0 + 1.4, 8.6, 0, 1.6, 3.2, 1.6, 3.3, (put) => {
+        put('cone', '#e3b38d', 0, 0.52, 0, 1.1, 1.04, 1.1, 'matte', Math.PI)
+        put('tube', '#9c6e54', 0, 1.45, 0, 0.24, 1.35, 0.24, 'matte')
+        for (const [dx, dy, dz, r] of [[0, 2.35, 0, 0.86], [-0.52, 2.15, 0.2, 0.64], [0.5, 2.2, -0.18, 0.66], [0.1, 2.75, 0.12, 0.56]]) {
+          put('ball', '#ffb3cf', dx, dy, dz, r, r * 0.82, r, 'matte')
+        }
+      })
+    }
+    if (hasProp('khach-den')) {
+      prop('decor-khach-den', x0 + 1.35, 1.1, 0, 1.4, 4.5, 1.4, 4.6, (put) => {
+        put('tube', GOLD, 0, 0.08, 0, 1.05, 0.14, 1.05, 'metal')
+        put('tube', GOLD, 0, 1.95, 0, 0.14, 3.7, 0.14, 'metal')
+        put('cone', '#ffe79e', 0, 3.85, 0, 1.35, 0.95, 1.35, 'glass')
+        put('heart', accentCol, 0, 3.82, 0.56, 0.42, 0.42, 0.14)
+      })
+    }
     tags.tu = [0, y + 0.9, 0.9]
     doll = { x: L - 1.55, z: 3.7, yaw: 0.32 }
     const party = f.plan.feast?.length ? drawFeast(f.plan.feast, { L, R, x0, x1, z0, z1, high }, on(walls[0].joint), on(walls[2].joint), floor) : []

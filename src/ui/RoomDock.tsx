@@ -71,6 +71,7 @@ interface Props {
   onRoom: (r: RoomSpace) => void
   onAct: (a: DollAct) => void
   onDecor: () => void
+  onShop: () => void
   onCallCat?: () => void
   onNearCat: () => void
   care: Care
@@ -88,7 +89,7 @@ export function applyCareBoost(old: Care, act: DollAct): Care {
   return next
 }
 
-export function RoomDock({ space, acting, onRoom, onAct, onDecor, onCallCat, onNearCat, care, onCare }: Props) {
+export function RoomDock({ space, acting, onRoom, onAct, onDecor, onShop, onCallCat, onNearCat, care, onCare }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const meta = ROOM_META[space]
@@ -163,10 +164,16 @@ export function RoomDock({ space, acting, onRoom, onAct, onDecor, onCallCat, onN
           ))}
         </div>
 
-        <button type="button" className="decorBanner dropItem" onClick={() => { play('tap'); setOpen(false); onDecor() }}>
-          <span>🎨 Trang trí {meta.name.toLowerCase()}</span>
-          <i aria-hidden="true">›</i>
-        </button>
+        <div className="decorBannerRow dropItem">
+          <button type="button" className="decorBanner" onClick={() => { play('tap'); setOpen(false); onDecor() }}>
+            <span>🎨 Trang trí {meta.name.toLowerCase()}</span>
+            <i aria-hidden="true">›</i>
+          </button>
+          <button type="button" className="decorBanner shop" onClick={() => { play('tap'); setOpen(false); onShop() }}>
+            <span>🛍️ Chợ đồ</span>
+            <i aria-hidden="true">›</i>
+          </button>
+        </div>
 
         <div className="actGrid dropItem" role="group" aria-label={`Hoạt động ở ${meta.name}`}>
           {ROOM_ACTS[space].map(([act, ico, label]) => (

@@ -16,7 +16,7 @@ export type Look = 'men' | 'hopqua' | 'quay' | 'hoa' | 'voso' | 'guong' | 'thien
 /** Tủ của 20 màn Xếp theo mẫu, theo đúng câu chuyện từng màn. */
 export const LEVEL_LOOK: Look[] = ['men', 'thapdau', 'gio', 'sangsom', 'mocua', 'hopnhac', 'guong', 'hopnhac', 'thapdau', 'gocphong', 'banhquy', 'quaybanh', 'banhquy', 'taitho', 'notim', 'mocua', 'thu', 'haikhay', 'cot', 'tiem']
 export type RoomSpace = 'khach' | 'ngu' | 'tam'
-export interface RoomDecor { wall: string; dot: string; floorA: string; floorB: string; rug: string; accent: string }
+export interface RoomDecor { wall: string; dot: string; floorA: string; floorB: string; rug: string; accent: string; /** Danh sách đồ bày trí đang đặt trong phòng. */ props?: string[] }
 export interface Plan {
   /** Cùng khóa thì cùng tủ: không dựng lại, và máy quay nhớ góc cũ. */
   key: string

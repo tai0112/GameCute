@@ -4,6 +4,7 @@ import { COSMETIC } from '../data/cosmetics'
 import { FASHIONS, INVITES, type Slot } from '../data/fashion'
 import { LEVEL } from '../data/levels'
 import { ROOMS, SHELVES, STICKERS, WALLS, type RoomTheme, type ShelfStyle, type StickerKind, type Wall } from '../data/shelves'
+import { SHOP_BY_ID, starterCoins, WELCOME_COINS } from '../data/shop'
 import type { Aim } from './orbit'
 import { DEFAULT_OUTFIT, type Outfit } from './outfit'
 import { cleanPlacement, type Placement } from './rules'
@@ -54,11 +55,15 @@ export interface Save {
   outfits: SavedOutfit[]
   album: Photo[]
   room: RoomTheme
+  /** Ví xu kiếm được khi qua màn để mua đồ trang trí trong Chợ. */
+  coins: number
+  /** Danh sách ID đồ trang trí đã mua trong Chợ. */
+  ownedDecor: string[]
   settings: Settings
 }
 export const newSave = (calm = false): Save => ({
   princess: 'Mây', studio: readStudio(null), version: SAVE_VERSION, done: [], fairs: [], invites: [], drafts: {}, inviteDrafts: {}, lastLevel: 1, layouts: [], favorite: null,
-  outfit: { ...DEFAULT_OUTFIT }, backdrop: 'dau', outfits: [], album: [], room: 'dau', settings: { music: true, sfx: true, calm },
+  outfit: { ...DEFAULT_OUTFIT }, backdrop: 'dau', outfits: [], album: [], room: 'dau', coins: WELCOME_COINS, ownedDecor: [], settings: { music: true, sfx: true, calm },
 })
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
@@ -114,10 +119,15 @@ export function parseSave(raw: unknown): Save {
   const worn = o.outfit ? readOutfit(o.outfit) : base.outfit, plain = o.version < 3 && Object.keys(worn).length === 3 && worn.hair === 'h-dai' && worn.dress === 'd-may' && worn.shoes === 's-bup'
   const layouts = arr(o.layouts).map(readLayout)
   const s = obj(o.settings)
+  const studio = readStudio(o.studio, o.version < 4)
+  const done = [...new Set(arr(o.done).filter((n): n is number => LEVEL.has(n as number) && (n as number) < OLD))]
+  const fairs = [...new Set(arr(o.fairs).filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 30))]
+  const coins = typeof o.coins === 'number' && Number.isFinite(o.coins) ? Math.max(0, Math.round(o.coins)) : starterCoins(done, fairs, studio.stars)
+  const ownedDecor = [...new Set(arr(o.ownedDecor).filter((id): id is string => typeof id === 'string' && SHOP_BY_ID.has(id)))]
   return {
-    princess: princessName(o.princess), studio: readStudio(o.studio, o.version < 4), version: SAVE_VERSION,
-    done: [...new Set(arr(o.done).filter((n): n is number => LEVEL.has(n as number) && (n as number) < OLD))],
-    fairs: [...new Set(arr(o.fairs).filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 30))],
+    princess: princessName(o.princess), studio, version: SAVE_VERSION,
+    done,
+    fairs,
     invites: [...new Set(arr(o.invites).filter((n): n is string => INVITES.some((i) => i.id === n)))],
     drafts, layouts,
     inviteDrafts: Object.fromEntries(Object.entries(obj(o.inviteDrafts)).filter(([id]) => INVITES.some((i) => i.id === id)).map(([id, v]) => [id, readOutfit(v)])),
@@ -133,6 +143,8 @@ export function parseSave(raw: unknown): Save {
       return p.type === 'shelf' ? { ...head, type: 'shelf', layout: readLayout(p.layout) } : { ...head, type: 'outfit', ...(typeof p.pose === 'number' ? { pose: Math.round(num(p.pose, 0, 2, 0)) } : {}), outfit: readOutfit(p.outfit), backdrop: key(BACKDROPS, p.backdrop, 'dau') }
     }),
     room: key(ROOMS, o.room, 'dau'),
+    coins,
+    ownedDecor,
     settings: { music: s.music !== false, sfx: s.sfx !== false, calm: s.calm === true },
   }
 }

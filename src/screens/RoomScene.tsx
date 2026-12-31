@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { DollAct } from '../art/doll'
-import { AlbumTable, Bathtub2D, Bed2D, Bookshelf2D, CatCushion2D, Chair, Mirror, Mochi, Nightstand2D, NightWindow, Postcard, RoomShell, Toilet2D, TowelRack2D, VanitySink2D, Wardrobe, Window } from '../art/Room'
+import { AlbumTable, Bathtub2D, Bed2D, Bookshelf2D, CatCushion2D, Chair, Mirror, Mochi, Nightstand2D, NightWindow, Postcard, RoomProps2D, RoomShell, Toilet2D, TowelRack2D, VanitySink2D, Wardrobe, Window } from '../art/Room'
 import { Princess } from '../art/Princess'
 import { ShelfContents } from '../art/Shelf'
 import { CaseArt } from '../art/Case'
@@ -112,14 +112,14 @@ export function RoomContents({ princess = 'Mây', plan, room, shelf, outfit, act
         </Spotlight>
         <Spotlight label={act === 'ngu' ? 'Đang ngủ' : 'Đi ngủ'} x={bed[0] + 110 * bed[2]} y={bed[1] + 174 * bed[2]} onClick={onAct ? () => onAct('ngu') : undefined}>
           <g transform={at(bed)}>
-            <Bed2D blanket={act !== 'ngu'} />
+            <Bed2D blanket={act !== 'ngu'} accent={decor?.accent} />
             {act === 'ngu' && (
               <g>
                 {/* Mây nằm đắp chăn mặc áo ngủ */}
                 <g transform="translate(46 28) scale(0.54)">
                   <Princess outfit={bareOutfit} />
                 </g>
-                <path d="M16 108 H204 V142 Q204 152 190 152 H30 Q16 152 16 142Z" fill="#FF98BA" {...line} />
+                <path d="M16 108 H204 V142 Q204 152 190 152 H30 Q16 152 16 142Z" fill={decor?.accent ?? '#FF98BA'} {...line} />
                 <path d="M16 108 H204 V120 Q176 126 152 119 Q126 126 110 119 Q94 126 68 119 Q44 126 16 120Z" fill="#FFF7EA" {...line} />
                 <g className="zzz2d" aria-hidden="true">
                   <text x={156} y={56} fontSize={18} fontWeight={900} fill="#8c5cd6">z</text>
@@ -131,8 +131,9 @@ export function RoomContents({ princess = 'Mây', plan, room, shelf, outfit, act
           </g>
         </Spotlight>
         <Spotlight label="Ghế nghỉ" x={chair[0] + 70 * chair[2]} y={chair[1] + 156 * chair[2]} onClick={onAct ? () => onAct('ngoi') : undefined}>
-          <g transform={at(chair)}><Chair /></g>
+          <g transform={at(chair)}><Chair accent={decor?.accent} /></g>
         </Spotlight>
+        <RoomProps2D space="ngu" props={decor?.props} wide={wide} accent={decor?.accent} />
         <Spotlight label="Mochi" x={mochiSpot[0] + 58 * mochiSpot[2]} y={mochiSpot[1] + 74 * mochiSpot[2]} onClick={actions?.mochi}>
           <g transform={at(mochiSpot)}>
             <CatCushion2D />
@@ -180,7 +181,7 @@ export function RoomContents({ princess = 'Mây', plan, room, shelf, outfit, act
                 <Princess outfit={bareOutfit} />
               </g>
             )}
-            <Bathtub2D foam />
+            <Bathtub2D foam accent={decor?.accent} />
             {act === 'tam' && (
               <g className="bubbles2d" aria-hidden="true">
                 <circle cx={68} cy={22} r={8} fill="#FFFFFFCC" stroke="#9CE0EC" strokeWidth={2} />
@@ -190,6 +191,7 @@ export function RoomContents({ princess = 'Mây', plan, room, shelf, outfit, act
             )}
           </g>
         </Spotlight>
+        <RoomProps2D space="tam" props={decor?.props} wide={wide} accent={decor?.accent} />
         <Spotlight label="Mochi" x={mochiSpot[0] + 52 * mochiSpot[2]} y={mochiSpot[1] + 92 * mochiSpot[2]} onClick={actions?.mochi}>
           <g transform={at(mochiSpot)}><Mochi pose="sit" /></g>
         </Spotlight>
@@ -231,7 +233,8 @@ export function RoomContents({ princess = 'Mây', plan, room, shelf, outfit, act
       <Spotlight label="Thay đồ" x={mid(plan.wardrobe, 70)} y={plan.wardrobe[1] + 252 * plan.wardrobe[2]} onClick={actions?.dress} apart={!!feast}>
         <g transform={at(plan.wardrobe)}><Wardrobe /></g>
       </Spotlight>
-      {feast ? <><g transform={at(plan.chair)}><Chair /></g><Spotlight label="Mochi" x={plan.chair[0] + 56 * plan.chair[2]} y={plan.chair[1] + 108 * plan.chair[2]} onClick={actions?.mochi} apart><g transform={`translate(${plan.chair[0] + 44 * plan.chair[2]} ${plan.chair[1] + 88 * plan.chair[2]}) scale(${36 * plan.chair[2]})`}><MochiLive live={!!actions} calm={calm} /></g></Spotlight></> : <g transform={at(plan.chair)}><Chair /><g transform="translate(16 40)"><Mochi pose="sleep" /></g></g>}
+      {feast ? <><g transform={at(plan.chair)}><Chair accent={decor?.accent} /></g><Spotlight label="Mochi" x={plan.chair[0] + 56 * plan.chair[2]} y={plan.chair[1] + 108 * plan.chair[2]} onClick={actions?.mochi} apart><g transform={`translate(${plan.chair[0] + 44 * plan.chair[2]} ${plan.chair[1] + 88 * plan.chair[2]}) scale(${36 * plan.chair[2]})`}><MochiLive live={!!actions} calm={calm} /></g></Spotlight></> : <g transform={at(plan.chair)}><Chair accent={decor?.accent} /><g transform="translate(16 40)"><Mochi pose="sleep" /></g></g>}
+      <RoomProps2D space="khach" props={decor?.props} wide={wide} accent={decor?.accent} />
       <g transform={at(plan.princess)} className={`${actions ? 'spot ' : ''}${actCls}`} role={actions ? 'button' : undefined}
         tabIndex={actions ? 0 : undefined} aria-label={actions && `Mở tủ đồ cho ${princess}`}
         onClick={actions?.dress} onKeyDown={actions && onKey(actions.dress)}>

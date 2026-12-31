@@ -12,9 +12,12 @@ import { hasLocalProgress, loginAccount, logoutAccount, pullCloudToLocal, pushLo
 import { decorItems, decorPlan } from '../engine/decor'
 import type { RoomDecor, RoomSpace } from '../engine/plan'
 import type { DollAct } from '../art/doll'
+import { applyShopItemToDecor, type ShopItem } from '../data/shop'
 import { PLANS, RoomContents } from './RoomScene'
 import { Scene, type SceneApi } from '../ui/Scene'
 import { applyCareBoost, readCare, ROOM_META, RoomDock, type Care } from '../ui/RoomDock'
+import { RoomDecorModal } from '../ui/RoomDecorModal'
+import { ShopModal } from '../ui/ShopModal'
 import { world } from '../art/lazy'
 import { CatNook } from '../ui/CatNook'
 import { setGrid, useView } from '../ui/view'
@@ -24,20 +27,12 @@ import { enterStudio, Views, ViewSwitch } from '../ui/Views'
 const DOORS = [['guong', '🪞', 'Xếp theo mẫu', 'man'], ['tu', '🎀', 'Tự trang trí', 'trang-tri'], ['tu-ao', '👗', 'Thay đồ', 'tu-do'], ['album', '📖', 'Album', 'album']] as const
 const ROOM_DECOR_KEY = 'bbisummer-room-decor'
 const ROOM_NAMES: Record<RoomSpace, string> = { khach: 'Phòng khách', ngu: 'Phòng ngủ', tam: 'Phòng tắm' }
-const ROOM_PRESETS: { id: string; name: string; decor: RoomDecor }[] = [
-  { id: 'dau', name: '🍓 Sữa dâu', decor: { wall: '#ffe6ee', dot: '#ffffff', floorA: '#f7cfae', floorB: '#fcdcbf', rug: '#ffc9da', accent: '#ffabc4' } },
-  { id: 'tim', name: '💜 Oải hương', decor: { wall: '#f0e6ff', dot: '#ffffff', floorA: '#f2d9c8', floorB: '#fae8dc', rug: '#dfd0ff', accent: '#c5a8f7' } },
-  { id: 'baoha', name: '🌿 Bạc hà', decor: { wall: '#dff7f1', dot: '#ffffff', floorA: '#e3f7f2', floorB: '#f5fffd', rug: '#fff6ee', accent: '#9ae0ce' } },
-  { id: 'kem', name: '🍮 Kem bơ', decor: { wall: '#fff3dc', dot: '#ffffff', floorA: '#f3ca9e', floorB: '#fae0be', rug: '#ffe0b5', accent: '#f7c580' } },
-  { id: 'troi', name: '☁️ Bầu trời', decor: { wall: '#e4f2ff', dot: '#ffffff', floorA: '#eef5fb', floorB: '#ffffff', rug: '#cbe4ff', accent: '#9bc8f7' } },
-  { id: 'dem', name: '🌙 Đêm sao', decor: { wall: '#dcd4f5', dot: '#fff5b8', floorA: '#dec4b6', floorB: '#ebd5c8', rug: '#c4b5eb', accent: '#b49be8' } },
-]
 function readRoomDecors(): Partial<Record<RoomSpace, RoomDecor>> {
   try { return JSON.parse(localStorage.getItem(ROOM_DECOR_KEY) ?? '{}') || {} } catch { return {} }
 }
 export function Home() {
   const s = useSave()
-  const [open, setOpen] = useState<'settings' | 'photo' | 'decor' | null>(null)
+  const [open, setOpen] = useState<'settings' | 'photo' | 'decor' | 'shop' | null>(null)
   const [space, setSpace] = useState<RoomSpace>('khach')
   const [acting, setActing] = useState<DollAct | null>(null)
   const [care, setCare] = useState<Care>(readCare)
@@ -46,14 +41,17 @@ export function Home() {
   const curtainTimers = useRef<number[]>([])
   const sceneApi = useRef<SceneApi>(null)
   const [decors, setDecors] = useState<Partial<Record<RoomSpace, RoomDecor>>>(readRoomDecors)
-  const pickDecor = (d: RoomDecor | null) => {
-    setDecors((old) => {
-      const next = { ...old }
-      if (d) next[space] = d; else delete next[space]
-      try { localStorage.setItem(ROOM_DECOR_KEY, JSON.stringify(next)) } catch { /* bỏ qua */ }
-      scheduleCloudPush()
-      return next
-    })
+  const saveDecors = (next: Partial<Record<RoomSpace, RoomDecor>>) => {
+    try { localStorage.setItem(ROOM_DECOR_KEY, JSON.stringify(next)) } catch { /* bỏ qua */ }
+    scheduleCloudPush()
+    return next
+  }
+  const applyDecorItem = (targetSpace: RoomSpace, item: ShopItem) => {
+    setDecors((old) => saveDecors({ ...old, [targetSpace]: applyShopItemToDecor(old[targetSpace], targetSpace, item) }))
+    if (targetSpace !== space) switchRoom(targetSpace)
+  }
+  const resetDecor = () => {
+    setDecors((old) => { const next = { ...old }; delete next[space]; return saveDecors(next) })
   }
   const updateCare = (next: Care) => { setCare(next); scheduleCloudPush() }
   useEffect(() => {
@@ -138,6 +136,7 @@ export function Home() {
           onRoom={switchRoom}
           onAct={doAct}
           onDecor={() => setOpen('decor')}
+          onShop={() => setOpen('shop')}
           onCallCat={pic === '3d' ? () => world().callCat() : undefined}
           onNearCat={() => { if (pic === '3d') sceneApi.current?.cat(true); else setNook(true) }}
         />
@@ -152,11 +151,12 @@ export function Home() {
         </div>
       )}
       {nook && <CatNook calm={s.settings.calm} onClose={() => setNook(false)} />}
-      <div className="hud"><strong className="logo">BBiSummer Princess{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
+      <div className="hud"><strong className="logo">BBiSummer Princess{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><button type="button" className="coinHud" aria-label={`Ví có ${s.coins} xu, mở chợ đồ trang trí`} onClick={() => { play('tap'); setOpen('shop') }}>🪙 {s.coins}</button><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue">
         <div className="homeMenuWrap" ref={menuBox}>
           <Btn label={menu ? 'Đóng ▾' : 'Khám phá ▴'} pressed={menu} onClick={() => setMenu((v) => !v)} />
           <nav className="homeDrawer" aria-label="Hoạt động trong phòng" aria-hidden={!menu} data-open={menu || undefined} inert={!menu}>
+            <button type="button" className="drawerAccent" onClick={() => { setMenu(false); setOpen('shop') }}><i aria-hidden="true">🛍️</i><span>Chợ đồ trang trí</span></button>
             {DOORS.map(([id, ico, name, to]) => <button key={id} type="button" onClick={() => { setMenu(false); go(to) }}><i aria-hidden="true">{ico}</i><span>{name}</span></button>)}
             <hr />
             <button type="button" className="drawerAccent" onClick={() => { setMenu(false); enterStudio(pic === '3d' ? '2d' : '3d') }}><i aria-hidden="true">✨</i><span>Mở {pic === '3d' ? 'Phòng 2D' : 'Phòng 3D'}</span></button>
@@ -169,30 +169,22 @@ export function Home() {
       {saveProblem && <p className="warn" role="alert">{saveProblem}</p>}
       {open === 'photo' && <PhotoDialog snap={snap} shot={{ type: 'room', title: `${ROOM_NAMES[space]} của ${s.princess}`, layout: shelf, outfit: s.outfit, room: s.room, feast }} onClose={() => setOpen(null)} />}
       {open === 'decor' && (
-        <Dialog title={`Trang trí ${ROOM_NAMES[space]}`} onClose={() => setOpen(null)}>
-          <p>Chọn phong cách riêng cho <b>{ROOM_NAMES[space]}</b>. Mỗi phòng lưu kiểu trang trí riêng biệt!</p>
-          <div className="choices">
-            {ROOM_PRESETS.map((p) => {
-              const cur = decors[space]
-              const active = !!cur && cur.wall === p.decor.wall && cur.accent === p.decor.accent
-              return (
-                <button key={p.id} type="button" aria-pressed={active} onClick={() => pickDecor(p.decor)}>
-                  <svg viewBox="0 0 120 70" aria-hidden="true">
-                    <rect width="120" height="44" fill={p.decor.wall} />
-                    <rect y="44" width="120" height="26" fill={p.decor.floorA} />
-                    <ellipse cx="60" cy="57" rx="34" ry="8" fill={p.decor.rug} />
-                    <circle cx="96" cy="22" r="10" fill={p.decor.accent} />
-                  </svg>
-                  {p.name}
-                </button>
-              )
-            })}
-          </div>
-          <div className="row end" style={{ marginTop: 10 }}>
-            {decors[space] && <Btn label="Về mặc định" onClick={() => pickDecor(null)} />}
-            <Btn kind="main" label="Xong" onClick={() => setOpen(null)} />
-          </div>
-        </Dialog>
+        <RoomDecorModal
+          space={space}
+          decor={decors[space]}
+          onApply={(item) => applyDecorItem(space, item)}
+          onReset={resetDecor}
+          onOpenShop={() => setOpen('shop')}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === 'shop' && (
+        <ShopModal
+          space={space}
+          decors={decors}
+          onApply={applyDecorItem}
+          onClose={() => setOpen(null)}
+        />
       )}
       {open === 'settings' && <Settings onClose={() => setOpen(null)} />}
     </main>

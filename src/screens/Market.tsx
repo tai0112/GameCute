@@ -14,6 +14,7 @@ import { shoppingRules } from '../../shared/protocol'
 import { Confirm, Dialog } from '../ui/common'
 import { hands } from '../ui/hands'
 import { useTaste } from '../ui/Pinned'
+import { marketCoins } from '../data/shop'
 import { getSave, update, useSave } from '../ui/store'
 import { failed } from '../ui/view'
 import { GridTool, Layered, useLayers, ViewSwitch } from '../ui/Views'
@@ -96,7 +97,14 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, me?.loaded, m.id, net])
   useEffect(() => { say(''); setSheet(null); open(null);setWeigh('');showCheckout(false);setSteps([]) }, [m.id])
   const paid = shop.paid || m.progress.some((p) => p.seat === s.seat && p.finished !== null) ? fair.level : 0
-  useEffect(() => { if (paid && !getSave().fairs.includes(paid)) update((x) => ({ fairs: [...x.fairs, paid] })) }, [paid])
+  const rewarded = useRef<string>('')
+  useEffect(() => {
+    if (!paid || rewarded.current === m.id) return
+    rewarded.current = m.id
+    const first = !getSave().fairs.includes(paid)
+    const earned = marketCoins(paid, first)
+    update((x) => ({ fairs: first ? [...x.fairs, paid] : x.fairs, coins: x.coins + earned }))
+  }, [paid, m.id])
   const won = m.result ? m.result.ranks.some(r=>r.seat===s.seat&&r.rank===1) : undefined
   useEffect(() => { if (won !== undefined) { play(won ? 'win' : 'back'); if (won) stir((q) => q.cheer()) } }, [won, m.id])
   useEffect(() => { if (s.pets) stir((q) => q.cheer()) }, [s.pets])

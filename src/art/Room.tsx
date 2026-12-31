@@ -29,9 +29,12 @@ export function Mochi({ pose }: { pose: 'sleep' | 'clap' | 'sit' }) {
 }
 export const MochiIcon = ({ pose = 'sit' }: { pose?: 'clap' | 'sit' }) => <svg viewBox="10 2 92 94" className="mochi" aria-hidden="true"><Mochi pose={pose} /></svg>
 
-export const Chair = () => (
-  <g><path d="M22 128 v20 M118 128 v20" {...line} strokeWidth={8} /><path d="M16 78 Q12 18 70 18 Q128 18 124 78Z" fill="#C9B9FF" {...line} /><path d="M52 40h0M88 40h0M70 58h0" stroke="#FFF" strokeWidth={6} strokeLinecap="round" /><rect x={8} y={92} width={124} height={40} rx={16} fill="#DED4FF" {...line} /><path d="M4 74 Q4 62 16 62 Q28 62 28 76 V126 Q4 130 4 108Z M136 74 Q136 62 124 62 Q112 62 112 76 V126 Q136 130 136 108Z" fill="#C9B9FF" {...line} /></g>
-)
+export const Chair = ({ accent }: { accent?: string } = {}) => {
+  const c = accent ?? '#C9B9FF'
+  return (
+    <g><path d="M22 128 v20 M118 128 v20" {...line} strokeWidth={8} /><path d="M16 78 Q12 18 70 18 Q128 18 124 78Z" fill={c} {...line} /><path d="M52 40h0M88 40h0M70 58h0" stroke="#FFF" strokeWidth={6} strokeLinecap="round" /><rect x={8} y={92} width={124} height={40} rx={16} fill="#FFF4F8" {...line} /><path d="M4 74 Q4 62 16 62 Q28 62 28 76 V126 Q4 130 4 108Z M136 74 Q136 62 124 62 Q112 62 112 76 V126 Q136 130 136 108Z" fill={c} {...line} /></g>
+  )
+}
 /** Gương hình mây có cài bưu thiếp. */
 export const Mirror = ({ flash }: { flash?: boolean }) => (
   <g><path d="M28 140 Q2 134 10 106 Q-4 84 16 68 Q12 38 42 38 Q54 8 82 20 Q112 6 124 36 Q152 38 148 70 Q166 88 150 108 Q156 136 130 140 Q80 154 28 140Z" fill="#FFC9D9" {...line} /><path d="M36 128 Q16 124 22 102 Q12 86 28 74 Q24 50 48 50 Q58 24 82 34 Q106 22 114 48 Q138 50 134 74 Q150 88 136 104 Q142 126 122 128 Q80 138 36 128Z" fill="#E3F5FC" {...line} /><path d="M46 104 L84 50 M62 112 L104 56" stroke="#FFF" strokeWidth={9} strokeLinecap="round" opacity={flash ? 1 : 0.75} /></g>
@@ -62,12 +65,12 @@ export const NightWindow = () => (
     <rect width={120} height={130} rx={60} fill="none" {...line} />
   </g>
 )
-export const Bed2D = ({ blanket = true }: { blanket?: boolean }) => (
+export const Bed2D = ({ blanket = true, accent = '#FF98BA' }: { blanket?: boolean; accent?: string }) => (
   <g>
     {/* Chân giường */}
     <path d="M22 146 v18 M198 146 v18" {...line} strokeWidth={9} />
     {/* Đầu giường cong hình vương miện */}
-    <path d="M18 82 Q18 32 58 34 Q82 14 110 28 Q138 14 162 34 Q202 32 202 82 V112 H18Z" fill="#FFB8CF" {...line} />
+    <path d="M18 82 Q18 32 58 34 Q82 14 110 28 Q138 14 162 34 Q202 32 202 82 V112 H18Z" fill={accent} {...line} />
     <path d={heartPath(18)} transform="translate(110 58)" fill="#FFF7EA" {...thin} />
     {/* Gối bông */}
     <rect x={44} y={66} width={132} height={36} rx={18} fill="#FFFDF8" {...line} />
@@ -78,7 +81,7 @@ export const Bed2D = ({ blanket = true }: { blanket?: boolean }) => (
     {/* Chăn bông */}
     {blanket && (
       <g>
-        <path d="M16 108 H204 V142 Q204 152 190 152 H30 Q16 152 16 142Z" fill="#FF98BA" {...line} />
+        <path d="M16 108 H204 V142 Q204 152 190 152 H30 Q16 152 16 142Z" fill={accent} {...line} />
         <path d="M16 108 H204 V120 Q176 126 152 119 Q126 126 110 119 Q94 126 68 119 Q44 126 16 120Z" fill="#FFF7EA" {...line} />
         <path d={heartPath(15)} transform="translate(110 136)" fill="#FFFDF8" {...thin} />
       </g>
@@ -120,7 +123,7 @@ export const CatCushion2D = () => (
     <ellipse cx={58} cy={42} rx={40} ry={14} fill="#EFE8FF" {...thin} />
   </g>
 )
-export const Bathtub2D = ({ foam = true }: { foam?: boolean }) => (
+export const Bathtub2D = ({ foam = true, accent = '#A8E5D3' }: { foam?: boolean; accent?: string }) => (
   <g>
     {/* Chân bồn tắm */}
     <path d="M36 122 L28 138 M174 122 L182 138" {...line} strokeWidth={8} />
@@ -144,8 +147,8 @@ export const Bathtub2D = ({ foam = true }: { foam?: boolean }) => (
     )}
     {/* Thân bồn sứ */}
     <path d="M16 66 H194 Q192 126 154 126 H56 Q18 126 16 66Z" fill="#FFFDF8" {...line} />
-    <rect x={10} y={58} width={190} height={14} rx={7} fill="#E6F8F5" {...line} />
-    <path d={heartPath(14)} transform="translate(105 96)" fill="#A8E5D3" {...thin} />
+    <rect x={10} y={58} width={190} height={14} rx={7} fill={accent} {...line} />
+    <path d={heartPath(14)} transform="translate(105 96)" fill={accent} {...thin} />
   </g>
 )
 export const VanitySink2D = () => (
@@ -188,6 +191,151 @@ export const TowelRack2D = () => (
     <path d="M60 60 H86" stroke="#FFF" strokeWidth={3} />
   </g>
 )
+/** Các món đồ bày trí mua trong Chợ hiển thị ở chế độ 2D. */
+export function RoomProps2D({ space, props, wide, accent = '#FF98BA' }: { space: RoomSpace; props?: string[]; wide: boolean; accent?: string }) {
+  const list = new Set(props ?? (space === 'ngu' ? ['ngu-gau'] : space === 'tam' ? ['tam-nen'] : []))
+  const has = (id: string) => list.has(id)
+  if (space === 'tam') {
+    return (
+      <g aria-hidden="true">
+        {has('tam-den') && (
+          <g transform={wide ? 'translate(480 42)' : 'translate(260 44) scale(0.85)'}>
+            <path d="M0 -44 V10" stroke="#F4C768" strokeWidth={3} />
+            <path d="M-38 22 Q-42 6 -22 6 Q-14 -8 4 -4 Q24 -8 30 8 Q46 10 42 26 Q20 34 -18 32 Q-36 32 -38 22Z" fill="#FFFDF9" {...line} />
+            <path d={star(6)} transform="translate(0 44)" fill="#FFE68C" />
+          </g>
+        )}
+        {has('tam-nen') && (
+          <g transform={wide ? 'translate(382 372)' : 'translate(186 352) scale(0.85)'}>
+            <rect x={0} y={22} width={18} height={28} rx={5} fill="#FF9CB8" {...thin} />
+            <rect x={22} y={30} width={16} height={20} rx={5} fill="#FFE4A8" {...thin} />
+            <circle cx={9} cy={14} r={5} fill="#FFD35A" />
+            <circle cx={30} cy={22} r={4.5} fill="#FFD35A" />
+          </g>
+        )}
+        {has('tam-cay') && (
+          <g transform={wide ? 'translate(28 424)' : 'translate(14 316) scale(0.76)'}>
+            <path d="M12 46 H50 L44 76 H18Z" fill="#F5D2B3" {...line} />
+            <circle cx={31} cy={34} r={17} fill="#85D6A6" {...thin} />
+            <circle cx={19} cy={40} r={11} fill="#6CC492" {...thin} />
+            <circle cx={43} cy={40} r={11} fill="#6CC492" {...thin} />
+          </g>
+        )}
+        {has('tam-khay') && (
+          <g transform={wide ? 'translate(184 420)' : 'translate(76 456) scale(0.78)'}>
+            <rect x={0} y={0} width={116} height={11} rx={5} fill="#E2B58B" {...line} />
+            <rect x={16} y={-16} width={18} height={16} rx={4} fill={accent} {...thin} />
+            <circle cx={84} cy={-8} r={8} fill="#FFFDF8" {...thin} />
+          </g>
+        )}
+        {has('tam-vit') && (
+          <g transform={wide ? 'translate(140 398)' : 'translate(42 440) scale(0.78)'}>
+            {[[0, 0, 1], [24, 6, 0.72]].map(([x, y, s]) => (
+              <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+                <ellipse cx={12} cy={18} rx={11} ry={8} fill="#FFE066" {...thin} />
+                <circle cx={6} cy={10} r={7} fill="#FFE066" {...thin} />
+                <path d="M-2 10 L2 8 L2 12Z" fill="#FF8F5A" {...thin} />
+              </g>
+            ))}
+          </g>
+        )}
+      </g>
+    )
+  }
+  if (space === 'ngu') {
+    return (
+      <g aria-hidden="true">
+        {has('ngu-den') && (
+          <g>
+            <path d={wide ? 'M40 72 Q500 132 960 72' : 'M16 56 Q200 102 384 56'} fill="none" stroke="#E7C875" strokeWidth={2.5} />
+            {(wide ? [120, 260, 400, 560, 720, 860] : [56, 128, 200, 272, 344]).map((x, i) => (
+              <path key={x} d={star(8)} transform={`translate(${x} ${wide ? 92 + (i % 2 ? 12 : 0) : 74 + (i % 2 ? 8 : 0)})`} fill={i % 2 ? '#FFE68C' : '#FFF8C4'} {...thin} />
+            ))}
+          </g>
+        )}
+        {has('ngu-tranh') && (
+          <g transform={wide ? 'translate(120 138)' : 'translate(22 140) scale(0.8)'}>
+            <rect width={84} height={64} rx={10} fill="#F4C768" {...line} />
+            <rect x={8} y={8} width={68} height={48} rx={6} fill="#5C4C8A" {...thin} />
+            <circle cx={28} cy={28} r={10} fill="#FFE89C" />
+            <path d={star(5.5)} transform="translate(56 26)" fill="#FFF4B8" />
+          </g>
+        )}
+        {has('ngu-gau') && (
+          <g transform={wide ? 'translate(540 374)' : 'translate(248 398) scale(0.76)'}>
+            <circle cx={14} cy={12} r={8} fill="#C78C62" {...thin} />
+            <circle cx={42} cy={12} r={8} fill="#C78C62" {...thin} />
+            <circle cx={28} cy={24} r={16} fill="#D9A074" {...line} />
+            <ellipse cx={28} cy={46} rx={16} ry={14} fill="#D9A074" {...line} />
+            <circle cx={22} cy={22} r={2} fill={INK} />
+            <circle cx={34} cy={22} r={2} fill={INK} />
+            <path d={heartPath(11)} transform="translate(28 46)" fill={accent} />
+          </g>
+        )}
+        {has('ngu-cay') && (
+          <g transform={wide ? 'translate(894 404)' : 'translate(332 426) scale(0.78)'}>
+            <path d="M12 46 H50 L44 78 H18Z" fill="#FFD6E4" {...line} />
+            <circle cx={31} cy={30} r={18} fill="#7FD19E" {...thin} />
+            <circle cx={18} cy={38} r={12} fill="#66BC88" {...thin} />
+            <circle cx={44} cy={38} r={12} fill="#66BC88" {...thin} />
+          </g>
+        )}
+        {has('ngu-tinhdau') && (
+          <g transform={wide ? 'translate(230 356)' : 'translate(18 370) scale(0.72)'}>
+            <rect x={8} y={24} width={28} height={26} rx={10} fill="#C9B2FA" {...line} />
+            <path d="M14 24 L22 10 L30 24Z" fill="#FFFDF8" {...thin} />
+            <circle cx={22} cy={4} r={4} fill="#EFE6FF" />
+          </g>
+        )}
+      </g>
+    )
+  }
+  return (
+    <g aria-hidden="true">
+      {has('khach-khung') && (
+        <g transform={wide ? 'translate(414 78)' : 'translate(106 14) scale(0.74)'}>
+          <rect width={76} height={58} rx={10} fill={accent} {...line} />
+          <rect x={8} y={8} width={60} height={42} rx={6} fill="#FFFDF8" {...thin} />
+          <path d={heartPath(16)} transform="translate(38 29)" fill="#FF7DA8" />
+        </g>
+      )}
+      {has('khach-bong') && (
+        <g transform={wide ? 'translate(914 96)' : 'translate(342 150) scale(0.75)'}>
+          <path d="M18 54 L24 120 M42 62 L24 120 M4 68 L24 120" stroke="#A68B9C" strokeWidth={2} />
+          <ellipse cx={18} cy={30} rx={16} ry={20} fill="#FF9AC2" {...line} />
+          <ellipse cx={42} cy={40} rx={14} ry={18} fill="#C5B4FF" {...line} />
+          <ellipse cx={4} cy={46} rx={14} ry={18} fill="#A8E5D3" {...line} />
+        </g>
+      )}
+      {has('khach-hoa') && (
+        <g transform={wide ? 'translate(14 446)' : 'translate(332 544) scale(0.72)'}>
+          <path d="M14 54 H50 L44 84 H20Z" fill="#E3B38D" {...line} />
+          <path d="M32 54 V24" stroke="#9C6E54" strokeWidth={6} strokeLinecap="round" />
+          <circle cx={32} cy={22} r={19} fill="#FFB3CF" {...thin} />
+          <circle cx={18} cy={30} r={13} fill="#FFC6DC" {...thin} />
+          <circle cx={46} cy={30} r={13} fill="#FFC6DC" {...thin} />
+        </g>
+      )}
+      {has('khach-den') && (
+        <g transform={wide ? 'translate(192 248)' : 'translate(14 234) scale(0.72)'}>
+          <path d="M26 44 V142" stroke="#F2B957" strokeWidth={6} strokeLinecap="round" />
+          <ellipse cx={26} cy={144} rx={18} ry={6} fill="#F2B957" {...thin} />
+          <path d="M6 48 L16 14 H36 L46 48Z" fill="#FFE79E" {...line} />
+          <path d={heartPath(11)} transform="translate(26 32)" fill={accent} />
+        </g>
+      )}
+      {has('khach-tra') && (
+        <g transform={wide ? 'translate(230 432)' : 'translate(22 574) scale(0.76)'}>
+          <ellipse cx={26} cy={18} rx={22} ry={7} fill="#FFFDF8" {...thin} />
+          <rect x={10} y={8} width={14} height={9} rx={4} fill="#FFB8D0" {...thin} />
+          <rect x={26} y={8} width={14} height={9} rx={4} fill="#A8E5D3" {...thin} />
+          <rect x={18} y={0} width={14} height={9} rx={4} fill="#FFE08A" {...thin} />
+        </g>
+      )}
+    </g>
+  )
+}
+
 export function RoomShell({ theme, wall, w, h, floor, decor, space }: { theme: RoomTheme; wall?: Wall; w: number; h: number; floor: number; decor?: RoomDecor; space?: RoomSpace }) {
   const r = ROOMS[theme]
   const bg = decor?.wall ?? (space === 'ngu' ? '#efe5ff' : space === 'tam' ? '#e0f7f2' : wall ? WALLS[wall].bg : r.wall)

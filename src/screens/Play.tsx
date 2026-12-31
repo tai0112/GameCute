@@ -5,6 +5,7 @@ import type { Item } from '../art/world'
 import { COSMETIC } from '../data/cosmetics'
 import { LEVEL, LEVELS } from '../data/levels'
 import { LEVEL_REWARDS } from '../data/rewards'
+import { playCoins } from '../data/shop'
 import { INSIDE, levelPlan, SHELF, TIER, type Plan } from '../engine/plan'
 import { OLD } from '../engine/studio'
 import { cells, check, hint, pieces, type Placement } from '../engine/rules'
@@ -33,7 +34,7 @@ export function Play({ id }: { id: number }) {
   const guide = level.rule === 'exact' ? level.guide : null
   const [sample, setSample] = useState(false)
   const stage = useRef<StageApi>(null)
-  const [win, setWin] = useState<{ first: boolean } | null>(null)
+  const [win, setWin] = useState<{ first: boolean; earned: number } | null>(null)
   const [locked, setLocked] = useState(false)
   const rows = level.solution.length, sheet = useMemo(() => levelSheet(level), [level])
 
@@ -58,11 +59,12 @@ export function Play({ id }: { id: number }) {
     hold(null); setGlow(null)
     if (!r.ok) { play('tap'); setMsg(`Đúng ${r.right} món, còn ${r.total - r.right} món sai hoặc thiếu.`); return }
     const first = !getSave().done.includes(id)
-    update((s) => { const { [no]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done } })
+    const earned = playCoins(id, first)
+    update((s) => { const { [no]: _, ...drafts } = s.drafts; return { drafts, done: first ? [...s.done, id] : s.done, coins: s.coins + earned } })
     if (first) keepPhoto({ type: 'shelf', title: level.title.replace('Mây', () => save.princess), layout: levelLayout(level, placement) }, snapNow('tu'))
-    setLocked(true); setMsg('Đẹp quá! Mochi thích lắm!')
+    setLocked(true); setMsg(`Đẹp quá! Bé nhận được +${earned} xu!`)
     stage.current?.party()
-    setTimeout(() => { play('win'); setWin({ first }) }, 700)
+    setTimeout(() => { play('win'); setWin({ first, earned }) }, 700)
   }
   function send(h: Held, to: Target): boolean {
     const piece = list[h.id].id, old = placement[piece]
@@ -113,7 +115,8 @@ export function Play({ id }: { id: number }) {
       {win && (
         <Dialog title="Xếp xong rồi!" onClose={() => go('man')}>
           <div className="flash photo"><ShelfShot big layout={levelLayout(level, placement)} /><MochiIcon pose="clap" /></div>
-          {win.first ? <><p>Quà cho bé đây. Ảnh kệ đã nằm trong album. Phòng tiệc của {save.princess} có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bé đã nhận quà của màn này rồi.</p>}
+          <div className="coinBadge">🪙 +{win.earned} xu thưởng!</div>
+          {win.first ? <><p>Quà cho bé đây. Ảnh kệ đã nằm trong album. Phòng tiệc của {save.princess} có thêm một {feastName(id)}!</p><RewardList reward={LEVEL_REWARDS[id]} /></> : <p>Bé đã nhận quà của màn này rồi, vẫn được tặng thêm xu chơi lại nhé!</p>}
           <div className="row end">
             <Btn label="Mang sang góc trang trí" onClick={() => { const l = levelLayout(level, placement); update((s) => ({ layouts: [l, ...s.layouts], favorite: s.favorite ?? l.id })); go(`trang-tri/${l.id}`) }} />
             {next ? <Btn icon="play" kind="main" label="Màn tiếp theo" onClick={() => go(`man/${next.id}`)} /> : <Btn kind="main" label="Về phòng" onClick={() => go('')} />}

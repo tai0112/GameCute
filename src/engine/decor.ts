@@ -7,7 +7,7 @@ import { widthOf, type FreeItem } from './shelf'
 
 /** Tủ đặt tự do của một bố cục. Chưa có bố cục thì là kệ kẹo dâu ba tầng còn trống. */
 export const decorPlan = (l: Pick<Layout, 'shelf' | 'rows' | 'wall'> | null, room: RoomTheme, feast: number[] = [], space?: RoomSpace, decor?: RoomDecor): Plan => ({
-  key: `kệ:${l ? `${l.shelf}:${l.rows}:${l.wall}` : 'keo:3:kem'}:${room}${feast.length ? `:${feast.join('.')}` : ''}${space && space !== 'khach' ? `:sp:${space}` : ''}${decor ? `:dc:${decor.wall}:${decor.floorA}:${decor.rug}:${decor.accent}` : ''}`,
+  key: `kệ:${l ? `${l.shelf}:${l.rows}:${l.wall}` : 'keo:3:kem'}:${room}${feast.length ? `:${feast.join('.')}` : ''}${space && space !== 'khach' ? `:sp:${space}` : ''}${decor ? `:dc:${decor.wall}:${decor.floorA}:${decor.rug}:${decor.accent}:${(decor.props ?? []).slice().sort().join(',')}` : ''}`,
   feast, loose: true, style: l?.shelf ?? 'keo', wall: l?.wall ?? 'kem', room, ...(space ? { space } : {}), ...(decor ? { decor } : {}), lines: [Array.from({ length: l?.rows ?? 3 }, () => 1)],
 })
 // Bản lưu dùng mã chữ, cảnh 3D dùng mã số: một bảng tra chung để cùng món thì luôn cùng số.
