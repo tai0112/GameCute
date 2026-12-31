@@ -57,11 +57,28 @@ function Settings({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState('')
   const [ask, setAsk] = useState<{ title: string; text: string; yes: string; run: () => void } | null>(null)
   const set = (k: keyof typeof settings) => { update({ settings: { ...settings, [k]: !settings[k] } }); syncMusic() }
+  const [sharing, setSharing] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const backup = async (share: boolean) => {
+    setBusy(true); setMsg('Đang tạo bản lưu…'); setSharing(null)
+    try {
+      const name = 'bbisummer-' + new Date().toISOString().slice(0, 19).replace(/:/g, '-') + '.json'
+      const file = new File([await exportSave()], name, { type: 'application/json' })
+      if (share && navigator.canShare?.({ files: [file] })) {
+        setSharing(file); setMsg('Tệp đã sẵn sàng. Bé mở bảng chia sẻ để chọn Lưu vào Tệp hoặc AirDrop nhé!')
+      } else {
+        download(file, name)
+        setMsg('Bé kiểm tra mục tải về để tìm ' + name)
+      }
+    } catch { setMsg('Chưa tạo được bản lưu. Bé thử lại nhé!') }
+    finally { setBusy(false) }
+  }
   const load = async (file?: File) => {
     if (!file) return
+    setSharing(null); setMsg('')
     try {
       const raw = JSON.parse(await file.text()), next = parseSave(raw)
-      setAsk({ title: 'Dùng bản lưu này?', text: `Bản lưu có ${next.done.length} màn đã qua và ${next.layouts.length} kệ. Tiến độ đang có trên máy sẽ được thay thế.`, yes: 'Thay bằng bản lưu', run: () => { importImages(raw, next); update(next); syncMusic(); setMsg('Đã nhập bản lưu.') } })
+      setAsk({ title: 'Dùng bản lưu này?', text: `Bản lưu của ${next.princess} có ${next.done.length} màn đã qua và ${next.layouts.length} kệ. Tiến độ đang có trên máy sẽ được thay thế.`, yes: 'Thay bằng bản lưu', run: () => { importImages(raw, next); update(next); syncMusic(); setMsg('Đã nhập bản lưu.') } })
     } catch (e) { setMsg(e instanceof SyntaxError ? 'Tệp này không phải JSON hợp lệ.' : (e as Error).message) }
   }
   return (
@@ -75,14 +92,23 @@ function Settings({ onClose }: { onClose: () => void }) {
       <label className="switch"><span>Chủ đề phòng</span>
         <select value={room} onChange={(e) => update({ room: e.target.value as RoomTheme })}>{(Object.keys(ROOMS) as RoomTheme[]).map((r) => <option key={r} value={r} disabled={!owned.rooms.has(r)}>{ROOMS[r].name}{owned.rooms.has(r) ? '' : ' (quà màn 10)'}</option>)}</select>
       </label>
-      <h3>Bản lưu</h3>
-      <p>Tiến độ chỉ nằm trong trình duyệt này. Xuất bản lưu để giữ lại hoặc chuyển sang máy khác.</p>
-      <div className="row">
-        <Btn label="Xuất bản lưu" onClick={() => void exportSave().then((t) => download(new Blob([t], { type: 'application/json' }), 'bbisummer-ban-luu.json'))} />
+      <h3>Chuyển tiến độ</h3>
+      <p>Bé xuất bản lưu ở trình duyệt cũ rồi nhập tệp .json ở nơi muốn chơi. Nhập sẽ thay thế tiến độ ở nơi đó. Bé nhớ sao lưu trước nhé!</p>
+      <details><summary>Ghim game trên iPhone và iPad</summary>
+        <p>Trong Safari, mở trang chủ game, chọn Chia sẻ → Thêm vào Màn hình chính. Bật Mở dưới dạng ứng dụng web nếu có, rồi chọn Thêm. Mở biểu tượng mèo và nhập bản lưu nếu chưa thấy tiến độ.</p>
+      </details>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <Btn label="Xuất bản lưu" disabled={busy} onClick={() => void backup(false)} />
+        {typeof navigator.share === 'function' && <Btn label="Chia sẻ bản lưu" disabled={busy} onClick={() => void backup(true)} />}
         <label className="btn"><span>Nhập bản lưu</span><input className="sr" type="file" accept="application/json,.json" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} /></label>
         <Btn label="Chơi lại từ đầu" onClick={() => setAsk({ title: 'Chơi lại từ đầu?', text: 'Mọi màn đã qua, kệ, bộ đồ và album trên máy này sẽ bị xóa.', yes: 'Xóa hết', run: () => { getSave().album.forEach((p) => dropImage(p.id)); update({ ...newSave(settings.calm), settings }); setMsg('Đã bắt đầu lại.') } })} />
       </div>
       {msg && <p role="status">{msg}</p>}
+      {sharing && <Btn label="Mở bảng chia sẻ" kind="main" onClick={() => {
+        void navigator.share({ files: [sharing] }).then(() => { setSharing(null); setMsg('') }).catch(e => {
+          if (e.name !== 'AbortError') setMsg('Không chia sẻ được tệp. Bé chọn Xuất bản lưu để tải về nhé!')
+        })
+      }} />}
       {ask && <Confirm title={ask.title} text={ask.text} yes={ask.yes} onYes={ask.run} onClose={() => setAsk(null)} />}
     </Dialog>
   )
