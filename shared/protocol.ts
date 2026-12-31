@@ -1,3 +1,4 @@
+import {duo,type Duo,type pairView} from './duo'
 import { COSMETICS } from '../src/data/cosmetics'
 import { FAIRS } from './fairs'
 import { STAGES } from '../src/data/stages'
@@ -7,7 +8,7 @@ import { challenges, type Mission, MARKET_LEVELS, PRODUCTS, type Cart, type Fair
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 9
+export const PROTOCOL = 10
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -21,13 +22,13 @@ export const RACE_TAIL = 15_000
 export const BLITZ_LIMIT = 90_000
 
 import { shops, isShop, type ShopMode } from './shops'
-export type Mode = ShopMode | 'coop' | 'free' | 'race' | 'blitz' | 'market'
+export type Mode = ShopMode | Duo | 'coop' | 'free' | 'race' | 'blitz' | 'market'
 export type Badge = 'tho' | 'meo' | 'dau' | 'may'
 export const MODES: Record<Mode, { name: string; text: string }> = {
   coop: { name: 'Chung một kệ', text: 'Cả nhóm dùng chung giỏ và kệ. Xếp đúng mẫu là cùng thắng, không tính giờ.' },
   free: { name: 'Trang trí tự do', text: 'Cùng bày một căn phòng theo ý thích. Chủ phòng bấm Hoàn tất khi đã xinh.' },
   race: { name: 'Đua xếp kệ', text: 'Mỗi người một bàn, cùng một đề. Ai xếp xong trước thì thắng.' },
-  ...shops,
+  ...shops, ...duo,
   market: { name: 'Đi chợ', text: 'Chọn luật đua tốc độ hoặc thi tính tiền và tìm đường.' },
   blitz: { name: 'Đua 90 giây', text: 'Cùng chuỗi kệ, mỗi ô đúng được một điểm. Hết giờ ai nhiều điểm hơn thì thắng.' },
 }
@@ -55,12 +56,13 @@ export type ShoppingRule = keyof typeof shoppingRules
 export interface Config { rule?: ShoppingRule; mode: Mode; size: number; level: number }
 export type Phase = 'lobby' | 'loading' | 'countdown' | 'playing' | 'result'
 export interface SeatView { next?: boolean; seat: number; name: string; badge: Badge; online: boolean; ready: boolean; loaded: boolean; left: boolean; /** Mã các món Mây của bạn này đang mặc. */ look: string }
-export interface RoomView { code: string; phase: Phase; config: Config; host: number; seats: SeatView[]; notice: string }
+export interface RoomView { cottage?:number[]; present?:number[]; code: string; phase: Phase; config: Config; host: number; seats: SeatView[]; notice: string }
 /** count là số món đã đặt, không nói đúng hay sai. bank là điểm các kệ đã chốt. Đi chợ: count là số đơn vị đã lấy đúng danh sách. */
 export interface Progress { seat: number; count: number; total: number; bank: number; round: number; finished: number | null; trip?: Trip }
 export interface Rank { seat: number; name: string; badge: Badge; rank: number | null; count: number; time: number | null; left: boolean }
 export interface Result { mode: Mode; level: number; won: boolean; time: number; ranks: Rank[]; record: { text: string; fresh: boolean } | null }
 export interface MatchView {
+  pair?:ReturnType<typeof pairView>
   id: string; mode: Mode; size: number; level: number; round: number
   start: number | null; end: number | null
   rev: number; board: (number | null)[]; owners: (number | null)[]
@@ -87,6 +89,7 @@ export type Reply<T> = ({ ok: true } & T) | { ok: false; error: string }
 export type Joined = Reply<{ seat: number; key: string; room: RoomView; match: MatchView | null }>
 
 export interface ToServer {
+  furnish:(v:number[])=>void
   time: (ack: (now: number) => void) => void
   create: (p: { name: string; badge: Badge; data: string; look?: string }, ack: (r: Joined) => void) => void
   join: (p: { code: string; name: string; badge: Badge; data: string; look?: string }, ack: (r: Joined) => void) => void
@@ -119,7 +122,7 @@ export interface ToClient {
 
 /** Các màn vừa cỡ phòng, không cắt bớt món nào. Màn tủ lớn chỉ dành cho cỡ XL trở lên. */
 export const levelsFor = (size: number) => Array.from({ length: LAST }, (_, i) => i + 1).filter((n) => about(n).bays <= baysOf(size))
-export const levelsOf = (mode: Mode, size: number) => isShop(mode) ? Array.from({length:12},(_,i)=>i+1) : (mode === 'market' ? Array.from({ length: MARKET_LEVELS }, (_, i) => i + 1) : levelsFor(size))
+export const levelsOf = (mode: Mode, size: number) => isShop(mode) ? Array.from({length:mode==='cup'?3:mode==='cats'?100:12},(_,i)=>i+1) : (mode === 'market' ? Array.from({ length: MARKET_LEVELS }, (_, i) => i + 1) : levelsFor(size))
 
 let version = ''
 /** Dấu vân tay của danh mục và đề, để không trộn trình duyệt cũ với máy chủ mới. */

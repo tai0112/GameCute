@@ -307,3 +307,73 @@ it.each(Object.keys(shops) as ShopMode[])('đấu tiệm %s cùng đề, kiểm 
   room.tick(m.end!+1)
   expect(m.result?.ranks[0]).toMatchObject({seat:0,count:1,rank:1})
 })
+
+import {duo,pack,puzzleCats,playPair,startPair,pairView,drop,blank,type Duo} from '../shared/duo'
+it.each(Object.keys(duo) as Duo[])('phòng hai người %s có trạng thái riêng và kết thúc đúng giờ',mode=>{
+ const {room,g}=setup(2,{mode,level:1})
+ expect(room.matchView(0)!.pair!.me).toBe(0)
+ expect(room.matchView(1)!.pair!.me).toBe(1)
+ g.t=room.match!.end!;room.tick(g.t)
+ expect(room.phase).toBe('result')
+ if(mode==='cup')expect(room.matchView(0)!.pair!.history.length).toBe(3)
+})
+it('manh mối riêng, xác nhận đồng bộ và chống gửi lại',()=>{
+ const {room,send,g}=setup(2,{mode:'secret'})
+ const clue=(i:number)=>room.matchView(i)!.pair!.secret
+ const first={kind:'serve' as const,answer:['0',String(clue(1))]}
+ expect(send(0,first,'same').ok).toBe(true)
+ expect(send(0,first,'same').ok).toBe(true)
+ g.t+=600
+ expect(send(1,{kind:'serve',answer:['1',String(clue(0))]}).ok).toBe(true)
+ expect(room.matchView(1)!.pair!.scores).toEqual([1,1])
+})
+it('giấu vị trí và từ khoá',()=>{
+ const d=startPair('hide',1,90)
+ expect(playPair(d,0,['0','3'],0)).toBe(true)
+ expect(pairView(d,1).hidden).toBe(-1)
+ expect(playPair(d,1,['1','3'],800)).toBe(true)
+ expect(d.scores[1]).toBe(1)
+ expect(pairView(startPair('draw',1,1),1).secret).toBe(-1)
+})
+it('thả trái đồng thời, ghép quả, không nhận ô sai',()=>{
+ const a=blank();drop(a,1,1);expect(drop(a,1,1)).toBe(2)
+ const d=startPair('fruit',2,30)
+ for(const i of [0,1])expect(playPair(d,i,['0','2'],0)).toBe(true)
+ expect(playPair(d,1,['1','-1'],400)).toBe(false)
+})
+it('mọi giỏ mèo đủ số ô',()=>{
+ for(let n=1;n<=100;n++)expect(pack(n).reduce((x,y)=>x+y)).toBe(puzzleCats(n).filter(x=>!x).length)
+})
+it('nhà chung chỉ cho chủ khôi phục toàn bộ, từng bé được thay từng ô',()=>{
+ const {room}=setup(2,{},false)
+ room.furnish(1,[1,2,3,4,5,6])
+ expect(room.view().cottage).toEqual([])
+ room.furnish(0,[1,2,3,4,5,6]);room.furnish(1,[3,9]);room.furnish(0,[-1,20])
+ expect(room.view().cottage).toEqual([1,2,3,9,5,6])
+})
+it('đủ 100 bố cục mèo khác nhau',()=>{
+ expect(new Set(Array.from({length:100},(_,n)=>puzzleCats(n+1).join(''))).size).toBe(100)
+})
+it('thực hiện từng công đoạn trong các trò đôi',()=>{
+ const test=(g:Duo,moves:number[][])=>{
+   const d=startPair(g,1,0)
+   moves.forEach(([i,...args],k)=>expect(playPair(d,i,[d.local[i],...args].map(String),800*k),g).toBe(true))
+   return d
+ }
+ for(const g of ['hotel','farm'] as const)expect(test(g,[[0,0],[1,0],[0,0]]).scores).toEqual([1,1])
+ expect(test('move',[[0,1],[0,2],[0,3],[1,7],[1,11],[1,15]]).scores).toEqual([1,1])
+ expect(test('kitchen',[[0,0],[1,0]]).scores).toEqual([1,1])
+ expect(test('draw',[[0,0,0,10,11,12,13],[1,0]]).scores).toEqual([1,1])
+ expect(test('fashion',[[0,0],[1,63]]).scores).toEqual([3,0])
+ expect(test('claw',[[0,0],[0,0]]).count[0]).toBe(1)
+ expect(test('treasure',[[0,1],[1,14]]).pos).toEqual([1,14])
+ expect(test('cats',[[0,4,0]]).scores[0]).toBe(3)
+})
+it('mua luân phiên không bấm liên tục hay lấy lại cùng mặt hàng',()=>{
+ const d=startPair('budget',1,0)
+ expect(playPair(d,0,['0','0'],0)).toBe(true)
+ expect(playPair(d,0,['1','1'],400)).toBe(false)
+ expect(playPair(d,1,['1','0'],400)).toBe(false)
+ for(let n=1;n<8;n++)expect(playPair(d,n%2,[String(n),String(n)],n*500)).toBe(true)
+ expect(d.scores).toEqual([25,43])
+})

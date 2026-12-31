@@ -192,6 +192,7 @@ export class Net {
     this.s.emit('config', config)
   }
   ready = (on: boolean) => { if (this.s?.connected) this.s.emit('ready', on) }
+  furnish = (v:number[]) => { if(this.s?.connected)this.s.emit('furnish',v) }
   look = (look: string) => { if (this.s?.connected) this.s.emit('look', look) }
   loaded = (id: string) => { if (this.s?.connected) this.s.emit('loaded', id) }
   finish = () => { if (this.s?.connected) this.s.emit('finish') }

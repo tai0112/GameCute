@@ -108,6 +108,14 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   const counts = useRef<Record<number, number>>({})
   useEffect(() => { for (const p of m.progress) { if (p.seat !== s.seat && p.count > (counts.current[p.seat] ?? 0)) stir((q) => q.reach(p.seat)); counts.current[p.seat] = p.count } }, [m.progress, s.seat])
 
+  const drag=useRef<{sku:string;x:number;y:number}|null>(null)
+  const suppress=useRef(0)
+  const ghost=useRef<HTMLDivElement>(null)
+  function labelPrice(sku:string){
+    const unit=PRODUCT.get(sku)!.size.match(/(\d+) (g|kg|ml|l)$/)
+    if(!unit)return ''
+    return money(Math.round(price(sku)*(['kg','l'].includes(unit[2])?1:1000)/Number(unit[1])))+(['kg','g'].includes(unit[2])?'/kg':'/lít')
+  }
   const [cooling,cool]=useState(false)
   useEffect(()=>{if(!cooling)return;const timer=setTimeout(()=>cool(false),PICK_MS);return ()=>clearTimeout(timer)},[cooling])
   const buy = (a: Parameters<Net['buy']>[0]) => {
@@ -200,17 +208,34 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
         <section className="shelfcards" aria-label={ZONES[zone].name}>
           <h2><span>{ZONES[zone].icon} {ZONES[zone].name}</span>{!scored && fair.zones.filter((z) => z !== zone).map((z) => <button key={z} className="chip" aria-label={`Đi tới khu ${ZONES[z].name}`} title={ZONES[z].name} onClick={() => go(z)}>{ZONES[z].icon}</button>)}<button aria-label="Đóng quầy hàng" onClick={() => close(zone)}>{"Bản đồ"}</button></h2>
           <ul>{fair.shelves[zone]!.map((sku) => { const p = PRODUCT.get(sku)!, n = cart[sku] ?? 0, hint = statusFor(sku,n); return (
-            <li key={sku} data-hint={hint || undefined}><button className="pickup"  disabled={cooling||!!studying} onClick={() => buy({ kind: 'take', sku })} aria-label={`Lấy ${p.name} ${p.size}, ${money(price(sku))}`}><Pic sku={sku} size={58} /><b>{p.name}</b><span>{p.size}</span><em>{money(price(sku))}</em>{hint && <small>{hint}</small>}</button>{n > 0 && <div className="qty"><b aria-label={`Trong giỏ có ${n}`}>×{n}</b>{minus(sku)}</div>}</li>) })}</ul>
+            <li key={sku} data-hint={hint || undefined}><button className="pickup" onPointerDown={e=>{
+              if(!e.isPrimary||e.button!==0)return
+              drag.current={sku,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)
+            }} onPointerMove={e=>{
+              const g=ghost.current,d=drag.current
+              if(!g||!d||!e.currentTarget.hasPointerCapture(e.pointerId)||Math.hypot(e.clientX-d.x,e.clientY-d.y)<12)return
+              g.hidden=false;g.textContent='🛍️ '+p.name;g.style.transform='translate3d('+Math.max(0,Math.min(innerWidth-150,e.clientX-55))+'px,'+(e.clientY-54)+'px,0)'
+            }} onPointerCancel={()=>{drag.current=null;if(ghost.current)ghost.current.hidden=true}}
+            onPointerUp={e=>{
+              const g=ghost.current
+              if(drag.current&&g&&!g.hidden){
+                suppress.current=performance.now()+350;g.hidden=true
+                if(document.elementFromPoint(e.clientX,e.clientY)?.closest('.basket,.basketTab,.dropBasket'))buy({kind:'take',sku})
+                else say('Thả vào giỏ hoặc chạm món để lấy nhé!')
+              }
+              drag.current=null
+            }} disabled={cooling||!!studying} onClick={e=>{if(!e.detail||performance.now()>suppress.current)buy({kind:'take',sku})}} aria-label={`Lấy ${p.name} ${p.size}, ${money(price(sku))}`}><span className="dragProduct"><Pic sku={sku} size={58} /></span><b>{p.name}</b><span>{p.size}</span><em>{money(price(sku))}</em>{labelPrice(sku)&&<small className="unitPrice">{labelPrice(sku)}</small>}{hint && <small>{hint}</small>}</button>{n > 0 && <div className="qty"><b aria-label={`Trong giỏ có ${n}`}>×{n}</b>{minus(sku)}</div>}</li>) })}</ul>
         </section>
       )}
-      {panel && <button className="paperShade" aria-label="Đóng bảng" onClick={()=>open(null)} />}
+      <div hidden ref={ghost} className="bagGhost" aria-hidden="true"/>
+      {panel && <button className="paperShade"  aria-label="Đóng bảng" onClick={()=>open(null)} />}
       <aside className="papers"  data-open={panel ?? undefined}>
         <div className="paper list"><h2>{clue?"🐱 Mochi":"Danh sách"} · {got}/{need}</h2>{!!need && !covered && <progress aria-label="Tiến độ mua hàng" value={got} max={need}/>}{covered?'Bé nhớ lại phiếu nhé!':list}</div>
-        <div className="paper basket"><h2>{rule==='team'?'Giỏ chung':'Giỏ của bé'} · {units} món</h2>{basket}</div>
+        <div className="paper basket"><div className="dropBasket">🧺 Thả món vào đây</div><h2>{rule==='team'?'Giỏ chung':'Giỏ của bé'} · {units} món</h2>{basket}</div>
       </aside>
       <nav className="shopbar" data-ready={cartReady || undefined}>
         <button className="tab" aria-expanded={panel === 'list'} onClick={() => open(panel === 'list' ? null : 'list')}>Danh sách <b>{got}/{need}</b></button>
-        <button className="tab" aria-expanded={panel === 'cart'} onClick={() => open(panel === 'cart' ? null : 'cart')}>Giỏ <b>{units}</b></button>
+        <button className="tab basketTab" aria-expanded={panel === 'cart'} onClick={() => open(panel === 'cart' ? null : 'cart')}>Giỏ <b>{units}</b></button>
         {rule==='limited'&&here==='quay'&&!shop.paid&&units>stored&&got<need&&<button onClick={()=>buy({kind:'stash'})}>Gửi hàng</button>}
         {shop.paid?<b>Đã chốt · {score} điểm</b>:here === 'quay' ? <button className="go pay" disabled={s.paying || !!m.result} onClick={() => {
           if((rule==='recipe'||rule==='voucher')&&got===need&&units===need){setSteps([]);showCheckout(true);return}
@@ -267,7 +292,7 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
         </form>
       </Dialog>}
       {sheet === 'howto' && <Dialog title="Đi chợ cùng Mochi" onClose={() => setSheet(null)}><ol className="tips">
-        <li>{shoppingRules[rule].text}</li><li>Chạm danh sách để xem giá. Chọn biển khu trên bản đồ để đi, tới nơi mới đổi hướng. Tới quầy thì hàng tự mở.</li><li>Kéo để xoay chợ, hai ngón để dời và phóng.</li><li>Chạm món trên quầy hoặc trên thẻ để lấy một đơn vị, bấm − để trả lại.</li><li>Nhìn kỹ tên và quy cách: cùng là sữa dâu nhưng 180 ml khác 250 ml.</li><li>{selecting?'Được phép dư tiền. Bé mua đúng các món đã chốt.':v?'Giá thực trả được ghi trong giỏ.':'Ví vừa đủ cho đúng danh sách.'} Về quầy để thanh toán.</li><li>{scored?'Mua đúng được 200 điểm. Mỗi bước trừ 1, mỗi lần trả trừ 5. '+(selecting?'Mỗi sao cộng 10. ':'')+'Cả phòng có 5 phút, ai nhiều điểm nhất thắng. Bằng điểm cùng hạng.':'Hóa đơn đúng đầu tiên tới máy chủ là thắng.'} Đồng hồ vẫn chạy khi bé đọc bảng này.</li></ol></Dialog>}
+        <li>{shoppingRules[rule].text}</li><li>Chạm danh sách để xem giá. Chọn biển khu trên bản đồ để đi, tới nơi mới đổi hướng. Tới quầy thì hàng tự mở.</li><li>Kéo để xoay chợ, hai ngón để dời và phóng.</li><li>Chạm món hoặc kéo hình sản phẩm vào giỏ. Vuốt phần tên để xem thêm món. Bấm − để trả lại.</li><li>Nhìn kỹ tên và quy cách: cùng là sữa dâu nhưng 180 ml khác 250 ml.</li><li>{selecting?'Được phép dư tiền. Bé mua đúng các món đã chốt.':v?'Giá thực trả được ghi trong giỏ.':'Ví vừa đủ cho đúng danh sách.'} Về quầy để thanh toán.</li><li>{scored?'Mua đúng được 200 điểm. Mỗi bước trừ 1, mỗi lần trả trừ 5. '+(selecting?'Mỗi sao cộng 10. ':'')+'Cả phòng có 5 phút, ai nhiều điểm nhất thắng. Bằng điểm cùng hạng.':'Hóa đơn đúng đầu tiên tới máy chủ là thắng.'} Đồng hồ vẫn chạy khi bé đọc bảng này.</li></ol></Dialog>}
       {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bé có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bé không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
       {sheet === 'stats' && <Stats net={net} stage={stage} resp={resp} light={light} onLight={setLight} info={`đi chợ, ${m.progress.length} người, ${fair.zones.length * fair.shelves[fair.zones[0]]!.length} mặt hàng`} onClose={() => setSheet(null)} />}
     </main>

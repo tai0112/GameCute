@@ -1,0 +1,447 @@
+.gameFilters,
+.pairActions,
+.runway {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+}
+.gameFilters {
+  margin-block: 10px;
+  justify-content: flex-start;
+}
+.gameFilters button {
+  font: inherit;
+  font-weight: 800;
+  color: #713457;
+  min-height: 44px;
+  background: #fff9f5;
+  border: 1px solid #e9bdce;
+  padding: 7px 13px;
+  border-radius: 24px;
+}
+.gameFilters button[aria-pressed='true'] {
+  background: #873d66;
+  color: white;
+}
+.lobby .gameModes {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  max-height: min(45dvh, 460px);
+  overflow: auto;
+  padding: 5px;
+  scroll-padding: 6px;
+}
+.lobby .gameModes button {
+  position: relative;
+  border-radius: 18px;
+  padding: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.lobby .gameModes button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #a53f70;
+  background: #ffe6ef;
+  color: #842951;
+}
+.lobby .gameModes small {
+  display: block;
+  margin-top: 5px;
+  font-size: 13px;
+}
+.parlour:has(.pairBoard) .shopScroll {
+  background:
+    radial-gradient(circle at 18% 18%, #fff8df, transparent 45%),
+    radial-gradient(circle at 80% 76%, #eadcff, transparent 53%), #ffe3ed;
+}
+.pairBoard {
+  --berry: #913562;
+  --tint: #ffdfec;
+  width: min(100%, 840px);
+  margin: auto;
+  background: #fffaf4;
+  border: 4px solid #fff;
+  border-radius: 30px;
+  padding: clamp(10px, 2vw, 24px);
+  text-align: center;
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  box-shadow:
+    0 16px 42px #68314c1c,
+    0 5px #d9a78555;
+  overflow-wrap: anywhere;
+}
+.pairBoard:is([data-kind='farm'], [data-kind='fruit'], [data-kind='move']) {
+  --tint: #d7f4e6;
+  --berry: #246153;
+}
+.pairBoard:is([data-kind='draw'], [data-kind='secret'], [data-kind='hide'], [data-kind='cats']) {
+  --tint: #eae2ff;
+  --berry: #68459d;
+}
+.pairHead small {
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  font-weight: 900;
+  color: var(--berry);
+}
+.pairHead h2 {
+  font-size: clamp(21px, 3vw, 32px);
+  line-height: 1.35;
+  margin: 5px 0;
+  color: var(--berry);
+}
+.pairHead p {
+  margin: 7px 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.pairHead strong {
+  display: block;
+  background: var(--tint);
+  padding: 12px;
+  border-radius: 16px;
+  color: var(--berry);
+  margin-top: 14px;
+}
+.pairPlay {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  justify-items: center;
+}
+.pairGrid,
+.cabinet {
+  display: grid;
+  width: 100%;
+  gap: 7px;
+}
+.studio .pairPlay button {
+  border: 1px solid #eed3db;
+  border-radius: 15px;
+  min-width: 44px;
+  min-height: 46px;
+  white-space: normal;
+  background: white;
+  box-shadow: 0 3px #efd3d9;
+  padding: 6px;
+  line-height: 1.3;
+  touch-action: manipulation;
+  transition:
+    transform 0.12s,
+    background 0.15s;
+}
+.studio .pairPlay button:active {
+  transform: scale(0.95);
+}
+.studio .pairPlay button[aria-pressed='true'] {
+  background: var(--tint);
+  outline: 2px solid var(--berry);
+}
+.studio .pairPlay .go {
+  background: var(--berry);
+  color: white;
+  min-width: 70%;
+  font-size: 17px;
+}
+.studio .pairGrid button {
+  min-height: clamp(48px, 8dvh, 83px);
+  font-size: clamp(20px, 4vw, 31px);
+  padding: 3px;
+  white-space: pre-line;
+}
+.pairGrid button span {
+  display: block;
+  animation: pairPop 0.19s ease-out;
+}
+@keyframes pairPop {
+  from {
+    transform: translateY(-4px) scale(0.9);
+  }
+}
+.studio .pairGrid button:disabled {
+  opacity: 1;
+  background: var(--tint);
+  box-shadow: none;
+  color: #694963;
+}
+.studio
+  .pairBoard:is([data-kind='hotel'], [data-kind='farm'], [data-kind='kitchen'], [data-kind='draw'])
+  .pairGrid
+  button {
+  font-size: 14px;
+}
+.pairBoard:is([data-kind='hotel'], [data-kind='farm']) .pairGrid button span::first-line {
+  font-size: 30px;
+}
+.studio .pairActions button {
+  font-size: 20px;
+  padding-inline: 10px;
+}
+.sketch {
+  display: block;
+  width: min(100%, 32dvh, 300px);
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 0 0 2px var(--tint);
+  user-select: none;
+}
+.cabinet {
+  position: relative;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  background: linear-gradient(#d8f7ff, #ffe0ed);
+  border: 7px solid #ffaacc;
+  box-shadow:
+    inset 0 -8px #f2b7dd,
+    0 5px #c7789d;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.cabinet span {
+  display: grid;
+  place-items: center;
+  font-size: clamp(24px, 5vw, 40px);
+  aspect-ratio: 1;
+}
+.cabinet i {
+  position: absolute;
+  width: 25%;
+  height: 33.333%;
+  top: 0;
+  left: 0;
+  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
+  border: 4px solid var(--berry);
+  background: #ffffff33;
+  border-radius: 16px;
+  transition: transform 0.09s ease-out;
+}
+.runway {
+  background: linear-gradient(#efe4ff, #ffd9e8);
+  border-radius: 20px;
+  width: 100%;
+}
+.runway svg {
+  display: block;
+  max-width: 115px;
+  margin: auto;
+}
+@media (min-width: 680px), (min-aspect-ratio: 3/2) and (min-width: 520px) {
+  .pairBoard {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+}
+@media (max-width: 420px), (max-height: 450px) {
+  .parlour .shopScroll {
+    padding: 6px;
+  }
+  .pairBoard {
+    gap: 6px;
+    border-radius: 20px;
+  }
+  .pairHead p {
+    font-size: 13px;
+    margin: 3px;
+  }
+  .pairHead strong {
+    padding: 7px;
+    margin-top: 5px;
+  }
+  .pairGrid {
+    gap: 5px;
+  }
+  .lobby .gameModes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lobby .gameModes button {
+    padding: 8px;
+  }
+  .pairHead h2 {
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pairGrid button span {
+    animation: none;
+  }
+  .studio .pairPlay button {
+    transition: none;
+  }
+}
+.calm .pairGrid button span {
+  animation: none;
+}
+.cottage {
+  margin-top: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cottage summary {
+  min-height: 44px;
+  background: #f4eafa;
+  border-radius: 15px;
+  padding: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cottageGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: linear-gradient(#fff2d8 50%, #ffdfed 50%);
+  border: 5px solid #edc6ad;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 10px auto;
+}
+.cottage button {
+  font: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  background: white;
+  border: 1px solid #e7bdce;
+  border-radius: 12px;
+  color: #723356;
+  overflow-wrap: anywhere;
+}
+.cottage button[aria-pressed='true'] {
+  background: #ffdeeb;
+  border-color: #a4426c;
+}
+.cottageGrid button {
+  font-size: 32px;
+  background: transparent;
+  border: 0;
+  border-bottom: 5px solid #edc6ad;
+  border-radius: 0;
+}
+.cottage .pairActions {
+  margin: 8px 0;
+}
+.cabinet canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#e4f8ff, #ffe5ee);
+}
+.cabinet + .pairActions {
+  width: 100%;
+}
+.ticketSteps {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 5px 10px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.ticketSteps progress {
+  width: min(100%, 280px);
+  height: 10px;
+  accent-color: #9660ae;
+}
+.ticketSteps :is(.stems, .belt) {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.belt {
+  background: #51435d;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 12px;
+}
+.belt span:first-child {
+  background: #fff0dc;
+  color: #634058;
+  border-radius: 8px;
+  padding-inline: 7px;
+}
+.icingPad {
+  display: block;
+  width: min(220px, 100%);
+  touch-action: none;
+  margin: auto;
+}
+.giftFold {
+  transition: transform 0.2s;
+}
+.market .bagGhost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 12;
+  background: white;
+  color: #723751;
+  font-weight: 800;
+  box-shadow: 0 3px 12px #60345640;
+  padding: 8px 10px;
+  border-radius: 15px;
+  pointer-events: none;
+}
+.market .dropBasket {
+  display: none;
+}
+.market:has(.bagGhost:not([hidden])) :is(.basketTab, .basket) {
+  outline: 3px dashed #298066;
+  background: #dff9ee;
+}
+.market:has(.bagGhost:not([hidden])) .dropBasket {
+  display: block;
+  font-weight: bold;
+}
+.studio.market .pickup .unitPrice {
+  background: transparent;
+  color: #71566b;
+  font-size: 11.5px;
+  padding: 0;
+}
+.studio.market .pickup {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (min-width: 560px) and (max-width: 1100px) and (min-aspect-ratio: 1/1) {
+  .studio.market .pickup {
+    touch-action: pan-x;
+  }
+}
+.pairBoard[data-kind='hotel'] .pairGrid svg {
+  width: min(100%, 88px);
+  height: clamp(48px, 10dvh, 80px);
+  display: block;
+  margin: auto;
+}
+.studio .pairBoard[data-kind='hotel'] button:enabled {
+  border: 2px solid #dd789f;
+  background: linear-gradient(#fffdf5, #fff0ef);
+}
+.studio .pairBoard[data-kind='hotel'] button:disabled {
+  background: #eee9f0;
+  color: #69536a;
+}
+.studio .pairBoard[data-kind='hotel'] .pairGrid button span::first-line {
+  font-size: 14px;
+}
+.studio.net.parlour header > button:first-child {
+  font-size: 14px;
+  padding-inline: 8px;
+  line-height: 1.2;
+}
+.studio.market .pickup .dragProduct {
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+  min-height: 44px;
+  min-width: 44px;
+}
+.studio .pairBoard[data-kind='budget'] .pairGrid button {
+  font-size: 17px;
+}
+.studio .pairBoard[data-kind='budget'] .pairGrid button span::first-line {
+  font-size: 24px;
+}

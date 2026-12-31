@@ -1,3 +1,4 @@
+import {decor,isDuo,startPair,pairView,playPair,advancePair,type Pair} from '../shared/duo'
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import {
   BADGES, BLITZ_LIMIT, COUNTDOWN, EMPTY_LIMIT, HOLD, IDLE_LIMIT, isRace, following, levelsOf, LOAD_LIMIT, MODES, SIZES, NAME_MAX, RACE_LIMIT, RACE_TAIL, SEATS, TICK,
@@ -18,6 +19,7 @@ interface Shop { mission?:Mission; distance?:number; returns?:number; plan?:Fair
 import { isShop, validOrder } from '../shared/shops'
 interface Player { lastPick?:number; lastPay?:number; servedAt?: number; table: Table; round: number; /** Điểm các kệ đã chốt. */ bank: number; tick: number | null; seen: Map<string, OpAck>; shop: Shop | null }
 interface Match {
+  pair?:Pair
   id: string; config: Config; level: number; levels: number[]
   start: number | null; end: number | null
   shared: Table | null; fair: Fair | null; players: Map<number, Player>; result: Result | null; loadBy: number
@@ -50,13 +52,27 @@ export class Room {
   private records = new Map<string, { value: number; text: string }>()
   private dirty = false
   private progressAt = 0
+  private cottage:number[]=[]
+  private present:number[]=[]
+  private crops:number[]=[]
+  furnish(seat:number,v:number[]){
+    if(this.phase!=='lobby'||!this.online.some(x=>x.seat===seat)||!Array.isArray(v)||!v.every(Number.isInteger))return
+    const valid=(k:number)=>k>=0&&k<decor.length
+    if(v.length===6&&seat===this.host&&v.every(valid))this.cottage=v.slice()
+    else if(v.length===2&&v[0]===6&&valid(v[1]))this.present=[seat,v[1],(this.present[2]??0)+1]
+    else if(v.length===2&&v[0]>=0&&v[0]<6&&valid(v[1])){
+      if(!this.cottage.length)this.cottage=[0,1,2,2,1,0]
+      this.cottage[v[0]]=v[1]
+    }else return
+    this.changed()
+  }
   private lastFair: Fair | null = null
 
   constructor(readonly code: string, private wire: Wire, now: number) { this.emptyAt = now; this.active = now }
 
   view(): RoomView {
     return {
-      code: this.code, phase: this.phase, config: this.config, host: this.host, notice: this.notice,
+      cottage:this.cottage.slice(),present:this.present.slice(),code: this.code, phase: this.phase, config: this.config, host: this.host, notice: this.notice,
       seats: this.seats.map((s) => ({ seat: s.seat, name: s.name, badge: s.badge, online: s.offAt === null, ready: s.ready, next: s.next, loaded: s.loaded, left: s.left, look: s.look })),
     }
   }
@@ -67,6 +83,7 @@ export class Room {
     const t = m.shared ?? p?.table
     if (!t) return null
     return {
+      ...(m.pair?{pair:pairView(m.pair,[...m.players.keys()].indexOf(seat))}:{}),
       id: m.id, mode: m.config.mode, size: m.config.size, level: t.level, round: p?.round ?? 0, start: m.start, end: m.end,
       rev: t.rev, board: t.board, owners: t.owners, progress: this.progress(), result: m.result,
       shop: m.fair && p?.shop ? { fair: p.shop.plan ? {...m.fair,list:p.shop.plan} : m.fair, ...p.shop } : null,
@@ -169,7 +186,7 @@ export class Room {
     else if (this.phase === 'loading' && this.match && this.online.length >= 2 && this.here.every((s) => s.loaded && s.offAt === null)) {
       const m = this.match
       m.start = now + COUNTDOWN
-      m.end = isShop(m.config.mode) ? 90000 : { race: RACE_LIMIT, market: MARKET_LIMIT, blitz: BLITZ_LIMIT, coop: null, free: null }[m.config.mode]
+      m.end = m.pair ? (m.config.mode==='cup'?45000*m.pair.series.length:120000) : isShop(m.config.mode) ? 90000 : { race: RACE_LIMIT, market: MARKET_LIMIT, blitz: BLITZ_LIMIT, coop: null, free: null }[m.config.mode]
       if (m.fair && m.config.rule === 'rush') m.end = Math.min(180, 70 + 5 * m.fair.list.reduce((n, l) => n + l.qty, 0)) * 1000
       if (m.end !== null) m.end += m.start
       this.phase = 'countdown'
@@ -179,6 +196,7 @@ export class Room {
   private begin(now: number) {
     this.purge()
     const { mode, size, level } = this.config
+    if(isDuo(mode)&&this.seats.length!==2){this.toLobby('Trò này cần đúng hai bé.');return}
     if(this.config.rule==='team' && this.seats.length===3){this.toLobby('Đấu đội cần 4 bé hoặc 2 bé đấu đơn.');return}
     const pool = levelsOf(mode, size)
     // Bốc thăm chỉ lấy màn thường; màn nâng cao thì chủ phòng phải tự chọn.
@@ -199,9 +217,11 @@ export class Room {
     const shared = race ? null : newTable(first, size)
     const table = () => (isShop(mode) ? {level:first,board:[],owners:[],rev:0} : market ? { level: 0, board: [], owners: [], rev: 0 } : newTable(first, size))
     this.match = {
+      pair:isDuo(mode)?startPair(mode,first,randomInt(1000000)):undefined,
       id: randomBytes(6).toString('hex'), config: { ...this.config }, level: first, levels, start: null, end: null, shared, fair, result: null, loadBy: now + LOAD_LIMIT,
       players: new Map(this.seats.map((s) => [s.seat, { table: shared ?? table(), round: 0, bank: 0, tick: null, seen: new Map(), shop: market ? { cart: {}, trip: standAt('cua', now), rev: 0, paid: false } : null }])),
     }
+    if(mode==='farm'&&this.crops.length)this.match.pair!.boards[0]=this.crops.slice()
     const rule=this.config.rule
     if(fair && challenge(rule)){
       let index=0
@@ -266,7 +286,15 @@ export class Room {
     if (p.tick !== null) return fail('late')
     if (this.phase === 'countdown') { this.phase = 'playing'; this.changed() }
     let ack: OpAck
-    if (isShop(m.config.mode)) {
+    if(m.pair){
+      const d=m.pair
+      if(o.act.kind!=='serve'||!playPair(d,[...m.players.keys()].indexOf(seat),o.act.answer,now-m.start))return fail('bad')
+      if(m.config.mode==='farm')this.crops=d.boards[0].slice()
+      if(d.series.length===1) [...m.players.values()].forEach((q,i)=>q.bank=d.scores[i])
+      this.active=now
+      ack={ok:true,rev:0}
+      this.sendMatch()
+    }else if (isShop(m.config.mode) && !isDuo(m.config.mode)) {
       if (o.act.kind !== 'serve' || !validOrder(m.config.mode,m.id,m.level,p.round,o.act.answer)) return fail('bad')
       if (now - (p.servedAt ?? m.start) < 450) return fail('busy')
       p.servedAt = now
@@ -435,7 +463,13 @@ export class Room {
     if (!m || m.result || m.start === null) return
     const playing = this.here.map((s) => m.players.get(s.seat)).filter((p) => p !== undefined)
     const timeUp = m.end !== null && now >= m.end
-    if (timeUp || (strategic(m.config.rule) && playing.every(p=>p.tick!==null)) || (m.config.mode !== 'free' && m.config.mode !== 'market' && playing.every((p) => p.tick !== null))) this.end(now)
+    const d=m.pair
+    if(d && d.series.length>1 && now-m.start >= (d.stage+1)*45000){
+      do {advancePair(d)} while(d.history.length<d.series.length && now-m.start >= (d.stage+1)*45000)
+      ;[...m.players.values()].forEach((p,i)=>p.bank=d.stars[i])
+      this.sendMatch()
+    }
+    if (d?.finish || timeUp || (strategic(m.config.rule) && playing.every(p=>p.tick!==null)) || (m.config.mode !== 'free' && m.config.mode !== 'market' && playing.every((p) => p.tick !== null))) this.end(now)
   }
   finish(seat: number, now: number) {
     const m = this.match

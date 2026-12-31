@@ -1,3 +1,4 @@
+import {duo,isDuo,together,decor,prize} from '../../shared/duo'
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { isShop, shift } from '../../shared/shops'
 import { spent, saving, subtotal, strategic, fairOf, audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
@@ -71,7 +72,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
   const first = r.ranks.filter((x) => x.rank === 1)
   const [hide, setHide] = useState(false)
   const teamWinners = new Set(first.map(x=>s.match!.progress.findIndex(p=>p.seat===x.seat)%2))
-  const title = room.config.rule==='team' && first.length ? teamWinners.size===2?'Hai đội hòa nhau!':teamWinners.has(0)?'🍓 Đội Dâu thắng!':'🌸 Đội Hoa thắng!' : isShop(r.mode) && !r.won ? 'Hết giờ, chưa có đơn đúng' : !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
+  const title = isDuo(r.mode)&&!r.won?'Hết giờ, mình thử lại nhé!':isDuo(r.mode)&&together(r.mode)?'Hai bé phối hợp thật ăn ý!':room.config.rule==='team' && first.length ? teamWinners.size===2?'Hai đội hòa nhau!':teamWinners.has(0)?'🍓 Đội Dâu thắng!':'🌸 Đội Hoa thắng!' : isShop(r.mode) && !r.won ? 'Hết giờ, chưa có đơn đúng' : !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
   const next = following(r, room.config.size)
   const players = room.seats.filter(x => !x.left)
   const votes = players.filter(x => x.next)
@@ -80,9 +81,11 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
   return (
     <div className="results" role="dialog" aria-label="Kết quả"><div className="card">
       <h2>{title}</h2>
+      {r.won&&(first.some(x=>x.seat===s.seat)||!race)&&<p>Quà nhà chung · {decor[prize(r.mode)]} Mở Nhà chung trong phòng chờ để trang trí.</p>}
+      {s.match?.pair?.history.map(([a,b],k)=><p key={k}>{duo[s.match!.pair!.series[k]].name} · {a} — {b}</p>)}
       {next && <div className="nextRound">
         <Btn kind="main" pressed={!!me?.next} disabled={s.link !== 'on'} label={me?.next ? 'Đã chọn · Bấm để hủy' : next <= r.level ? 'Chơi từ màn đầu' : 'Màn tiếp theo'} onClick={() => net.nextLevel(s.match!.id, !me?.next)} />
-        <strong>Màn {next} · {isShop(r.mode) ? shift(next) : r.mode === 'market' ? fairOf(next).title : puzzle(next).title}</strong>
+        <strong>Màn {next} · {isDuo(r.mode)?r.mode==='cup'?2*next+1+' vòng':duo[r.mode].name:isShop(r.mode) ? shift(next) : r.mode === 'market' ? fairOf(next).title : puzzle(next).title}</strong>
         <small>{votes.length}/{players.length} bé chọn màn này · Cả nhóm chọn cùng màn để bắt đầu.</small>
       </div>}
       {r.mode === 'coop' && <p>{s.match!.level ? `Màn ${s.match!.level} · ${puzzle(s.match!.level).title} · ` : ''}{clock(r.time, true)}</p>}
@@ -100,7 +103,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
       <p role="status">{room.seats.filter((x) => !x.left).length < 2 ? 'Cần thêm một bé để chơi lại.' : me?.ready || me?.next ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : ''}</p>
       <div className="row end">
         <Btn label="Về sảnh" onClick={onQuit} />
-        <Btn label={isShop(r.mode) ? 'Xem quầy' : r.mode === 'market' ? 'Xem chợ' : 'Xem tủ'} onClick={() => setHide(true)} />
+        <Btn label={isDuo(r.mode)?'Xem lại':isShop(r.mode) ? 'Xem quầy' : r.mode === 'market' ? 'Xem chợ' : 'Xem tủ'} onClick={() => setHide(true)} />
         {host && <Btn label="Đổi màn" onClick={net.lobby} />}
         <Btn kind={next ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã chọn chơi lại' : 'Chơi lại'} onClick={() => net.ready(!me?.ready)} />
       </div>

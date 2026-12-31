@@ -1,3 +1,6 @@
+import {Cottage,useJournal} from "./Cottage"
+import './duo.css'
+import {isDuo,duo,together} from '../../shared/duo'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import qrcode from 'qrcode-generator'
 import { shoppingRules, type ShoppingRule, BADGES, COLORS, dataVersion, isRace, levelsOf, MODES, NAME_MAX, SEATS, type Badge, type Mode } from '../../shared/protocol'
@@ -140,6 +143,7 @@ function Session({ code, base }: { code: string; base: Base }) {
   }, [net])
   const s = useSyncExternalStore(net.subscribe, net.get)
   const [waiting, wait] = useState(''), [ask, confirmStop] = useState(false)
+  useJournal(s)
   const inside = s.room?.code
   useEffect(() => { if (inside && inside !== code) history.replaceState(null, '', `#/phong/${inside}`) }, [inside, code])
   const quit = () => { net.leave(); history.replaceState(null, '', '#/choi-chung'); dispatchEvent(new HashChangeEvent('hashchange')) }
@@ -212,6 +216,9 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
   const current=c.rule??'classic'
   const [category,chooseGroup]=useState(0)
   useEffect(()=>{chooseGroup(Math.max(0,aisles.findIndex(g=>g.rules.includes(current))))},[current,c.mode])
+  const [filter,choose]=useState('all')
+  const duoMode=isDuo(c.mode)
+  const wrongSize=duoMode&&room.seats.length!==2
   const uneven=c.rule==='team'&&room.seats.length===3
   const waiting = room.seats.filter((x) => !x.ready)
   return (
@@ -234,11 +241,14 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
             })}
           </ul>
           <LookPicker onPick={net.look} />
+          <Cottage s={s} net={net}/>
         </section>
         <section className="card">
           <h2>Cách chơi</h2>
           {!host && <p>Chủ phòng chọn cách chơi.</p>}
-          <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
+          <div className="gameFilters">{[['all','Tất cả'],['coop','Chơi đôi'],['vs','Đấu đôi'],['shop','Cửa hàng'],['base','Kệ & chợ']].map(([k,n])=><button aria-pressed={filter===k} key={k} onClick={()=>choose(k)}>{n}</button>)}</div>
+          <p>Đang chọn · <b>{MODES[c.mode].name}</b></p>
+          <div className="modes gameModes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).filter(m=>filter==='all'||filter===(isDuo(m)?together(m)?'coop':'vs':isShop(m)?'shop':'base')).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{isDuo(m)&&duo[m].icon+' '}{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
           {c.mode === 'market' && <div className="rulePicker">
             <h3>Luật đi chợ · {shoppingRules[current].name}</h3>
             <div className="ruleTabs">{aisles.map((g,i)=><button key={g.name} type="button" aria-pressed={category===i} onClick={()=>chooseGroup(i)}>{g.name} <small>{g.rules.length}</small></button>)}</div>
@@ -249,15 +259,15 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           </div>}
           <div className="picks">
             {!isShop(c.mode) && c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
-            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{isShop(c.mode) ? levelsOf(c.mode,c.size).map(n=><option key={n} value={n}>Màn {n} · {shift(n)}</option>) : c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}{['recipe','meal','weigh','plan'].includes(current)?'':', '+tierOf(n).lines+' dòng'}</option>)
+            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{isShop(c.mode) ? levelsOf(c.mode,c.size).map(n=><option key={n} value={n}>{c.mode==='cup'?(n*2+1)+' vòng':'Màn '+n+(duoMode?'':' · '+shift(n))}</option>) : c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}{['recipe','meal','weigh','plan'].includes(current)?'':', '+tierOf(n).lines+' dòng'}</option>)
               : CHAPTERS.map((ch) => { const l = levelsOf(c.mode, c.size).filter((n) => n >= ch.from && n <= ch.to); return l.length > 0 && <optgroup key={ch.from} label={ch.tier === 'dau' ? ch.name : `${ch.name} · ${TIER_NAMES[ch.tier]}`}>{l.map((n) => <option key={n} value={n}>Màn {n} · {about(n).title} · {about(n).cells} món</option>)}</optgroup> })}</select></label>}
           </div>
-          {isShop(c.mode) ? <p>Cả phòng nhận cùng chuỗi đơn trong 90 giây. Mỗi đơn đúng được 1 điểm. Nhiều điểm nhất sẽ thắng!</p> : c.mode === 'market' ? <p>{shoppingRules[c.rule??'classic'].text} Bé tự chọn gian hàng trên bản đồ.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
+          {duoMode?<p>{c.mode==='cup'?'Cúp hai người · 45 giây mỗi vòng':'Hai người · 2 phút · '+MODES[c.mode].text}</p>:isShop(c.mode) ? <p>Cả phòng nhận cùng chuỗi đơn trong 90 giây. Mỗi đơn đúng được 1 điểm. Nhiều điểm nhất sẽ thắng!</p> : c.mode === 'market' ? <p>{shoppingRules[c.rule??'classic'].text} Bé tự chọn gian hàng trên bản đồ.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
         </section>
       </div>
       <div className="readybar">
-        <p role="status">{uneven?'Cần bé thứ 4 để chia đều hai đội.':room.seats.length < 2 ? 'Cần ít nhất hai bé để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
-        <Btn kind={me?.ready ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} disabled={uneven || s.link !== 'on'} onClick={() => net.ready(!me?.ready)} />
+        <p role="status">{wrongSize?'Trò này cần đúng 2 bé.':uneven?'Cần bé thứ 4 để chia đều hai đội.':room.seats.length < 2 ? 'Cần ít nhất hai bé để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
+        <Btn kind={me?.ready ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} disabled={wrongSize || uneven || s.link !== 'on'} onClick={() => net.ready(!me?.ready)} />
       </div>
     </main>
   )

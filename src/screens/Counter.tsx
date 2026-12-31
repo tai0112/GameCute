@@ -1,3 +1,5 @@
+import {isDuo} from '../../shared/duo'
+import {DuoBoard} from './Duo'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { isShop, notes, order, shops, validOrder, type ShopMode } from '../../shared/shops'
 import type { Net, NetState } from '../net/client'
@@ -33,10 +35,10 @@ export function Counter({net,s,onRest,onQuit}:{net:Net;s:NetState;onRest:()=>voi
   useBeat(100,room.phase==='countdown')
   if(!isShop(m.mode)) return null
   return <main className="studio net parlour" data-shop={m.mode}>
-    <header><button onClick={onRest}>Về phòng</button><ViewSwitch/><Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
+    <header><button onClick={onRest}>Về phòng</button>{!m.pair&&<ViewSwitch/>}<Rivals s={s}/><Timer net={net} start={m.start} end={m.end} done={m.result?.time??null}/></header>
     <div className="shopScroll">
       {m.start!==null && net.now()>=m.start &&
-        <Ticket mode={m.mode} net={net} s={s}/>}
+        (isDuo(m.mode)?m.pair&&<DuoBoard key={m.pair.stage} net={net} s={s}/>:<Ticket mode={m.mode} net={net} s={s}/>)}
     </div>
     {m.start===null && <div className="count3">Đang mở tiệm…</div>}
     {m.start!==null && !m.result && <Countdown net={net} start={m.start} go="Mở tiệm!"/>}
@@ -85,6 +87,8 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
   const [ticket,change]=useState(round)
   if(ticket!==round){change(round);set([]);say('');bake(false);hide(false);shake(0)}
   const echo=mode==='echo', bloom=mode==='bloom', till=mode==='till', tea=mode==='tea'
+  const [icing,pipe]=useState<number[][]>([])
+  useEffect(()=>pipe([]),[round])
   const oven=mode==='cake' && a.length===1 && !baked
   const mixing=tea || mode==='parcel'
   const scanned=a.length>=o.items.length
@@ -94,7 +98,7 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
   const prompt=till?scanned?'Chọn tiền thừa · mỗi nút tính theo nghìn đồng':'Chạm máy quét theo từng dòng trên phiếu':echo?hidden?'Chạm lại dãy hình từ trái sang phải':'Nhớ dãy hình trước khi tự che nhé':bloom?'Chọn đủ số hoa trên phiếu':oven?'Canh lò nướng':full?'Kiểm tra đơn trước khi giao':(tea?['Chọn vị trà','Chọn lượng đường','Chọn đá','Thêm topping','Chọn vị bổ sung']:mode==='cake'?['Chọn bột','Phủ kem','Trang trí','Thêm hình đường']:['Chọn quà','Chọn giấy','Cài nơ','Gắn thiệp'])[a.length]
   const cash=a.slice(o.items.length).reduce((n,v)=>n+Number(v),0)
   useEffect(()=>{if(round>0)play('win')},[round])
-  const reset=()=>{set([]);say('');shake(0);bake(false);hide(false)}
+  const reset=()=>{pipe([]);set([]);say('');shake(0);bake(false);hide(false)}
   const add=(v:string)=>{set([...a,v]);say('');play('place')}
   const submit=()=>{
     if(!validOrder(mode,id,level,round,a)){
@@ -127,6 +131,15 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
       {till&&!scanned&&<div className="scanProduct" key={a.length}>{o.items[a.length].icon} × {o.items[a.length].qty}</div>}
       <div className="picked">{till?scanned?'Đã trả '+(cash*1000).toLocaleString('vi-VN')+'đ':'Đã quét '+a.length+'/'+o.items.length:a.join(' · ')||'✦'}</div>
     </div>
+    <div className="ticketSteps">
+      <progress max={till?o.items.length:echo||bloom?o.pattern.length:o.recipe.length} value={till?Math.min(a.length,o.items.length):a.length} aria-label="Tiến độ đơn"/>
+      {till&&!scanned&&<div className="belt">{o.items.slice(a.length).map(v=><span key={v.icon}>{v.icon} ×{v.qty}</span>)}</div>}
+      {bloom&&<div className="stems">{o.choices.map(f=>{const left=o.pattern.filter(x=>x===f).length-a.filter(x=>x===f).length;return left!==0&&<span key={f}>{f} {left>0?'còn '+left:'dư '+(-left)}</span>})}</div>}
+      {echo&&hidden&&<span>Đã nhớ {a.length}/{o.pattern.length} hình</span>}
+      {tea&&<span>🧋 {Math.round(a.length/o.recipe.length*100)}% · {mix}/3 lần lắc</span>}
+      {mode==='cake'&&baked&&<div>Vuốt để bắt kem tuỳ thích<svg viewBox="0 0 220 68" className="icingPad" onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){const r=e.currentTarget.getBoundingClientRect();pipe(old=>[...old.slice(-120),[(e.clientX-r.left)*220/r.width,(e.clientY-r.top)*68/r.height]])}}}><rect x="4" y="5" width="212" height="58" rx="29" fill="#f6c48c"/>{icing.map(([x,y],k)=><circle key={k} cx={x} cy={y} r="8" fill="#fff6f3" stroke="#f7c8da"/>)}</svg></div>}
+      {mode==='parcel'&&full&&<div className="giftFold" style={{transform:'rotate('+((3-mix)*-4)+'deg)'}}>{['📦 Gấp giấy','💌 Gài thiệp','🎀 Thắt nơ','🎁 Xong rồi'][mix]}</div>}
+    </div>
     <fieldset disabled={!!s.match?.result||!!s.pending.length||s.link!=='on'}>
       <b role="status">{s.pending.length?'Đang giao đơn…':msg||prompt}</b>
       {oven?<Oven key={round} level={level} done={()=>{bake(true);play('place')}}/>:echo&&!hidden?<button className="go" onClick={()=>hide(true)}>Che mẫu</button>:
@@ -137,6 +150,7 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
        (!full||till)&&<div className="ingredients">{values.map(v=><button key={v} disabled={a.length>=64} onClick={()=>add(v)}>{till?scanned?v+'k':'Quét '+v:v}</button>)}</div>}
       <div className="ingredients">
         <button onClick={reset}>Làm lại</button>
+        {!till&&a.length>0&&<button onClick={()=>{if(a.length===1)bake(false);set(a.slice(0,-1));shake(0);say('')}}>Lùi một bước</button>}
         {till&&a.length>o.items.length&&<button onClick={()=>set(a.slice(0,-1))}>Bớt tờ cuối</button>}
         {ready&&<button className="go" onClick={submit}>{till?'Trả khách':bloom?'Bó hoa':echo?'Kiểm tra':'Giao đơn'} ✓</button>}
       </div>

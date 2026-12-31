@@ -3,9 +3,9 @@ import { grid, page as turnTo } from './tools'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { COSMETIC } from '../src/data/cosmetics'
 import { ZONES, type ZoneId } from '../shared/market'
-import { puzzle, type Mode } from '../shared/protocol'
+import { puzzle } from '../shared/protocol'
 
-const MODE: Record<Mode, RegExp> = { coop: /Chung một kệ/, free: /Trang trí tự do/, race: /Đua xếp kệ/, blitz: /Đua 90 giây/, market: /Đi chợ/ }
+const MODE = { coop: /Chung một kệ/, free: /Trang trí tự do/, race: /Đua xếp kệ/, blitz: /Đua 90 giây/, market: /Đi chợ/ }
 const SCREEN = { iphone: [390, 664], iphoneNgang: [750, 342], ipad: [820, 1106], ipadNgang: [1180, 746] } as const
 type Device = keyof typeof SCREEN
 const contexts: BrowserContext[] = [], errors: string[] = []
@@ -36,7 +36,7 @@ async function join(p: Page, code: string, name: string, base = '') {
   await p.getByRole('button', { name: 'Vào phòng' }).click()
   await expect(p.locator('.bigcode')).toHaveText(code)
 }
-async function start(pages: Page[], mode: Mode, { size = 1, level = 1 } = {}) {
+async function start(pages: Page[], mode: keyof typeof MODE, { size = 1, level = 1 } = {}) {
   await pages[0].getByRole('button', { name: MODE[mode] }).click()
   if (size > 1) await pages[0].getByLabel('Cỡ phòng').selectOption(String(size))
   if (mode !== 'free' && level !== 1) await pages[0].locator('.picks select').last().selectOption(String(level))
@@ -500,3 +500,45 @@ test('màn nâng cao trong phòng: hai máy một 2D một 3D cùng xếp màn 1
   await expect(b.locator('.sayline small')).toContainText(`${s.length}/${s.length}`); await check(a)
   for (const p of [a, b]) await expect(p.locator('.results')).toBeVisible({ timeout: 15_000 })
 })
+
+test('Chơi đôi',async({browser})=>{
+const a=await player(browser,'iphone','/#/choi-chung'),b=await player(browser,'ipadNgang','/#/choi-chung')
+await join(b,await create(a,'Nắng'),'Mây')
+await a.getByRole('button',{name:'Chơi đôi',exact:true}).click()
+await a.getByRole('button',{name:/Khách sạn mèo/}).click()
+await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Sẵn sàng',exact:true}).click()))
+await playing([a,b])
+for(const p of [a,b,a]){
+ const btn=p.locator('.pairGrid button').first()
+ await expect(btn).toBeEnabled()
+ await btn.tap()
+}
+await expect(a.locator('.pairHead')).toContainText('Điểm chung 1')
+for(const [width,height] of [[320,568],[390,844],[568,320],[1366,768]]){
+await a.setViewportSize({width,height})
+await a.waitForTimeout(120)
+expect(await a.locator('.pairBoard').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1)
+}
+})
+for(const mode of ['Gắp thú bông','Sàn diễn','Vẽ hình đoán ý','Giỏ hàng luân phiên']){
+test('Chơi đôi '+mode,async({browser})=>{
+ const a=await player(browser,'iphone','/#/choi-chung'),b=await player(browser,'ipadNgang','/#/choi-chung')
+ await join(b,await create(a,'Nắng'),'Mây')
+ await a.getByRole('button',{name:new RegExp(mode)}).click()
+ await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Sẵn sàng',exact:true}).click()))
+ await playing([a,b])
+ await expect(a.locator('.pairHead')).toBeVisible()
+ for(const p of [a,b]){
+  await p.setViewportSize({width:320,height:568})
+  expect(await p.locator('.pairBoard').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1)
+ }
+ if(mode==='Giỏ hàng luân phiên'){
+   await a.locator('.pairGrid button').first().tap()
+   await expect(b.locator('.pairGrid button').nth(1)).toBeEnabled()
+ }
+ if(mode==='Sàn diễn'){
+   await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Lên sàn diễn'}).tap()))
+   await expect(a.locator('.runway svg')).toHaveCount(2)
+ }
+})
+}

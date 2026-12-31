@@ -1,0 +1,407 @@
+import { Mochi } from '../art/Room'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { duo, costs, dist, fruit, pack, toys, words, outfits, themes, clawPos, row, together } from '../../shared/duo'
+import type { Net, NetState } from '../net/client'
+import { Princess } from '../art/Princess'
+import { readLook } from '../../shared/look'
+import { play } from '../ui/audio'
+import { useBeat } from './MatchParts'
+import './duo.css'
+
+const inks = ['#522c55', '#d53f69', '#267e8a', '#fc992e', '#8861d2']
+function Sketch({ lines, send, draw }: { lines: number[][]; send: (...v: number[]) => void; draw: boolean }) {
+  const [pen, color] = useState(0),
+    [draft, set] = useState<number[]>([])
+  const point = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [e.clientX - r.left, e.clientY - r.top].map((n) =>
+      Math.round(Math.max(0, Math.min(300, (300 * n) / r.width))),
+    )
+  }
+  return (
+    <>
+      <svg
+        className="sketch"
+        viewBox="0 0 300 300"
+        aria-label="Giấy vẽ"
+        style={{ touchAction: draw ? 'none' : 'auto' }}
+        onPointerDown={(e) => {
+          if (draw && e.isPrimary) {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            set(point(e))
+          }
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) set([...draft, ...point(e)])
+        }}
+        onPointerCancel={() => set([])}
+        onPointerUp={(e) => {
+          if (!draw || !draft.length) return
+          const pts = [...draft, ...point(e)],
+            n = pts.length / 2
+          const path = Array.from({ length: Math.min(30, n) }, (_, k) => {
+            const j = Math.round((k * (n - 1)) / (Math.min(30, n) - 1)) * 2
+            return pts.slice(j, j + 2)
+          }).flat()
+          send(pen, 0, ...path)
+          set([])
+        }}
+      >
+        {[...lines, [pen, ...draft]].map(([ink, ...p], k) => (
+          <polyline
+            key={k}
+            points={p.join(' ')}
+            fill="none"
+            stroke={inks[ink]}
+            strokeWidth="6"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
+      </svg>
+      {draw && (
+        <div className="pairActions">
+          {inks.map((c, k) => (
+            <button
+              key={c}
+              aria-label={'Màu ' + (k + 1)}
+              aria-pressed={pen === k}
+              onClick={() => color(k)}
+              style={{ color: c }}
+            >
+              ●
+            </button>
+          ))}
+          <button onClick={() => send(9)}>Xoá</button>
+          <button onClick={() => send(8)}>Đổi vai</button>
+        </div>
+      )}
+    </>
+  )
+}
+const clothes = [
+  ['a-nodau', 'a-mien', 'a-munho', 'a-hoa'],
+  ['d-dau', 'd-dahoi', 'd-tho', 'd-hoa'],
+  ['s-do', 's-tinh', 's-tho', 's-bup'],
+]
+function Model({ code }: { code: number }) {
+  const outfit = {
+    ...readLook(undefined),
+    head: clothes[0][code % 4],
+    dress: clothes[1][(code >> 2) & 3],
+    shoes: clothes[2][code >> 4],
+  }
+  return (
+    <svg viewBox="0 0 240 390" height="155">
+      <Princess outfit={outfit} />
+    </svg>
+  )
+}
+export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
+  const m = s.match!,
+    d = m.pair!,
+    g = d.series[d.stage],
+    i = d.me,
+    j = 1 - i,
+    a = d.boards[i],
+    b = d.boards[0],
+    turn = i === d.turn
+  const [vertical, rotate] = useState(false),
+    [look, dress] = useState(0),
+    [tip, tell] = useState('')
+  const last = useRef(0)
+  useBeat(200, d.series.length > 1)
+  const elapsed = () => net.now() - m.start!
+  useEffect(() => {
+    net.onRefused = () => tell('Thử lại nhé, bàn vừa thay đổi.')
+    return () => {
+      net.onRefused = () => {}
+    }
+  }, [net])
+  const send = (...v: number[]) => {
+    if (s.pending.length || m.result || s.link !== 'on') return
+    if (performance.now() - last.current < 215 && !together(g)) {
+      tell('Chậm một nhịp nhé')
+      return
+    }
+    last.current = performance.now()
+    tell('')
+    net.serve([d.rev, ...v].map(String))
+    play('tap')
+  }
+  const grid = (n: number, label: (k: number) => string, enabled: (k: number) => boolean = () => true, cols = 4) => (
+    <div className="pairGrid" style={{ gridTemplateColumns: 'repeat(' + cols + ',minmax(0,1fr))' }}>
+      {Array.from({ length: n }, (_, k) => (
+        <button
+          key={k}
+          aria-label={'Ô ' + (k + 1) + ' ' + label(k)}
+          disabled={!enabled(k)}
+          onClick={() => send(g === 'fruit' ? k % 4 : k, +vertical)}
+        >
+          <span key={label(k)}>
+            {g === 'hotel' ? (
+              <>
+                <svg viewBox="0 0 110 100" style={{ filter: 'hue-rotate(' + k * 47 + 'deg)' }} aria-hidden="true">
+                  <Mochi pose={b[k] === 2 ? 'sleep' : b[k] === 1 ? 'clap' : 'sit'} />
+                </svg>
+                {label(k).split('\n')[1]}
+              </>
+            ) : (
+              label(k)
+            )}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+  let hint = '',
+    board
+  if (g === 'hotel' || g === 'farm') {
+    const cat = g === 'hotel',
+      tasks = cat ? ['🥛 Cho ăn', '🪮 Chải lông', '🌙 Ru ngủ'] : ['🌱 Gieo hạt', '💧 Tưới', '🧺 Thu hoạch']
+    hint = i ? tasks[1] : tasks[0] + ' · ' + tasks[2]
+    board = grid(
+      6,
+      (k) =>
+        (cat ? ['🐈', '🐈‍⬛', '🐱', '😺', '😸', '😽'][k] : ['🟫', '🌱', ['🥕', '🌽', '🍓'][k % 3]][b[k]]) +
+        '\n' +
+        tasks[b[k]],
+      (k) => +(b[k] === 1) === i,
+      3,
+    )
+  } else if (g === 'kitchen') {
+    hint =
+      ['🍓 Sinh tố dâu', '🍳 Trứng ốp', '🥐 Bánh sừng bò', '🍚 Cơm nóng'][d.target % 4] +
+      ' · ' +
+      (turn ? (i ? 'Chọn dụng cụ' : 'Chọn nguyên liệu') : 'Chờ bếp bên kia')
+    board = grid(
+      4,
+      (k) =>
+        (i ? ['🧋 Máy xay', '🍳 Chảo', '♨️ Lò nướng', '🍲 Nồi cơm'] : ['🍓 Dâu', '🥚 Trứng', '🌾 Bột', '🌾 Gạo'])[k],
+      () => turn,
+      2,
+    )
+  } else if (g === 'secret') {
+    hint = 'Nói cho bé kia biết hình ' + toys[d.secret] + ' · ' + (d.keys[i] ? 'Đã mở một ổ!' : 'Chọn hình bé kia đọc')
+    board = grid(
+      6,
+      (k) => toys[k],
+      () => !d.keys[i],
+      3,
+    )
+  } else if (g === 'draw') {
+    hint = turn ? 'Vẽ cho bé kia đoán · ' + words[d.secret] : 'Bé kia đang vẽ gì nhỉ?'
+    board = (
+      <>
+        <Sketch key={d.step} lines={d.lines} send={send} draw={turn} />
+        {!turn &&
+          grid(
+            words.length,
+            (k) => words[k],
+            () => true,
+            3,
+          )}
+      </>
+    )
+  } else if (g === 'claw') {
+    hint = 'Gắp ' + toys[d.clawTarget] + ' · Còn ' + (10 - d.count[i]) + ' xu'
+    board = <Crane elapsed={elapsed} axis={d.keys[i]} left={10 - d.count[i]} grab={() => send(0)} />
+  } else if (g === 'fruit') {
+    hint = d.keys[i] ? 'Hộp đầy rồi!' : 'Thả ' + fruit[d.nextFruit] + ' · Chạm một cột'
+    board = grid(
+      16,
+      (k) => fruit[a[k] - 1] || '·',
+      (k) => !a[k % 4],
+    )
+  } else if (g === 'cats') {
+    hint = 'Mèo dài ' + pack(d.level)[d.count[i]] + ' ô · Đặt từ ô đầu'
+    board = (
+      <>
+        {grid(
+          16,
+          (k) => (a[k] === 9 ? '🧶' : a[k] ? toys[a[k]] : '＋'),
+          (k) => !a[k],
+        )}
+        <div className="pairActions">
+          <button onClick={() => rotate(!vertical)}>↻ {vertical ? 'Dọc ↓' : 'Ngang →'}</button>
+          <button onClick={() => send(16)}>Xếp lại</button>
+        </div>
+      </>
+    )
+  } else if (g === 'fashion') {
+    hint = d.show[i] !== -1 ? 'Đã chốt · Chờ bé kia' : 'Chủ đề · ' + themes[d.target % 4]
+    board = (
+      <>
+        <div className="runway">
+          <Model code={look} />
+          {d.step > 0 && (
+            <div>
+              <small>Đối thủ vòng trước</small>
+              <Model code={d.points[j]} />
+            </div>
+          )}
+        </div>
+        {outfits.map((line, r) => (
+          <div key={r} className="pairActions">
+            {line.map((icon, k) => {
+              const n = (k + r + d.step) % 4
+              return (
+                <button
+                  key={icon}
+                  aria-pressed={((look >> (r * 2)) & 3) === n}
+                  onClick={() => dress((look & ~(3 << (r * 2))) | (n << (r * 2)))}
+                >
+                  {line[n]}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+        <button className="go" disabled={d.show[i] !== -1} onClick={() => send(look)}>
+          Lên sàn diễn
+        </button>
+      </>
+    )
+  } else if (g === 'budget') {
+    hint = (turn ? 'Lượt bé' : 'Chờ bé kia') + ' · ' + d.count[i] + '/4 món · ' + d.points[i] + '/100 nghìn'
+    board = grid(
+      12,
+      (k) =>
+        b[k]
+          ? b[k] === i + 1
+            ? '🩷'
+            : '💙'
+          : ['🍪', '🥭', '🍰', '🍓', '🍇', '🧁', '🥑', '🍊', '🥛', '🍡', '🧋', '🍫'][k] +
+            '\n' +
+            costs[(k + d.target) % 12] +
+            'k',
+      (k) => turn && !b[k],
+    )
+  } else if (g === 'hide') {
+    hint = turn
+      ? d.hiding
+        ? 'Đã trốn! Chờ bé kia tìm'
+        : 'Chọn chỗ trốn'
+      : d.hiding
+        ? 'Còn ' + (3 - d.guess) + ' lần tìm'
+        : 'Chờ Mochi trốn'
+    board = grid(
+      12,
+      (k) =>
+        d.hidden === k
+          ? '🐈'
+          : a[k] && d.hiding
+            ? '🐾'
+            : ['🧺', '🛏️', '🧸', '🎁', '🪴', '🪑', '🛋️', '🏠', '🛍️', '🪣', '📚', '🎪'][k],
+      (k) => (turn ? !d.hiding : d.hiding && !a[k]),
+    )
+  } else {
+    const move = g === 'move',
+      p = d.pos[move ? 0 : i]
+    hint = move
+      ? i
+        ? 'Bé đẩy dọc ↑ ↓'
+        : 'Bé đẩy ngang ← →'
+      : (turn ? 'Lượt bé ' : 'Đợi một lượt ') + (i ? '🐰' : '🐱') + (d.keys[i] ? ' · Tới rương' : ' · Lấy chìa')
+    board = grid(
+      16,
+      (k) =>
+        move
+          ? k === p
+            ? '🛋️'
+            : [5, 10].includes(k)
+              ? '🪴'
+              : k === (d.step % 2 ? 0 : 15)
+                ? '🎯'
+                : '·'
+          : (d.pos[0] === k ? '🐱' : '') + (d.pos[1] === k ? '🐰' : '') ||
+            ([3, 12].includes(k) ? '🔑' : [5, 10].includes(k) ? '💎' : '·'),
+      (k) => dist(k, p) === 1 && (move ? ![5, 10].includes(k) && +(row(k) !== row(p)) === i : turn),
+    )
+  }
+  return (
+    <div className="pairBoard" data-kind={g}>
+      <div className="pairHead">
+        <small>
+          {d.series.length > 1
+            ? '🏆 ' +
+              (d.stage + 1) +
+              ' / ' +
+              d.series.length +
+              ' · ' +
+              Math.max(0, Math.ceil(45 * (d.stage + 1) - elapsed() / 1000)) +
+              ' giây'
+            : together(g)
+              ? 'CÙNG CHƠI'
+              : 'ĐỐI KHÁNG'}
+        </small>
+        <h2>
+          {duo[g].icon} {duo[g].name}
+        </h2>
+        <p>{duo[g].text}</p>
+        <strong>{hint}</strong>
+        <p role="status">
+          {tip || d.feedback[i] || '✦'} ·{' '}
+          {together(g) ? 'Điểm chung ' + d.scores[i] : 'Bé ' + d.scores[i] + ' — ' + d.scores[j]}
+        </p>
+      </div>
+      <div className="pairPlay">{board}</div>
+    </div>
+  )
+}
+function Crane({ elapsed, axis, left, grab }: { elapsed: () => number; axis: number; left: number; grab: () => void }) {
+  const ref = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null)
+  const model = useRef<ReturnType<typeof import('../art/claw').machine> | null>(null)
+  const [solid, toggle] = useState(false)
+  useEffect(() => {
+    let active = true
+    const el = canvas.current,
+      lost = () => toggle(false)
+    el?.addEventListener('webglcontextlost', lost)
+    if (solid)
+      import('../art/claw')
+        .then(({ machine }) => {
+          if (active && canvas.current) model.current = machine(canvas.current)
+        })
+        .catch(() => {
+          if (active) toggle(false)
+        })
+    return () => {
+      active = false
+      el?.removeEventListener('webglcontextlost', lost)
+      model.current?.dispose()
+      model.current = null
+    }
+  }, [solid])
+  useEffect(() => {
+    let id = 0
+    const tick = () => {
+      const e = ref.current
+      if (!e) return
+      model.current?.draw(axis ? axis - 1 : clawPos(elapsed(), 1550, 4), axis ? clawPos(elapsed(), 1300, 3) : 0)
+      e.style.setProperty('--x', String(axis ? axis - 1 : clawPos(elapsed(), 1550, 4)))
+      e.style.setProperty('--y', String(axis ? clawPos(elapsed(), 1300, 3) : 0))
+      id = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(id)
+  }, [axis, elapsed])
+  return (
+    <>
+      <div className="cabinet" ref={ref}>
+        {toys.map((t) => (
+          <span key={t}>{t}</span>
+        ))}
+        <i />
+        {solid && <canvas ref={canvas} />}
+      </div>
+      <div className="pairActions">
+        <button onClick={() => toggle(!solid)}>{solid ? '2D' : '3D'}</button>
+        <button className="go" disabled={!left} onClick={grab}>
+          {axis ? 'Gắp ngay ↓' : 'Chốt cột ↔'}
+        </button>
+      </div>
+    </>
+  )
+}

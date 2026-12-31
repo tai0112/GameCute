@@ -1,3 +1,4 @@
+import { isDuo,type Duo } from './duo'
 export const shops = {
   tea: {name:'🧋 Trà sữa', text:'Chọn vị, đường, đá và topping theo phiếu. Vuốt để lắc trà.'},
   cake: {name:'🧁 Tiệm bánh', text:'Chọn bột, canh lò ở vùng xanh rồi phủ kem và trang trí.'},
@@ -7,7 +8,7 @@ export const shops = {
   echo: {name:'🐾 Mèo ghi nhớ', text:'Nhớ dãy hình rồi chạm lại theo đúng thứ tự.'}
 }
 export type ShopMode = keyof typeof shops
-export const isShop = (mode:string): mode is ShopMode => Object.hasOwn(shops,mode)
+export const isShop = (mode:string): mode is ShopMode|Duo => Object.hasOwn(shops,mode)||isDuo(mode)
 export const shift = (n:number) => n<=4?'Sáng dịu dàng':n<=8?'Giờ tan học':'Lễ hội sao'
 export const notes = [1,2,5,10,20,50,100]
 export const flowers = ['🌷','🌼','🌹','🌻','🪻','🌸']
