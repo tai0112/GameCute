@@ -380,6 +380,11 @@ export function makeDoll() {
             pile.add('ball', mat(c.x - 8, c.y + 23, c.z + 9, 17 * mix, 17 * mix, 17 * mix).premultiply(R), '#fff1f7', 'gloss')
             pile.add('star', mat(c.x - 8, c.y + 23, c.z + 18, 11 * mix, 11 * mix, 4 * mix).premultiply(R), '#ffcf54', 'gloss')
           }
+          // Bàn chải đánh răng pastel dễ thương khi Mây rửa mặt & đánh răng!
+          if (act === 'rua' && d === 1 && mix > 0.3) {
+            pile.add('tube', mat(c.x - 4, c.y + 4, c.z + 6, 4.5 * mix, 22 * mix, 4.5 * mix, 0.2, 0, 1.25).premultiply(R), '#9ae0ce', 'gloss')
+            pile.add('box', mat(c.x - 14, c.y + 6, c.z + 8, 9 * mix, 6 * mix, 5 * mix).premultiply(R), '#ffffff', 'matte')
+          }
           // Tách trà ấm khi Mây uống trà!
           if (act === 'uong' && d === 1 && mix > 0.3) {
             pile.add('tube', mat(c.x - 2, c.y + 6, c.z + 6, 16 * mix, 15 * mix, 16 * mix).premultiply(R), '#fff8f2', 'gloss')
@@ -404,6 +409,26 @@ export function makeDoll() {
           }
         }
         if (!basket && !bag) purse.position.set(0, -999, 0)
+        // Khăn tắm hồng bông xốp + bọt bong bóng khi tắm bồn (kín đáo, tự nhiên, không mặc váy vào bồn tắm).
+        if (act === 'tam' && mix > 0.35) {
+          pile.add('tube', mat(0, 128, 0, 56 * mix, 66 * mix, 46 * mix).premultiply(R), '#ffbfd4', 'cloth')
+          pile.add('torus', mat(0, 158, 0, 56 * mix, 10 * mix, 46 * mix).premultiply(R), '#fff4f8', 'cloth')
+          for (const [bx, by, bz, br] of [[-46, 108, 22, 28], [46, 110, 20, 26], [0, 102, 42, 30], [-28, 104, 38, 24], [30, 106, 36, 25]] as const) {
+            pile.add('ball', mat(bx, by, bz, br * mix, br * 0.85 * mix, br * mix).premultiply(R), '#ffffff', 'glass')
+          }
+        }
+        // Chăn bông pastel dày đắp phủ kín ngang ngực xuống chân khi nằm ngủ (áo ngủ gọn bên trong, không xuyên chăn).
+        if (act === 'ngu' && mix > 0.35) {
+          pile.add('pill', mat(0, 154, 0, 50 * mix, 54 * mix, 38 * mix).premultiply(R), '#fff0f6', 'cloth')
+          pile.add('box', mat(0, 74, 24, 152 * mix, 162 * mix, 54 * mix).premultiply(R), '#ffb6cd', 'cloth')
+          pile.add('box', mat(0, 156, 28, 156 * mix, 28 * mix, 56 * mix).premultiply(R), '#fff5f9', 'cloth')
+          pile.add('heart', mat(0, 102, 53, 30 * mix, 28 * mix, 6 * mix).premultiply(R), '#fff5f9', 'cloth')
+        }
+        // Tấm rèm riêng tư dễ thương khi đi vệ sinh.
+        if (act === 'vesinh' && mix > 0.35) {
+          pile.add('box', mat(0, 110, 62, 112 * mix, 145 * mix, 8 * mix).premultiply(R), '#fff7fb', 'cloth')
+          pile.add('heart', mat(0, 126, 68, 32 * mix, 30 * mix, 6 * mix).premultiply(R), '#ff9dbb', 'gloss')
+        }
       } else purse.position.set(0, 110, 0)
       if (mug) { FX.glow = sleepK > 0.45 ? 0.08 : calm || s < blink ? 1 : 0.1; FX.sweep = showMood; FX.x = T.MathUtils.clamp(move.turn * 1.2 + Math.sin(s * 0.55) * 0.5 * slow * (1 - go) * (1 - sleepK), -1, 1); FX.y = 0 }
       const hide = move.small ? fine * 0.028 : 0

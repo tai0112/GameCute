@@ -93,11 +93,12 @@ export function createWorld() {
     bottom = floorOf(frame)
     body = bake(kit, closet, (put) => drawFrame(put, frame, chest)); lining = drawLining(closet, frame); doors = drawDoors(kit, closet, frame); opened = 0
     hall = buildHall(kit, scene, frame, bottom)
+    closet.visible = !plan.space || plan.space === 'khach'
     still = low = shade = null; room = 0; stock(plan.loose ? 40 : frame.slots.length)
     const old = cat; cat = new Cat(hall.ground); cat.tidy = old.tidy; cat.clean = old.clean; cat.stroke = 0
     cat.put(hall.ground.spots.ghe, 1.15); Object.assign(cat.ball, { x: 1.9, z: 5.9 })
-    scene.background = new T.Color(plan.accent !== undefined ? ACCENT[plan.accent % ACCENT.length] : '#fff1ea').lerp(new T.Color('#ffffff'), 0.35)
-    things.clear(); sparks.length = 0; hand = look = null; press = null; over = null; seen = ''; epoch = ''; dirty = true; drawn = false; dollAt.ready = false
+    scene.background = new T.Color(plan.decor?.wall ?? (plan.space === 'ngu' ? '#f1e8ff' : plan.space === 'tam' ? '#dff7f2' : plan.accent !== undefined ? ACCENT[plan.accent % ACCENT.length] : '#fff1ea')).lerp(new T.Color('#ffffff'), 0.35)
+    things.clear(); sparks.length = 0; hand = look = null; press = null; over = null; seen = ''; epoch = ''; dirty = true; drawn = false; dollAt.ready = false; dollAct = null; dollManual = false
   }
   /** Đủ chỗ cho n món; chỉ cấp lại khi vượt. */
   function stock(n: number) {
@@ -177,7 +178,7 @@ export function createWorld() {
     const { o, d } = orbit.ray(px, py), m = view.mode
     let best = Infinity, hit: Hit = null
     const offer = (t: number | null, h: Hit) => { if (t !== null && t < best) { best = t; hit = h } }
-    if (m !== 'may' && m !== 'meo' && closetK > 0.5) {
+    if (closet.visible && m !== 'may' && m !== 'meo' && closetK > 0.5) {
       const s = frame.solid(o, d, bottom)
       if (s) {
         // Nhìn nghiêng thì tia chạm vách sau hoặc vách ngăn của ô bên cạnh; lấy điểm giữa chiều sâu để đúng ngăn mắt đang ngắm.
@@ -319,7 +320,7 @@ export function createWorld() {
     // Nhìn gần tủ thì Mây hoặc đứng trọn trong khung, hoặc ra hẳn ngoài; không để mép màn hình cắt ngang người.
     const px = orbit.project([h.doll.x, bottom + 2.5, h.doll.z]).x, half = (1.15 * orbit.H) / orbit.now.span, cut = m === 'tu' && !all && !view!.whole && (px - half < 0 || px + half > orbit.W)
     dollShownInView = !cut && !hides(h.doll.x, bottom, h.doll.z, 0.7, 5)
-    closetK = 1
+    closetK = h.space === 'khach' ? 1 : 0
     return run
   }
   const faceTo = (v: V3 | null) => v && ([v[0], v[1] - bottom, v[2]] as V3)
@@ -339,7 +340,7 @@ export function createWorld() {
     lens(camera, orbit.W, orbit.H)
     if (roomy()) run = lower(Math.min(400, wide), v.calm) || run
     else { dollShownInView = !v.bare && v.mode !== 'meo'; closetK = v.mode === 'may' || v.mode === 'meo' ? 0 : 1 }
-    hall.hide(!roomy()); closet.visible = closetK > 0.5
+    hall.hide(!roomy()); closet.visible = closetK > 0.5 && hall.space === 'khach'
     set?.show(v.mode === 'may', orbit.now.yaw)
 
     // Mở tủ một lần khi vào màn. Không chờ: trong lúc mở vẫn chạm và kéo được.
@@ -425,19 +426,6 @@ export function createWorld() {
       if (comb) { const [x, y, z] = comb, o = orbit.out(), q = 0.16, yaw = orbit.now.yaw; living.add('box', mat(x + o[0] * q, y + o[1] * q + 0.1, z + o[2] * q, 0.62, 0.24, 0.2, 0, yaw), '#c9b9ff', 'gloss'); living.add('pill', mat(x + o[0] * (q + 0.1), y + 0.32, z + o[2] * (q + 0.1), 0.17, 0.55, 0.15, 0, yaw), '#b9a5f2', 'gloss') }
     }
     if (dollShown()) {
-      if (v.outfit !== lastOutfit) {
-        lastOutfit = v.outfit
-        const k = JSON.stringify(v.outfit)
-        if (k !== worn) { worn = k; doll.dress(v.outfit, null) }
-      }
-      if (Math.abs(turnedVel) > 1e-5) {
-        turnedGoal += turnedVel * dt
-        turnedVel *= Math.exp(-dt / 210)
-        if (Math.abs(turnedVel) < 1e-4) turnedVel = 0
-      }
-      const turnEase = v.calm ? 1 : 1 - Math.exp(-dt / 42)
-      turned += (turnedGoal - turned) * turnEase
-      if (Math.abs(turnedGoal - turned) < 1e-4) turned = turnedGoal
       const p = hall.doll
       const livingRoom = v.mode === 'phong' && !v.still
       let walking = false
@@ -447,26 +435,26 @@ export function createWorld() {
         if (!dollAt.ready) {
           dollAt.ready = true
           dollManual = false
-          if (night) {
+          if (night && hall.spots.giuong) {
             const s = hall.spots.giuong
             Object.assign(dollAt, { x: s.x, y: s.y ?? 0, z: s.z, yaw: s.yaw, gx: s.x, gy: s.y ?? 0, gz: s.z, gyaw: s.yaw, sleepPitch: -Math.PI / 2 })
             dollAct = 'ngu'; dollActStart = now; dollActBeat = now
           } else {
-            const s = hall.spots.dung
+            const s = hall.spots.dung ?? { x: hall.doll.x, z: hall.doll.z, yaw: hall.doll.yaw, y: 0 }
             Object.assign(dollAt, { x: s.x, y: 0, z: s.z, yaw: s.yaw, gx: s.x, gy: 0, gz: s.z, gyaw: s.yaw, sleepPitch: 0 })
             dollAct = hour >= 6 && hour < 8 ? 'vuon' : null
             dollActStart = now; dollActBeat = now; autoNext = now + 12_000
           }
         }
-        // Lịch sinh hoạt tự nhiên theo giờ thực tế khi người chơi không khóa thủ công.
+        // Lịch sinh hoạt tự nhiên theo từng phòng & giờ thực tế khi người chơi không khóa thủ công.
         if (!dollManual) {
-          if (night && dollAct !== 'ngu') {
+          if (night && hall.spots.giuong && dollAct !== 'ngu') {
             api.perform('ngu', false)
           } else if (!night && dollAct === 'ngu') {
             api.perform('vuon', false)
             autoNext = now + 9_000
-          } else if (!night && now >= autoNext) {
-            const routine: (DollAct | null)[] = ['ngoi', 'uong', 'meo', null, 'vuon']
+          } else if ((!night || !hall.spots.giuong) && now >= autoNext) {
+            const routine: (DollAct | null)[] = hall.space === 'ngu' ? ['ngoi', 'uong', 'vuon', null] : hall.space === 'tam' ? ['tam', 'rua', null] : ['ngoi', 'meo', null, 'vuon']
             api.perform(routine[autoStep++ % routine.length], false)
             autoNext = now + 16_000
           }
@@ -499,6 +487,26 @@ export function createWorld() {
         doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z)
         doll.root.rotation.set(0, p.yaw + turned, 0)
       }
+      // Tự đổi trang phục phù hợp khi tắm bồn (khăn tắm) hoặc khi ngủ (đồ ngủ gọn dưới chăn, không bị váy phồng xuyên chăn).
+      const outfitMode = !livingRoom || walking ? 'full' : dollAct === 'tam' ? 'bath' : dollAct === 'ngu' ? 'sleep' : 'full'
+      if (v.outfit !== lastOutfit || outfitMode !== lastOutfitMode) {
+        lastOutfit = v.outfit; lastOutfitMode = outfitMode
+        const effective: Outfit = outfitMode === 'bath' || outfitMode === 'sleep'
+          ? { hair: v.outfit.hair, ...(v.outfit.head ? { head: v.outfit.head } : {}) }
+          : v.outfit
+        const k = JSON.stringify(effective)
+        if (k !== worn) { worn = k; doll.dress(effective, null) }
+      }
+      if (Math.abs(turnedVel) > 1e-5) {
+        turnedGoal += turnedVel * dt
+        turnedVel *= Math.exp(-dt / 210)
+        if (Math.abs(turnedVel) < 1e-4) turnedVel = 0
+      }
+      const turnEase = v.calm ? 1 : 1 - Math.exp(-dt / 42)
+      turned += (turnedGoal - turned) * turnEase
+      if (Math.abs(turnedGoal - turned) < 1e-4) turned = turnedGoal
+      if (!livingRoom) doll.root.rotation.y = p.yaw + turned
+      else doll.root.rotation.y = dollAt.yaw + turned
       const curX = doll.root.position.x, curZ = doll.root.position.z
       if (dollAct && !walking) {
         const elapsed = now - dollActStart
@@ -559,7 +567,7 @@ export function createWorld() {
   }
   const gesture = { ...DOLL_REST }
   const dollAt = { x: 0, y: 0, z: 0, yaw: 0, gx: 0, gy: 0, gz: 0, gyaw: 0, ready: false, sleepPitch: 0 }
-  let lowered: Mode | null = null, turned = 0, turnedGoal = 0, turnedVel = 0, lastOutfit: Outfit | null = null, dollAct: DollAct | null = null, dollManual = false, dollActStart = 0, dollActSpark = 0, dollActBeat = 0, dollActStep = 0, autoNext = 0, autoStep = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
+  let lowered: Mode | null = null, turned = 0, turnedGoal = 0, turnedVel = 0, lastOutfit: Outfit | null = null, lastOutfitMode = 'full', dollAct: DollAct | null = null, dollManual = false, dollActStart = 0, dollActSpark = 0, dollActBeat = 0, dollActStep = 0, autoNext = 0, autoStep = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
 
   const api = {
     on, orbit, pick, draw, pace,
@@ -715,7 +723,8 @@ export function createWorld() {
       dollActBeat = performance.now()
       dollActStep = 0
       if (view?.mode === 'phong' && hall) {
-        const s = act === 'ngu' ? hall.spots.giuong : act === 'ngoi' ? hall.spots.ghe : act === 'uong' ? hall.spots.ban : act === 'tam' ? hall.spots.tam : act === 'rua' ? hall.spots.rua : act === 'vesinh' ? hall.spots.vesinh : act === 'meo' || act === 'nhay' || act === 'hat' || act === 'votay' ? hall.spots.tham : hall.spots.dung
+        const key = act === 'ngu' ? 'giuong' : act === 'ngoi' ? 'ghe' : act === 'uong' ? 'ban' : act === 'tam' ? 'tam' : act === 'rua' ? 'rua' : act === 'vesinh' ? 'vesinh' : act === 'meo' || act === 'nhay' || act === 'hat' || act === 'votay' ? 'tham' : 'dung'
+        const s = hall.spots[key] ?? hall.spots.dung ?? { x: hall.doll.x, z: hall.doll.z, yaw: hall.doll.yaw, y: 0 }
         dollAt.gx = s.x; dollAt.gy = s.y ?? 0; dollAt.gz = s.z; dollAt.gyaw = s.yaw
         if (act === 'meo') {
           const tx = s.x + Math.sin(s.yaw) * 1.55, tz = s.z + Math.cos(s.yaw) * 1.55
@@ -734,13 +743,11 @@ export function createWorld() {
       }
       wake()
     },
-    get life() { return { act: dollAct, manual: dollManual } },
-    /** Lướt góc máy tới từng gian phòng (Phòng tắm, Phòng khách, Phòng ngủ hoặc Toàn nhà). */
-    focusRoom(zone: 'all' | 'tam' | 'khach' | 'ngu') {
-      if (zone === 'all' || !hall) { api.fit(); return }
-      const z = hall.zones[zone]
-      fitted = false
-      go({ x: z.x, y: bottom + 2.8, z: z.z, span: Math.max(10.5, 11.2 / aspect()) })
+    get life() { return { act: dollAct, manual: dollManual, sleeping: dollAct === 'ngu' && Math.abs(dollAt.sleepPitch) > 0.8 } },
+    dollHead() {
+      const p = doll.root.position
+      if (dollAct === 'ngu' && Math.abs(dollAt.sleepPitch) > 0.8) return orbit.project([p.x, p.y + 1.0, p.z - 3.2])
+      return orbit.project([p.x, p.y + 4.0, p.z])
     },
     get turned() { return turnedGoal }, set turned(v: number) { turned = turnedGoal = v; turnedVel = 0 },
 

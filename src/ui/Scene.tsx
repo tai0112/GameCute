@@ -45,68 +45,25 @@ interface Props {
   children?: ReactNode
   label: string
 }
-const CARE_KEY = 'bbisummer-care'
-interface Care { clean: number; chill: number; energy: number; joy: number; at: number }
-function readCare(): Care {
-  const now = Date.now()
-  try {
-    const c = JSON.parse(localStorage.getItem(CARE_KEY) ?? 'null')
-    if (c && typeof c.clean === 'number') {
-      const mins = Math.max(0, (now - (c.at || now)) / 60_000), drop = Math.min(40, mins * 0.4)
-      return { clean: Math.max(20, Math.round(c.clean - drop)), chill: Math.max(20, Math.round(c.chill - drop)), energy: Math.max(20, Math.round(c.energy - drop)), joy: Math.max(20, Math.round(c.joy - drop)), at: now }
-    }
-  } catch { /* Dùng mặc định. */ }
-  return { clean: 72, chill: 76, energy: 80, joy: 75, at: now }
-}
-const saveCare = (c: Care) => { try { localStorage.setItem(CARE_KEY, JSON.stringify(c)) } catch { /* bỏ qua */ } }
 const HOLD = 8
 
 /** Khung cảnh 3D dùng chung: gắn khung vẽ, phân xử cử chỉ, nhìn gần Mochi và soi món đồ. */
 export function Scene(p: Props) {
   const host = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), live = useRef(p), stop = useRef(() => {}), fingers = useRef(new Map<number, { x: number; y: number }>()), last = useRef({ t: 0, x: 0, y: 0 })
   const [info, setInfo] = useState<ViewInfo>({ bay: 0, all: false, zoom: 1, back: false, turned: false }), [near, setNear] = useState(false), [tool, setTool] = useState<Tool>('tay'), [open, setOpen] = useState(false), [bare, setBare] = useState(false)
-  const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false), [acting, setActing] = useState<DollAct | null>(null), [playMenu, setPlayMenu] = useState(false), [care, setCare] = useState<Care>(readCare), [roomZone, setRoomZone] = useState<'all' | 'tam' | 'khach' | 'ngu'>('all')
-  const playBox = useRef<HTMLDivElement>(null)
+  const [look, setLook] = useState<{ name: string } | null>(null), [say, setSay] = useState(''), [lost, setLost] = useState(false), [prior, setPrior] = useState(false), [acting, setActing] = useState<DollAct | null>(null)
   useEffect(() => () => { if (canvas.current) world().perform(null) }, [])
-  useEffect(() => {
-    if (!playMenu) return
-    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !playBox.current?.contains(e.target as Node)) setPlayMenu(false) }
-    addEventListener('pointerdown', away, true); addEventListener('keydown', away)
-    return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', away) }
-  }, [playMenu])
-  const ACT_LABEL: Record<DollAct, string> = { hat: 'Hát', nhay: 'Nhảy', votay: 'Vỗ tay', meo: 'Chơi với Mochi', ngoi: 'Ngồi ghế', ngu: 'Ngủ', uong: 'Uống trà', vuon: 'Vươn vai', tam: 'Tắm bọt', rua: 'Rửa mặt', vesinh: 'Đi vệ sinh' }
-  const boostCare = (act: DollAct) => {
-    setCare((old) => {
-      const next: Care = { ...old, at: Date.now() }
-      if (act === 'tam' || act === 'rua' || act === 'vesinh') next.clean = Math.min(100, old.clean + (act === 'tam' ? 28 : 18))
-      if (act === 'ngoi' || act === 'uong') next.chill = Math.min(100, old.chill + 22)
-      if (act === 'ngu' || act === 'vuon') next.energy = Math.min(100, old.energy + (act === 'ngu' ? 30 : 18))
-      if (act === 'hat' || act === 'nhay' || act === 'votay' || act === 'meo') next.joy = Math.min(100, old.joy + 24)
-      saveCare(next)
-      return next
-    })
-    if (!live.current.show.still) update((s) => ({ studio: { ...s.studio, hearts: s.studio.hearts + 1 } }))
-  }
   const doAct = (act: DollAct) => {
     const next = acting === act ? null : act
     world().perform(next, true)
-    if (next) {
-      play(next === 'hat' ? 'sing' : next === 'nhay' ? 'dance' : next === 'meo' ? 'meow' : next === 'votay' ? 'clap' : 'tap')
-      boostCare(next)
-      if (mode === 'phong') {
-        const z = next === 'tam' || next === 'rua' || next === 'vesinh' ? 'tam' : next === 'ngu' || next === 'uong' ? 'ngu' : 'khach'
-        setRoomZone(z); world().focusRoom(z)
-      }
-    } else play('tap')
+    if (next) play(next === 'hat' ? 'sing' : next === 'nhay' ? 'dance' : next === 'meo' ? 'meow' : next === 'votay' ? 'clap' : 'tap')
+    else play('tap')
     setActing(next)
-    setPlayMenu(false)
-  }
-  const goZone = (z: 'all' | 'tam' | 'khach' | 'ngu') => {
-    play('tap'); setRoomZone(z); world().focusRoom(z); setPlayMenu(false)
   }
   const lookBag = useRef<(() => { x: number; y: number }) | undefined>(undefined), nearRef = useRef(near), toolRef = useRef(tool), canvas = useRef<HTMLCanvasElement | null>(null)
   const guide = useRef<HTMLSpanElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
+  const zzz = useRef<HTMLDivElement>(null)
   const saved = useOwnedOutfit()
   live.current = p; nearRef.current = near; toolRef.current = tool
   const mode: Mode = near ? 'meo' : p.base
@@ -185,6 +142,15 @@ export function Scene(p: Props) {
       if (!hint.hidden) {
         const at = w.catPoint(t === 'luoc' ? 'lung' : t === 'khan' ? 'ma-trai' : t === 'banh' ? 'cam' : 'tran', 0.55)
         hint.style.transform = `translate3d(${at.x}px,${at.y}px,0)`
+      }
+    }
+    const sleepEl = zzz.current
+    if (sleepEl) {
+      const sleeping = !nearRef.current && !w.looking && w.life.sleeping
+      sleepEl.hidden = !sleeping
+      if (sleeping) {
+        const at = w.dollHead()
+        sleepEl.style.transform = `translate3d(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px,0)`
       }
     }
     live.current.pins?.forEach((q, i) => {
@@ -272,48 +238,10 @@ export function Scene(p: Props) {
   return (
     <div className="scene3" ref={host} data-near={near || undefined} data-look={look ? true : undefined} data-bare={(bare && !near) || undefined}>
       <span className="careMark" ref={mark} hidden aria-hidden="true" />
+      <div className="sleepZzz" ref={zzz} hidden aria-hidden="true"><span>z</span><span>Z</span><span>Z</span></div>
       <div className="pins" ref={pins}>{p.pins?.map((q) => <div key={q.id} className={q.wide ? 'pin lip' : 'pin'} style={{ visibility: 'hidden' }}>{q.node}</div>)}</div>
       {!near && !look && p.children}
       {lost && <p className="lostgl" role="alert">Cảnh 3D vừa tạm dừng. Đang mở lại, mọi thứ vẫn còn nguyên.</p>}
-      {mode === 'phong' && !p.show.still && !look && (
-        <div className="roomPlayDock" ref={playBox}>
-          <div className="roomPlayBar">
-            <button type="button" aria-expanded={playMenu} onClick={() => { play('tap'); setPlayMenu((v) => !v) }}>✨ Tương tác {playMenu ? '▴' : '▾'}</button>
-            {acting && <button type="button" className="stopAct" onClick={() => doAct(acting)}>■ Dừng {ACT_LABEL[acting].toLowerCase()}</button>}
-          </div>
-          {playMenu && (
-            <div className="roomPlayMenu" role="menu" aria-label="Tương tác với Mây và Mochi">
-              <div className="careStats" aria-label="Chỉ số sinh hoạt">
-                <span title="Sạch sẽ">🫧 {care.clean}%</span>
-                <span title="Thư giãn">🍵 {care.chill}%</span>
-                <span title="Năng lượng">💤 {care.energy}%</span>
-                <span title="Niềm vui">💖 {care.joy}%</span>
-              </div>
-              <div className="zoneRow" role="group" aria-label="Chọn gian phòng">
-                {([['all', '🏠 Cả nhà'], ['tam', '🛁 Tắm'], ['khach', '🛋️ Khách'], ['ngu', '🛏️ Ngủ']] as const).map(([z, label]) => (
-                  <button key={z} type="button" aria-pressed={roomZone === z} onClick={() => goZone(z)}>{label}</button>
-                ))}
-              </div>
-              <hr />
-              <button type="button" aria-pressed={acting === 'tam'} onClick={() => doAct('tam')}>🛁 Tắm bọt bong bóng</button>
-              <button type="button" aria-pressed={acting === 'rua'} onClick={() => doAct('rua')}>🪥 Rửa mặt & đánh răng</button>
-              <button type="button" aria-pressed={acting === 'vesinh'} onClick={() => doAct('vesinh')}>🚽 Đi vệ sinh</button>
-              <button type="button" aria-pressed={acting === 'ngoi'} onClick={() => doAct('ngoi')}>🪑 Ngồi ghế phòng khách</button>
-              <button type="button" aria-pressed={acting === 'ngu'} onClick={() => doAct('ngu')}>🛏️ Đi ngủ trên giường</button>
-              <button type="button" aria-pressed={acting === 'uong'} onClick={() => doAct('uong')}>🍵 Uống trà phòng ngủ</button>
-              <button type="button" aria-pressed={acting === 'vuon'} onClick={() => doAct('vuon')}>🌅 Vươn vai buổi sáng</button>
-              <hr />
-              <button type="button" aria-pressed={acting === 'hat'} onClick={() => doAct('hat')}>🎵 Hát</button>
-              <button type="button" aria-pressed={acting === 'nhay'} onClick={() => doAct('nhay')}>💃 Nhảy</button>
-              <button type="button" aria-pressed={acting === 'votay'} onClick={() => doAct('votay')}>👏 Vỗ tay</button>
-              <button type="button" aria-pressed={acting === 'meo'} onClick={() => doAct('meo')}>🐱 Chơi với Mochi</button>
-              <hr />
-              <button type="button" onClick={() => { w().callCat(); play('tap'); setPlayMenu(false) }}>🐾 Gọi Mochi ra thảm</button>
-              <button type="button" className="accent" onClick={() => { setOpen(false); setPlayMenu(false); setTool('tay'); setNear(true) }}>🐱 Chăm Mochi gần hơn</button>
-            </div>
-          )}
-        </div>
-      )}
       {mode === 'may' && !p.show.still && !look && <div className="mayDock" role="group" aria-label="Tương tác với công chúa">
         {([['hat', '🎵', 'Hát'], ['nhay', '💃', 'Nhảy'], ['votay', '👏', 'Vỗ tay']] as const).map(([id, icon, label]) => (
           <button key={id} type="button" aria-pressed={acting === id} onClick={() => doAct(id)}><i aria-hidden="true">{icon}</i>{acting === id ? `Dừng ${label.toLowerCase()}` : label}</button>

@@ -15,6 +15,8 @@ export type Look = 'men' | 'hopqua' | 'quay' | 'hoa' | 'voso' | 'guong' | 'thien
   | 'gio' | 'sangsom' | 'mocua' | 'hopnhac' | 'thapdau' | 'gocphong' | 'banhquy' | 'quaybanh' | 'taitho' | 'notim' | 'thu' | 'haikhay' | 'cot'
 /** Tủ của 20 màn Xếp theo mẫu, theo đúng câu chuyện từng màn. */
 export const LEVEL_LOOK: Look[] = ['men', 'thapdau', 'gio', 'sangsom', 'mocua', 'hopnhac', 'guong', 'hopnhac', 'thapdau', 'gocphong', 'banhquy', 'quaybanh', 'banhquy', 'taitho', 'notim', 'mocua', 'thu', 'haikhay', 'cot', 'tiem']
+export type RoomSpace = 'khach' | 'ngu' | 'tam'
+export interface RoomDecor { wall: string; dot: string; floorA: string; floorB: string; rug: string; accent: string }
 export interface Plan {
   /** Cùng khóa thì cùng tủ: không dựng lại, và máy quay nhớ góc cũ. */
   key: string
@@ -23,6 +25,10 @@ export interface Plan {
   /** Đặt tự do theo tọa độ liên tục thay vì theo ô. */
   loose?: boolean
   style?: ShelfStyle; wall?: Wall; room?: RoomTheme
+  /** Căn phòng độc lập đang mở trong nhà công chúa (mặc định phòng khách). */
+  space?: RoomSpace
+  /** Bảng màu trang trí riêng của từng phòng. */
+  decor?: RoomDecor
   /** Những món của buổi tiệc đã có trong phòng chính. */
   feast?: number[]
   /** Bảng màu theo chương của phòng 3D. */
