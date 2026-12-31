@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { isShop, shift } from '../../shared/shops'
-import { fairOf, audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
+import { strategic, fairOf, audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
 import { BADGES, COLORS, following, isRace } from '../../shared/protocol'
 import { puzzle } from '../engine/studio'
 import type { Net, NetState } from '../net/client'
@@ -89,10 +89,11 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
         {r.ranks.map((x) => (
           <li key={x.seat} data-me={x.seat === s.seat || undefined}>
             {race && <b className="rank">{x.rank ?? '–'}</b>}<i aria-hidden="true">{BADGES[x.badge].icon}</i>
-            <span><b>{x.name}</b><small style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {x.rank === null && race && !isShop(r.mode) ? 'đã rời ván' : isShop(r.mode) || r.mode === 'blitz' ? `${x.count} điểm` : `${x.count} món ${race ? 'đúng' : ''}${x.time !== null ? ` · ${clock(x.time, true)}` : ''}`}</small></span>
+            <span><b>{x.name}</b><small style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {strategic(room.config.rule) ? x.time===null?'Chưa thanh toán':x.count+' điểm' : x.rank === null && race && !isShop(r.mode) ? 'đã rời ván' : isShop(r.mode) || r.mode === 'blitz' ? `${x.count} điểm` : `${x.count} món ${race ? 'đúng' : ''}${x.time !== null ? ` · ${clock(x.time, true)}` : ''}`}</small></span>
           </li>
         ))}
       </ol>
+      {strategic(room.config.rule)&&s.match!.shop&&<p>Đường của bé · {Math.round(s.match!.shop.distance??0)} bước · {s.match!.shop.returns??0} lần trả hàng. Mỗi bước trừ 1 điểm, mỗi lần trả trừ 5.</p>}
       <Receipt s={s} />
       {r.record && <p className="record">{r.record.fresh ? 'Kỷ lục mới của phòng: ' : 'Kỷ lục phòng: '}{r.record.text}</p>}
       <p role="status">{room.seats.filter((x) => !x.left).length < 2 ? 'Cần thêm một bé để chơi lại.' : me?.ready || me?.next ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : ''}</p>

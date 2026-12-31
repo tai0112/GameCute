@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Room } from '../server/room'
-import { audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
+import { PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
 import type { ShopAction } from '../shared/protocol'
 
 const LIST = [{ sku: 'suadau-1', qty: 2 }, { sku: 'banhtho-0', qty: 1 }, { sku: 'tao-1', qty: 1 }]
@@ -40,11 +40,11 @@ describe('sơ đồ chợ', () => {
   })
 })
 
-function shop(n: number, level = 25) {
+function shop(n: number, level = 25, rule?: 'green'|'plan') {
   const g = { t: 1000, sent: [] as { to: number | 'all'; ev: string; args: any[] }[] }
   const room = new Room('123456', { to: (to, ev, ...args) => { g.sent.push({ to, ev, args }) }, all: (ev, ...args) => { g.sent.push({ to: 'all', ev, args }) } }, 0)
   const keys = Array.from({ length: n }, (_, i) => (room.join(`B${i}`, 'tho', i) as { key: string }).key)
-  room.setConfig(0, { mode: 'market', size: 1, level })
+  room.setConfig(0, { mode: 'market', size: 1, level, rule })
   const start = () => { for (let i = 0; i < n; i++) room.ready(i, true, g.t); for (let i = 0; i < n; i++) room.loaded(i, room.match!.id, g.t); g.t = room.match!.start!; room.tick(g.t) }
   start()
   let k = 0
@@ -52,7 +52,7 @@ function shop(n: number, level = 25) {
   const act = (s: number, a: ShopAction, id = `o${k++}`, rev = cart(s).rev) => room.op(s, { match: room.match!.id, round: 0, id, rev, act: a }, g.t)
   const walk = (s: number, to: any) => { const r = act(s, { kind: 'go', to }); g.t = Math.max(g.t, r.trip!.end); return r }
   /** Mua đúng danh sách rồi tới quầy, chưa trả tiền. */
-  const buy = (s: number, skip = 0) => { const f = room.match!.fair!; f.list.slice(skip).forEach((l) => { walk(s, PRODUCT.get(l.sku)!.zone); for (let i = 0; i < l.qty; i++) expect(act(s, { kind: 'take', sku: l.sku }).ok).toBe(true) }); walk(s, 'quay') }
+  const buy = (s: number, skip = 0) => { const f = room.match!.fair!; f.list.slice(skip).forEach((l) => { walk(s, PRODUCT.get(l.sku)!.zone); for (let i = 0; i < l.qty; i++,g.t+=PICK_MS) expect(act(s, { kind: 'take', sku: l.sku }).ok).toBe(true) }); walk(s, 'quay') }
   return { room, g, act, walk, buy, cart, start, keys }
 }
 describe('một ván đi chợ', () => {
@@ -67,7 +67,7 @@ describe('một ván đi chợ', () => {
     act(0, { kind: 'go', to: 'quay' }); expect(act(0, { kind: 'drop', sku }).ok).toBe(true)
     expect(act(0, { kind: 'drop', sku }).reason).toBe('moved')
     // Hai người cùng lấy một mặt hàng không ảnh hưởng nhau.
-    walk(1, zone); for (let i = 0; i < CART_MAX; i++) expect(act(1, { kind: 'take', sku }).ok).toBe(true)
+    walk(1, zone); for (let i = 0; i < CART_MAX; i++,g.t+=PICK_MS) expect(act(1, { kind: 'take', sku }).ok).toBe(true)
     expect(act(1, { kind: 'take', sku }).reason).toBe('full')
     walk(0, zone); expect(act(0, { kind: 'take', sku }).ok).toBe(true)
     for (const bad of [{ kind: 'go', to: 'cua' }, { kind: 'go', to: 'nha' }, { kind: 'take', sku: 'zzz' }, { kind: 'drop', sku: '__proto__' }]) expect(act(0, bad as ShopAction).ok).toBe(false)
@@ -115,4 +115,48 @@ describe('một ván đi chợ', () => {
     }
     expect(tierOf(21).max).toBe(3)
   })
+})
+
+it('không thể đổi đích giữa đường hoặc lấy dồn nhiều món',()=>{
+  const {room,g,act}=shop(2)
+  const [a,b]=room.match!.fair!.zones,sku=room.match!.fair!.shelves[a]![0]
+  const trip=act(0,{kind:'go',to:a}).trip!
+  expect(act(0,{kind:'go',to:b}).reason).toBe('pace')
+  g.t=trip.end
+  expect(act(0,{kind:'take',sku}).ok).toBe(true)
+  expect(act(0,{kind:'take',sku}).reason).toBe('pace')
+  g.t+=PICK_MS
+  expect(act(0,{kind:'take',sku}).ok).toBe(true)
+})
+it.each([1,11,21])('màn %i chọn đúng ngân sách, không lộ kế hoạch, đi ngắn hơn thắng dù về sau',level=>{
+  const {room,g,act,walk}=shop(2,level,'plan')
+  const f=room.match!.fair!
+  const ranked=f.zones.map(z=>[...f.shelves[z]!].sort((a,b)=>PRODUCT.get(a)!.price-PRODUCT.get(b)!.price))
+  const skus=ranked.map(r=>r[0])
+  expect(act(0,{kind:'go',to:f.zones[0]}).ok).toBe(false)
+  expect(act(0,{kind:'plan',skus:[]}).ok).toBe(false)
+  expect(act(0,{kind:'plan',skus:ranked.map(r=>r[r.length-1])}).ok).toBe(false)
+  for(const i of [0,1]){
+    expect(act(i,{kind:'plan',skus}).ok).toBe(true)
+    expect(act(i,{kind:'plan',skus}).ok).toBe(false)
+    expect(room.matchView(i)?.shop?.fair.list.map(l=>l.sku)).toEqual(skus)
+    if(!i){
+      expect(room.matchView(1)?.shop?.fair.list).toEqual([])
+      walk(0,f.zones[0]);walk(0,'quay')
+    }
+    for(const sku of skus){
+      walk(i,PRODUCT.get(sku)!.zone)
+      expect(act(i,{kind:'take',sku}).ok).toBe(true)
+      g.t+=PICK_MS
+    }
+    walk(i,'quay')
+    expect(act(i,{kind:'pay'}).ok).toBe(true)
+    if(!i)expect(room.match!.result).toBeNull()
+  }
+  expect(room.match!.result?.ranks[0]).toMatchObject({seat:1,rank:1})
+})
+it('đường về ngắn nhất đồng hạng khi cùng lộ trình, dù khác thời điểm',()=>{
+  const {room,buy,act}=shop(2,1,'green')
+  for(const i of [0,1]){buy(i);expect(act(i,{kind:'pay'}).ok).toBe(true)}
+  expect(room.match!.result?.ranks.map(x=>x.rank)).toEqual([1,1])
 })

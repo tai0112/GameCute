@@ -5,7 +5,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -14,9 +14,9 @@ interface Seat {
   seat: number; name: string; badge: Badge; key: string
   since: number; offAt: number | null; left: boolean; ready: boolean; loaded: boolean; look: string
 }
-interface Shop { cart: Cart; trip: Trip; rev: number; paid: boolean }
+interface Shop { distance?:number; returns?:number; plan?:Fair['list']; cart: Cart; trip: Trip; rev: number; paid: boolean }
 import { isShop, validOrder } from '../shared/shops'
-interface Player { servedAt?: number; table: Table; round: number; /** Điểm các kệ đã chốt. */ bank: number; tick: number | null; seen: Map<string, OpAck>; shop: Shop | null }
+interface Player { lastPick?:number; lastPay?:number; servedAt?: number; table: Table; round: number; /** Điểm các kệ đã chốt. */ bank: number; tick: number | null; seen: Map<string, OpAck>; shop: Shop | null }
 interface Match {
   id: string; config: Config; level: number; levels: number[]
   start: number | null; end: number | null
@@ -69,7 +69,7 @@ export class Room {
     return {
       id: m.id, mode: m.config.mode, size: m.config.size, level: t.level, round: p?.round ?? 0, start: m.start, end: m.end,
       rev: t.rev, board: t.board, owners: t.owners, progress: this.progress(), result: m.result,
-      shop: m.fair && p?.shop ? { fair: m.fair, ...p.shop } : null,
+      shop: m.fair && p?.shop ? { fair: p.shop.plan ? {...m.fair,list:p.shop.plan} : m.fair, ...p.shop } : null,
     }
   }
   private changed() { this.wire.all('room', this.view()) }
@@ -137,7 +137,7 @@ export class Room {
     if (typeof c.mode !== 'string' || !Object.hasOwn(MODES, c.mode) || !Number.isInteger(c.size) || !SIZES[c.size! - 1]) return
     const level = c.level!
     if (level !== 0 && !levelsOf(c.mode, c.size!).includes(level)) return
-    const rule = c.mode === 'market' && (c.rule === 'math' || c.rule === 'rush' || c.rule === 'order') ? c.rule : undefined
+    const rule = c.mode === 'market' && (strategic(c.rule) || c.rule === 'math' || c.rule === 'rush' || c.rule === 'order') ? c.rule : undefined
     this.config = { mode: c.mode, size: c.size!, level, ...(rule ? { rule } : {}) }
     for (const s of this.seats) s.ready = false
     this.notice = ''
@@ -190,6 +190,10 @@ export class Room {
     const race = isRace(mode), market = mode === 'market'
     // Một sơ đồ duy nhất cho mọi máy, khác ván trước.
     const fair = market ? (this.lastFair = makeFair(first, randomInt(2 ** 31), this.lastFair)) : null
+    if(fair && this.config.rule==='plan'){
+      fair.budget=allowance(fair)
+      fair.list=[]
+    }
     const shared = race ? null : newTable(first, size)
     const table = () => (isShop(mode) ? {level:first,board:[],owners:[],rev:0} : market ? { level: 0, board: [], owners: [], rev: 0 } : newTable(first, size))
     this.match = {
@@ -226,8 +230,8 @@ export class Room {
     if (!m) return []
     return [...m.players].map(([seat, p]) => ({
       seat, round: p.round, bank: p.bank, finished: p.tick === null ? null : p.tick * TICK,
-      count: isShop(m.config.mode) ? p.bank : m.fair ? matched(m.fair.list, p.shop!.cart) : m.shared ? m.shared.owners.filter((o) => o === seat).length : placed(p.table),
-      total: isShop(m.config.mode) ? Math.max(1,...[...m.players.values()].map(x=>x.bank)) : m.fair ? m.fair.list.reduce((n, l) => n + l.qty, 0) : p.table.board.length, ...(p.shop ? { trip: p.shop.trip } : {}),
+      count: isShop(m.config.mode) ? p.bank : m.fair ? matched(p.shop!.plan ?? m.fair.list, p.shop!.cart) : m.shared ? m.shared.owners.filter((o) => o === seat).length : placed(p.table),
+      total: isShop(m.config.mode) ? Math.max(1,...[...m.players.values()].map(x=>x.bank)) : m.fair && m.config.rule==='plan' ? m.fair.zones.length : m.fair ? m.fair.list.reduce((n, l) => n + l.qty, 0) : p.table.board.length, ...(p.shop ? { trip: p.shop.trip } : {}),
     }))
   }
   /** Điểm thật, chỉ tính khi chốt ván hoặc bấm Kiểm tra. */
@@ -307,24 +311,41 @@ export class Room {
     const fail = (reason: OpAck['reason'], issues?: string[]): OpAck => ({ ok: false, reason, rev: s.rev, ...(issues ? { issues } : {}) })
     const here = s.trip.end <= now ? s.trip.to : null
     this.active = now
+    const planning=m.config.rule==='plan', scored=strategic(m.config.rule)
+    if(a.kind==='plan'){
+      if(!planning||s.plan)return fail('bad')
+      const list=planList(fair,a.skus)
+      if(!list)return fail('budget')
+      s.plan=list
+      this.wire.to(seat,'match',this.matchView(seat)!)
+      return {ok:true,rev:s.rev}
+    }
+    if(planning && !s.plan)return fail('bad')
+    if(s.plan)fair={...fair,list:s.plan}
     if (a.kind === 'go') {
       if (!isPlace(a.to, fair.zones)) return fail('bad')
-      if (s.trip.to !== a.to) { s.trip = travel(s.trip, a.to, now); this.wire.all('walk', { match: m.id, seat, trip: s.trip }) }
+      if (!here && s.trip.to!==a.to) return fail('pace')
+      if (s.trip.to !== a.to) { s.trip = travel(s.trip, a.to, now)
+        s.distance=(s.distance??0)+(s.trip.end-now)*SPEED/1000
+        this.wire.all('walk', { match: m.id, seat, trip: s.trip }) }
       return { ok: true, rev: s.rev, trip: s.trip }
     }
     if (a.kind === 'take') {
       const x = typeof a.sku === 'string' ? PRODUCT.get(a.sku) : undefined
       if (!x || !fair.shelves[x.zone]?.includes(x.id)) return fail('bad')
       if (here !== x.zone) return fail('away')
-      if (m.config.rule === 'rush' && priceOf(s.cart) + x.price > fair.budget) return fail('budget')
+      if ((planning || m.config.rule === 'rush') && priceOf(s.cart) + x.price > fair.budget) return fail('budget')
       if (m.config.rule === 'order' && fair.list.find(l => (s.cart[l.sku] ?? 0) < l.qty)?.sku !== x.id) return fail('order')
       if (unitsOf(s.cart) >= CART_MAX) return fail('full')
+      if(now-(p.lastPick??-Infinity)<PICK_MS)return fail('pace')
+      p.lastPick=now
       s.cart = { ...s.cart, [x.id]: (s.cart[x.id] ?? 0) + 1 }; s.rev++; this.dirty = true
       return { ok: true, rev: s.rev }
     }
     if (a.kind === 'drop') {
       if (typeof a.sku !== 'string' || !Object.hasOwn(s.cart, a.sku)) return fail('moved')
       if (m.config.rule === 'order' && [...fair.list].reverse().find(l => s.cart[l.sku])?.sku !== a.sku) return fail('order')
+      s.returns=(s.returns??0)+1
       const { [a.sku]: q, ...rest } = s.cart
       s.cart = q > 1 ? { ...rest, [a.sku]: q - 1 } : rest; s.rev++; this.dirty = true
       return { ok: true, rev: s.rev }
@@ -332,13 +353,21 @@ export class Room {
     if (a.kind !== 'pay') return fail('bad')
     if (here !== 'quay') return fail('away')
     if (o.rev !== s.rev) return fail('stale')
+    if(now-(p.lastPay??-Infinity)<500)return fail('pace')
     const bill = audit(fair, s.cart)
-    if (!bill.ok) return fail('bill', bill.issues)
+    if (!bill.ok && !(planning && !bill.issues.length && bill.diff>=0)) {
+      p.lastPay=now
+      return fail('bill', bill.issues)
+    }
     if (m.config.rule === 'math' && a.answer !== receiptQuiz(fair).answer)
       return fail('bill', ['Bé tính lại các dòng bí mật nhé!'])
     s.paid = true
     p.tick = Math.floor((now - m.start!) / TICK)
-    this.end(now)
+    if(scored){
+      p.bank=tripScore(fair,planning,s.distance??0,s.returns??0)
+      this.dirty=true
+      this.wire.to(seat,'match',this.matchView(seat)!)
+    }else this.end(now)
     return { ok: true, rev: s.rev }
   }
   private maybeEnd(now: number) {
@@ -346,7 +375,7 @@ export class Room {
     if (!m || m.result || m.start === null) return
     const playing = this.here.map((s) => m.players.get(s.seat)).filter((p) => p !== undefined)
     const timeUp = m.end !== null && now >= m.end
-    if (timeUp || (m.config.mode !== 'free' && m.config.mode !== 'market' && playing.every((p) => p.tick !== null))) this.end(now)
+    if (timeUp || (strategic(m.config.rule) && playing.every(p=>p.tick!==null)) || (m.config.mode !== 'free' && m.config.mode !== 'market' && playing.every((p) => p.tick !== null))) this.end(now)
   }
   finish(seat: number, now: number) {
     const m = this.match
@@ -359,22 +388,26 @@ export class Room {
     const race = isRace(mode)
     const time = Math.min(now, m.end ?? now) - m.start!
     const won = isShop(mode) ? [...m.players].some(([seat,p])=>p.bank>0 && this.here.some(s=>s.seat===seat)) : mode === 'market' ? [...m.players.values()].some((p) => p.shop!.paid) : race || mode === 'free' || grade(m.level, m.shared!.board).ok
+    const scored=strategic(m.config.rule)
     const list: Rank[] = this.progress().map((p) => {
       const s = this.seats.find((x) => x.seat === p.seat)
-      return { seat: p.seat, name: s?.name ?? 'Bé cũ', badge: s?.badge ?? 'tho', rank: null, count: mode === 'race' || mode === 'blitz' ? this.score(m.players.get(p.seat)!) : p.count, time: mode === 'race' || mode === 'market' ? p.finished : null, left: !s || s.left }
+      return { seat: p.seat, name: s?.name ?? 'Bé cũ', badge: s?.badge ?? 'tho', rank: null, count: scored ? p.bank : mode === 'race' || mode === 'blitz' ? this.score(m.players.get(p.seat)!) : p.count, time: mode === 'race' || mode === 'market' ? p.finished : null, left: !s || s.left }
     })
     // Bạn đã về đích rồi mới rời phòng vẫn giữ thứ hạng.
     const out = (r: Rank) => Number(r.left && r.time === null)
     const time0 = (r: Rank) => r.time ?? Number.MAX_SAFE_INTEGER
     list.sort((a, b) => out(a) - out(b) || time0(a) - time0(b) || b.count - a.count)
     // Đi chợ chỉ có một người thắng; những bạn khác không xếp hạng.
-    if (mode === 'market') { if (won) list[0].rank = 1 } else if (race && won) list.forEach((r, i) => {
+    if(scored){
+      list.sort((a,b)=>b.count-a.count)
+      list.forEach((r,i)=>{if(r.time!==null)r.rank=i && list[i-1].count===r.count ? list[i-1].rank : i+1})
+    }else if (mode === 'market') { if (won) list[0].rank = 1 } else if (race && won) list.forEach((r, i) => {
       if (out(r)) return
       const prev = list[i - 1]
       r.rank = prev && prev.time === r.time && prev.count === r.count ? prev.rank : i + 1
     })
     m.result = { mode, level: m.level, won, time, ranks: list, record: null }
-    if (won && mode !== 'free') {
+    if (won && mode !== 'free' && !scored) {
       // Kỷ lục chỉ sống trong phòng này, không ghi vào bản lưu cá nhân.
       const top = list[0]
       const value = isShop(mode) || mode === 'blitz' ? -top.count : mode === 'race' || mode === 'market' ? top.time : time

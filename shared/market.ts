@@ -211,3 +211,35 @@ export function receiptQuiz(fair: Fair) {
   const rows = fair.list.slice(0, fair.level > 10 ? 3 : 2).reverse()
   return { rows, answer: rows.reduce((sum, l) => sum + PRODUCT.get(l.sku)!.price * l.qty, 0) }
 }
+
+export const PICK_MS = 270
+export const strategic = (rule?:string) => rule==='plan'||rule==='green'
+export function allowance(f:Fair){
+  let lo=0, hi=0
+  for(const z of f.zones){
+    const prices=f.shelves[z]!.map(k=>PRODUCT.get(k)!.price)
+    lo+=Math.min(...prices);hi+=Math.max(...prices)
+  }
+  return lo+Math.floor((hi-lo)*.48/1000)*1000
+}
+// One featured item per aisle. Shelf order is already seeded for the room.
+export function stars(f:Fair,sku:string){
+  const p=PRODUCT.get(sku)!, shelf=f.shelves[p.zone]!
+  const prices=shelf.map(k=>PRODUCT.get(k)!.price)
+  return 1+Math.round(4*(p.price-Math.min(...prices))/Math.max(1,Math.max(...prices)-Math.min(...prices)))+(shelf[0]===sku?1:0)
+}
+export function planList(f:Fair, skus:unknown){
+  if(!Array.isArray(skus)||skus.length!==f.zones.length)return null
+  let sum=0
+  for(const [i,z] of f.zones.entries()){
+    const sku=skus[i]
+    if(typeof sku!=='string'||!f.shelves[z]?.includes(sku))return null
+    sum+=PRODUCT.get(sku)!.price
+  }
+  if(sum>f.budget)return null
+  return skus.map((sku:string)=>({sku,qty:1}))
+}
+export function tripScore(f:Fair,plan:boolean,distance:number,returns:number){
+  const bonus=plan?f.list.reduce((n,l)=>n+stars(f,l.sku)*10,0):0
+  return Math.max(1,200+bonus-Math.round(distance)-5*returns)
+}

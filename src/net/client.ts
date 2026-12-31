@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client'
 import { dataVersion, levelsOf, type Act, type Action, type Grade, type ShopAction, type ShopView, type Badge, type Config, type Joined, type MatchView, type Op, type OpAck, type Patch, type Reason, type RoomView, type ToClient, type ToServer } from '../../shared/protocol'
 import { apply, judge, newTable, type Table } from '../../shared/table'
-import type { Trip } from '../../shared/market'
+import { PICK_MS, SPEED, type Trip } from '../../shared/market'
 
 export type Link = 'off' | 'connecting' | 'on' | 'retry'
 export interface Pending { op: Op; at: number; sent: boolean }
@@ -252,10 +252,17 @@ export class Net {
     }
     return { ...s, trip: this.state.trips[this.state.seat] ?? s.trip, cart, waiting }
   }
+  private lastPickup=-Infinity
   private billAnswer?: number
   buy(act: ShopAction) {
     const { match, issues } = this.state
     if (!match?.shop || !this.running) return
+    if (match.shop.paid || this.state.paying) return
+    if(act.kind==='go' && (match.shop.trip.end>this.now() || this.state.pending.some(p=>p.op.act.kind==='go')))return
+    if(act.kind==='take'){
+      if(performance.now()-this.lastPickup<PICK_MS)return false
+      this.lastPickup=performance.now()
+    }
     if (act.kind === 'pay') {
       if (this.state.paying) return
       // Đợi mọi lần nhặt, trả được xác nhận rồi mới gửi đúng một hóa đơn.
@@ -299,6 +306,11 @@ export class Net {
         const n = (shop.cart[a.sku] ?? 0) + (a.kind === 'take' ? 1 : -1), { [a.sku]: _, ...rest } = shop.cart
         next.cart = n > 0 ? { ...rest, [a.sku]: n } : rest; next.rev = r.rev
       }
+      if(r.ok && a.kind==='go' && r.trip && r.trip.to!==shop.trip.to){
+        next.trip=r.trip
+        next.distance=(shop.distance??0)+(r.trip.end-r.trip.start)*SPEED/1000
+      }
+      if(r.ok && a.kind==='drop')next.returns=(shop.returns??0)+1
       this.set({
         pending, match: { ...now, shop: next }, ...(a.kind === 'pay' ? { paying: false, issues: r.issues ?? null } : {}),
         ...(r.trip ? { trips: { ...this.state.trips, [this.state.seat]: r.trip } } : {}),

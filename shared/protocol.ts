@@ -7,7 +7,7 @@ import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 7
+export const PROTOCOL = 8
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -28,7 +28,7 @@ export const MODES: Record<Mode, { name: string; text: string }> = {
   free: { name: 'Trang trí tự do', text: 'Cùng bày một căn phòng theo ý thích. Chủ phòng bấm Hoàn tất khi đã xinh.' },
   race: { name: 'Đua xếp kệ', text: 'Mỗi người một bàn, cùng một đề. Ai xếp xong trước thì thắng.' },
   ...shops,
-  market: { name: 'Đi chợ', text: 'Mua đúng danh sách, vừa đủ tiền. Ai có hóa đơn đúng đầu tiên thì thắng.' },
+  market: { name: 'Đi chợ', text: 'Chọn luật đua tốc độ hoặc thi tính tiền và tìm đường.' },
   blitz: { name: 'Đua 90 giây', text: 'Cùng chuỗi kệ, mỗi ô đúng được một điểm. Hết giờ ai nhiều điểm hơn thì thắng.' },
 }
 export const BADGES: Record<Badge, { name: string; icon: string }> = {
@@ -45,6 +45,8 @@ export { SIZES }
 export const shoppingRules = {
   classic: { name: 'Tự chọn', text: 'Chọn đường đi tùy ý. Mua đúng và thanh toán trước trong 5 phút.' },
   math: { name: 'Hóa đơn bí mật', text: 'Danh sách xáo trộn, bé lấy món nào trước cũng được. Ở quầy, tính tổng 2–3 dòng được hỏi để thắng nhé!' },
+  plan: { name: 'Ví nhỏ thông minh', text: 'Chọn một món mỗi khu trong ngân sách rồi mua đúng kế hoạch. Mỗi sao thêm 10 điểm. Đường ngắn và ít trả đồ sẽ có lợi.' },
+  green: { name: 'Đường về ngắn nhất', text: 'Cùng danh sách, tự chọn thứ tự ghé các khu. Mua đúng, đi ít bước và ít trả hàng để thắng.' },
   rush: { name: 'Chớp nhoáng', text: 'Chỉ có 90–180 giây tùy số món. Không được lấy món vượt số tiền còn lại.' },
   order: { name: 'Theo thứ tự', text: 'Lấy đủ từng dòng từ trên xuống. Muốn sửa, trả món cuối trước.' },
 }
@@ -65,16 +67,16 @@ export interface MatchView {
   shop: ShopView | null
 }
 /** Phần riêng của một người đi chợ. */
-export interface ShopView { fair: Fair; cart: Cart; trip: Trip; rev: number; paid: boolean }
+export interface ShopView { distance?: number; returns?:number; fair: Fair; cart: Cart; trip: Trip; rev: number; paid: boolean }
 /** other là món đang đứng ở ô đích, null nếu ô trống. */
 export type Action =
   | { kind: 'place'; item: number; to: number; other: number | null }
   | { kind: 'move'; item: number; from: number; to: number; other: number | null }
   | { kind: 'store'; item: number; from: number }
-export type ShopAction = { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay'; answer?: number }
+export type ShopAction = { kind:'plan'; skus:string[] } | { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay'; answer?: number }
 export type Act = {kind:'serve'; answer:string[]} | Action | { kind: 'check' } | ShopAction
 export interface Op { match: string; round: number; id: string; rev: number; act: Act }
-export type Reason = 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'
+export type Reason = 'pace' | 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'
 export type { Grade } from '../src/engine/studio'
 import type { Grade } from '../src/engine/studio'
 export interface OpAck { ok: boolean; reason?: Reason; by?: number; rev: number; grade?: Grade; trip?: Trip; issues?: string[] }

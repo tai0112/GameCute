@@ -99,7 +99,7 @@
 .studio.market .routeTo { display:flex; gap:5px; align-items:center; min-width:0; width:100%; text-align:left; padding:2px; border:none; background:transparent; box-shadow:none; line-height:1.2; font-size:inherit; touch-action:manipulation; }
 .studio.market .routeTo:active, .studio.market .routeTo:hover { background:#ffebf2; }
 .market li[data-next] { outline:2px solid #a43e66; outline-offset:-2px; border-radius:12px; background:#fff0d2; }
-.market .lines .routeTo::after { content:'›'; font-size:22px; color:#9c365f; }
+.market .lines .routeTo::after { content:'₫'; font-size:16px; color:#9c365f; }
 .market .pickup, .market .chip, .market .pay {touch-action:manipulation;}
 @media(max-width:600px) {
   .studio.net > header {flex-wrap:wrap; gap:4px;}
@@ -121,3 +121,10 @@
 .results .nextRound { display:grid; gap:5px; text-align:center; padding:12px; margin:10px 0; border-radius:18px; background:#ffedf2; }
 .results .nextRound .btn.main { min-height:50px; background:#a43e66; color:white; font-size:17px; }
 .results .nextRound .btn.main[aria-pressed=true] { background:var(--mint); color:var(--plum); }
+.marketPlan{max-height:64dvh;overflow:auto;overscroll-behavior:contain;padding:0 5px 15px}
+.planSummary{position:sticky;top:0;z-index:2;background:#fff5ea;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px;border-radius:15px;box-shadow:0 3px 8px #80355516}
+.planSummary strong{color:#99325e;margin-right:auto}
+.planOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,47%),1fr));gap:8px;margin:6px 0 14px}
+.planOptions button{display:grid;justify-items:center;gap:2px;font-size:14px}
+.planOptions button[aria-pressed=true]{outline:2px solid #ffb3cb;outline-offset:-4px}
+.routeScore{flex:none;max-width:37%;font-size:12px;color:#882a50}
