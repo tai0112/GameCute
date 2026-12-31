@@ -6,7 +6,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { steerTrip, coldItem, challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -288,12 +288,15 @@ export class Room {
     let ack: OpAck
     if(m.pair){
       const d=m.pair
+      const oldLines=d.lines.length
       if(o.act.kind!=='serve'||!playPair(d,[...m.players.keys()].indexOf(seat),o.act.answer,now-m.start))return fail('bad')
       if(m.config.mode==='farm')this.crops=d.boards[0].slice()
       if(d.series.length===1) [...m.players.values()].forEach((q,i)=>q.bank=d.scores[i])
       this.active=now
       ack={ok:true,rev:0}
-      this.sendMatch()
+      if(m.config.mode==='draw'&&d.lines.length===oldLines+1&&d.turn===[...m.players.keys()].indexOf(seat)&&d.lines.length){
+        for(const [idx,id] of [...m.players.keys()].entries())this.wire.to(id,'ink',{id:m.id,step:d.step,stroke:d.lines[d.lines.length-1],rev:d.local[idx],index:d.lines.length-1})
+      }else this.sendMatch()
     }else if (isShop(m.config.mode) && !isDuo(m.config.mode)) {
       if (o.act.kind !== 'serve' || !validOrder(m.config.mode,m.id,m.level,p.round,o.act.answer)) return fail('bad')
       if (now - (p.servedAt ?? m.start) < 450) return fail('busy')
@@ -345,6 +348,22 @@ export class Room {
       }
     }
     return { ok: true, rev: t.rev, grade: g }
+  }
+  steer(seat:number, v:{match:string; x:number; z:number}, now:number) {
+    const m=this.match, s=m?.players.get(seat)?.shop
+    if (!v || !m?.fair || m.id!==v.match || !s || s.paid || m.result || this.phase!=='playing' ||
+        m.start===null || now<m.start || (m.end!==null && now>=m.end) ||
+        !this.online.some(p=>p.seat===seat) || !Number.isFinite(v.x) || !Number.isFinite(v.z) ||
+        Math.abs(v.x)>2 || Math.abs(v.z)>2) return
+    if ((m.config.rule==='plan'||s.mission?.rule==='meal')&&!s.plan) return
+    if (s.mission?.rule==='memory' && now-m.start<15000) return
+    const prev=s.trip
+    if (!prev.manual && !v.x && !v.z) return
+    s.trip=steerTrip(prev,m.fair.zones,v.x,v.z,now)
+    // Replace only the unused part of the previous segment.
+    s.distance=Math.max(0,(s.distance??0)-Math.max(0,prev.end-now)*SPEED/1000)+(s.trip.end-now)*SPEED/1000
+    this.active=now
+    this.wire.all('walk',{match:m.id,seat,trip:s.trip,distance:s.distance})
   }
   /** Đi chợ. Kiểm tra giỏ và ghi người thắng trong cùng một lượt xử lý nên không thể có hai người thắng. */
   private shopping(m: Match, fair: Fair, p: Player, seat: number, o: Op, now: number): OpAck {
@@ -403,6 +422,10 @@ export class Room {
       if(v){
         const price=quote(fair,v.rule,x.id,unitsOf(s.cart),elapsed)
         if(v.rule==='flux'&&spent(v)+price>fair.budget)return fail('budget')
+        if(v.rule==='fresh'){
+          if(x.id===coldItem(fair))v.chilledAt??=elapsed
+          else if(v.chilledAt!==undefined)v.mistakes+=2
+        }
         v.first??=x.id
         ;(v.prices[x.id]??=[]).push(price)
         ;(v.lights[x.id]??=[]).push(v.rule==='night'&&eventZone(fair,v.rule,elapsed).zone===here)
@@ -443,6 +466,7 @@ export class Room {
       if(typeof a.voucher!=='number'||!Number.isInteger(a.voucher)||!coupons(v)[a.voucher]?.value)return fail('bill',['Mã này chưa đủ điều kiện.'])
       v.voucher=a.voucher
     }
+    if(v?.rule==='fresh'&&v.chilledAt!==undefined&&elapsed-v.chilledAt<=35000)v.coldBonus=40
     s.paid = true
     p.tick = Math.floor((now - m.start!) / TICK)
     if(scored){

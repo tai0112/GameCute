@@ -1,3 +1,4 @@
+import {Kitchen} from './Kitchen'
 import { Mochi } from '../art/Room'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { duo, costs, dist, fruit, pack, toys, words, outfits, themes, clawPos, row, together } from '../../shared/duo'
@@ -10,9 +11,16 @@ import { useBeat } from './MatchParts'
 import './duo.css'
 
 const inks = ['#522c55', '#d53f69', '#267e8a', '#fc992e', '#8861d2']
-function Sketch({ lines, send, draw }: { lines: number[][]; send: (...v: number[]) => void; draw: boolean }) {
-  const [pen, color] = useState(0),
-    [draft, set] = useState<number[]>([])
+function Sketch({ lines, send, draw,rev,busy }: { lines: number[][]; send: (...v: number[]) => void; draw: boolean;rev:number;busy:boolean }) {
+  const [pen,color]=useState(0),[queue,setQueue]=useState<{rev:number;line:number[]}[]>([])
+  const trace=useRef<number[]>([]),preview=useRef<SVGPolylineElement>(null),sent=useRef(-1)
+  const pending=queue.filter(q=>q.rev>=rev)
+  useEffect(()=>{
+    if(!draw||busy||sent.current===rev||pending[0]?.rev!==rev)return
+    sent.current=rev
+    send(...pending[0].line)
+  },[rev,draw,busy,queue])
+  const clear=()=>{trace.current=[];preview.current?.setAttribute('points','')}
   const point = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     return [e.clientX - r.left, e.clientY - r.top].map((n) =>
@@ -29,28 +37,35 @@ function Sketch({ lines, send, draw }: { lines: number[][]; send: (...v: number[
         onPointerDown={(e) => {
           if (draw && e.isPrimary) {
             e.currentTarget.setPointerCapture(e.pointerId)
-            set(point(e))
+            trace.current=point(e)
           }
         }}
         onPointerMove={(e) => {
           if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
           const [x, y] = point(e)
-          set((old) => (old.length >= 2 && Math.hypot(x - old[old.length - 2], y - old[old.length - 1]) < 4 ? old : [...old, x, y]))
+          const old=trace.current
+          if(!old.length||Math.hypot(x-old[old.length-2],y-old[old.length-1])<2)return
+          old.push(x,y)
+          if(old.length>2048)trace.current=old.filter((_,k)=>k%4<2)
+          preview.current?.setAttribute('points',trace.current.join(' '))
         }}
-        onPointerCancel={() => set([])}
+        onPointerCancel={clear}
         onPointerUp={(e) => {
-          if (!draw || !draft.length) return
-          const pts = [...draft, ...point(e)],
+          if (!draw || !trace.current.length || !e.isPrimary) return
+          const pts = [...trace.current, ...point(e)],
             n = pts.length / 2
           const path = Array.from({ length: Math.min(30, n) }, (_, k) => {
             const j = Math.round((k * (n - 1)) / (Math.min(30, n) - 1)) * 2
             return pts.slice(j, j + 2)
           }).flat()
-          send(pen, 0, ...path)
-          set([])
+          if(lines.length+pending.length<250)setQueue(old=>{
+            const todo=old.filter(q=>q.rev>=rev)
+            return [...todo,{rev:rev+todo.length,line:[pen,0,...path]}]
+          })
+          clear()
         }}
       >
-        {[...lines, [pen, ...draft]].map(([ink, ...p], k) => (
+        {[...lines,...pending.map(({line})=>[line[0],...line.slice(2)])].map(([ink, ...p], k) => (
           <polyline
             key={k}
             points={p.join(' ')}
@@ -61,7 +76,9 @@ function Sketch({ lines, send, draw }: { lines: number[][]; send: (...v: number[
             strokeLinecap="round"
           />
         ))}
+        <polyline ref={preview} fill="none" stroke={inks[pen]} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
+      {lines.length>=250&&<small>Giấy đã đầy, bé lùi nét hoặc xoá để vẽ lại.</small>}
       {draw && (
         <div className="pairActions">
           {inks.map((c, k) => (
@@ -75,8 +92,9 @@ function Sketch({ lines, send, draw }: { lines: number[][]; send: (...v: number[
               ●
             </button>
           ))}
-          <button onClick={() => send(9)}>Xoá</button>
-          <button onClick={() => send(8)}>Đổi vai</button>
+          <button disabled={busy||!!pending.length||!lines.length} onClick={()=>send(7)}>Lùi nét</button>
+          <button disabled={busy||!!pending.length} onClick={() => send(9)}>Xoá</button>
+          <button disabled={busy||!!pending.length} onClick={() => send(8)}>Đổi vai</button>
         </div>
       )}
     </>
@@ -112,11 +130,11 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
   useBeat(200, d.series.length > 1)
   const elapsed = () => net.now() - m.start!
   useEffect(() => {
-    net.onRefused = () => tell('Thử lại nhé, bàn vừa thay đổi.')
+    net.onRefused = () => tell(g==='kitchen'?'Xem lại nguyên liệu và dụng cụ trên phiếu nhé!':'Thử lại nhé, bàn vừa thay đổi.')
     return () => {
       net.onRefused = () => {}
     }
-  }, [net])
+  }, [net,g])
   const send = (...v: number[]) => {
     if (s.pending.length || m.result || s.link !== 'on') return
     if (performance.now() - last.current < 215 && !together(g)) {
@@ -169,17 +187,8 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
       3,
     )
   } else if (g === 'kitchen') {
-    hint =
-      ['🍓 Sinh tố dâu', '🍳 Trứng ốp', '🥐 Bánh sừng bò', '🍚 Cơm nóng'][d.target % 4] +
-      ' · ' +
-      (turn ? (i ? 'Chọn dụng cụ' : 'Chọn nguyên liệu') : 'Chờ bếp bên kia')
-    board = grid(
-      4,
-      (k) =>
-        (i ? ['🧋 Máy xay', '🍳 Chảo', '♨️ Lò nướng', '🍲 Nồi cơm'] : ['🍓 Dâu', '🥚 Trứng', '🌾 Bột', '🌾 Gạo'])[k],
-      () => turn,
-      2,
-    )
+    hint='Chạm phiếu để đổi đơn · Nhấc đúng lúc được 3 sao'
+    board=<Kitchen pots={d.pots} me={i} level={d.level} elapsed={elapsed} send={send}/>
   } else if (g === 'secret') {
     hint = 'Nói cho bé kia biết hình ' + toys[d.secret] + ' · ' + (d.keys[i] ? 'Đã mở một ổ!' : 'Chọn hình bé kia đọc')
     board = grid(
@@ -192,7 +201,7 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
     hint = turn ? 'Vẽ cho bé kia đoán · ' + words[d.secret] : 'Bé kia đang vẽ gì nhỉ?'
     board = (
       <>
-        <Sketch key={d.step} lines={d.lines} send={send} draw={turn} />
+        <Sketch rev={d.rev} busy={!!s.pending.length||s.link!=='on'||!!m.result} key={d.step} lines={d.lines} send={send} draw={turn} />
         {!turn &&
           grid(
             words.length,
@@ -314,8 +323,8 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
                 ? '🎯'
                 : '·'
           : (d.pos[0] === k ? '🐱' : '') + (d.pos[1] === k ? '🐰' : '') ||
-            ([3, 12].includes(k) ? '🔑' : [5, 10].includes(k) ? '💎' : '·'),
-      (k) => dist(k, p) === 1 && (move ? ![5, 10].includes(k) && +(row(k) !== row(p)) === i : turn),
+            (d.tiles[k]||'·'),
+      (k) => dist(k, p) === 1 && (move ? ![5, 10].includes(k) && +(row(k) !== row(p)) === i : turn&&d.tiles[k]!=='🪨'),
     )
   }
   return (

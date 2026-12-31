@@ -83,7 +83,7 @@ export function route(from: string, to: string): string[] {
   return walk(from, '') ?? [from]
 }
 /** Hành trình: các điểm, nút tương ứng ('' là giữa đường) và thời gian theo giờ máy chủ. */
-export interface Trip { to: Place; nodes: string[]; points: Spot[]; start: number; end: number }
+export interface Trip { manual?: boolean; to: Place; nodes: string[]; points: Spot[]; start: number; end: number }
 export const standAt = (to: Place, at: number): Trip => ({ to, nodes: [to], points: [NODES[to]], start: at, end: at })
 export function walkAt(t: Trip, now: number): { at: Spot; leg: number } {
   let left = (Math.max(0, now - t.start) / 1000) * SPEED
@@ -94,11 +94,39 @@ export function walkAt(t: Trip, now: number): { at: Spot; leg: number } {
   }
   return { at: t.points.at(-1)!, leg: t.points.length - 1 }
 }
+/** Short server-timed segments stop on their own if the controller disconnects. */
+export function steerTrip(t: Trip, zones: ZoneId[], dx: number, dz: number, now: number): Trip {
+  const start = walkAt(t, now).at
+  let [x,z] = start
+  const norm = Math.hypot(dx,dz), back = Math.min(...zones.map(id=>NODES[id][1])) - .65
+  const points = [start]
+  let length = 0
+  if (norm > .01) {
+    // Slide along the front edges of the shelves and the walls.
+    for (let i=0; i<12; i++) {
+      const step = SPEED * .02
+      const width = z < 3 ? 1.5 : 3.65
+      const nx = Math.max(-width,Math.min(width,x+step*dx/norm))
+      const nz = Math.max(Math.abs(nx)>1.5 ? 3 : back,Math.min(5.4,z+step*dz/norm))
+      if (x===nx && z===nz) break
+      length += Math.hypot(nx-x,nz-z)
+      x=nx; z=nz
+      points.push([x,z])
+    }
+  }
+  const to = [...zones,'quay' as const].find(id=>far([x,z],NODES[id])<=1.12) ?? 'cua'
+  return {manual:true,to,points,nodes:[],start:now,end:now+length*1000/SPEED}
+}
 /** Đổi đích giữa đường thì đi tiếp từ đúng chỗ đang đứng, không nhảy vị trí. */
 export function travel(t: Trip, to: Place, now: number): Trip {
   const { at, leg } = walkAt(t, now)
   let nodes: string[]
-  if (leg >= t.points.length - 1) nodes = route(t.to, to)
+  if (t.manual) {
+    // Join the centre aisle from wherever the joystick stopped.
+    const join = Math.abs(at[0])>1.5 ? 'a0' : ['a0','a1','a2','a3','quay'].sort((a,b)=>
+      len(at,route(a,to))-len(at,route(b,to)))[0]
+    nodes = ['',...route(join,to)]
+  } else if (leg >= t.points.length - 1) nodes = route(t.to, to)
   else {
     const ends = [t.nodes[leg], t.nodes[leg + 1]].filter(Boolean)
     // Đang ở giữa cạnh a–b: đi về đầu nào cho đường ngắn hơn.
@@ -245,6 +273,7 @@ export function tripScore(f:Fair,plan:boolean,distance:number,returns:number){
 }
 
 export const challenges = {
+  fresh:{name:'Chuyến hàng lạnh',text:'Lấy món có bông tuyết cuối cùng và về quầy trong 35 giây để nhận 40 điểm. Mua thêm món thường sau đồ lạnh mất 10 điểm mỗi món.'},
   memory:{name:'🧠 Siêu trí nhớ',text:'Ghi nhớ danh sách trong 15 giây đầu. Khi phiếu úp xuống, bé mới xuất phát. Mỗi lần thử hóa đơn sai trừ 5 điểm.'},
   sale:{name:'🏷️ Săn sale',text:'Cứ 15 giây một khu giảm 30%. Giá được giữ lúc lấy hàng. Mỗi 1.000đ tiết kiệm thêm 1 điểm.'},
   voucher:{name:'🎟️ Cao thủ voucher',text:'Chọn một mã tại quầy. So sánh mức giảm, điều kiện và giới hạn. Mỗi 1.000đ giảm thêm 1 điểm.'},
@@ -262,6 +291,8 @@ export type Challenge=keyof typeof challenges
 export const challenge=(r?:string):r is Challenge=>!!r&&Object.hasOwn(challenges,r)
 export interface Mission {
   rule:Challenge
+  chilledAt?:number
+  coldBonus?:number
   team?:number
   secret?:string
   first?:string
@@ -333,5 +364,11 @@ export function coupons(v:Mission){
 export function saving(v:Mission){return v.voucher===undefined?0:coupons(v)[v.voucher]?.value??0}
 export function reward(f:Fair,v:Mission){
   const moneyBack=['sale','flux','voucher'].includes(v.rule)?Math.floor((f.budget-spent(v)+saving(v))/1000):0
-  return moneyBack+Object.values(v.lights).flat().filter(Boolean).length*4+(v.secret&&v.first===v.secret?30:0)-5*v.mistakes
+  return (v.coldBonus??0)+moneyBack+Object.values(v.lights).flat().filter(Boolean).length*4+(v.secret&&v.first===v.secret?30:0)-5*v.mistakes
+}
+
+export function coldItem(f:Fair){
+ const list=f.list.filter(l=>PRODUCT.get(l.sku)?.zone==='sua')
+ const options=list.length?list:f.list
+ return options[f.seed%options.length]?.sku
 }

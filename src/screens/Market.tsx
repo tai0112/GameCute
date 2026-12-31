@@ -1,3 +1,6 @@
+import './refresh.css'
+import { MarketPad } from './MarketPad'
+import {coldItem} from '../../shared/market'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createMarket } from '../art/lazy'
 import { draftShape } from '../art/draft'
@@ -61,10 +64,11 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   const v=shop.mission
   const [weigh,setWeigh]=useState(''),[grams,setGrams]=useState(0)
   const [steps,setSteps]=useState<number[]>([])
+  const [tools,toggleTools]=useState(false)
   const [checkout,showCheckout]=useState(false)
   const elapsed=m.start===null?0:Math.max(0,net.now()-m.start)
   const active=room.phase==='playing'&&!m.result&&!shop.paid
-  useBeat(500,!!active && (rule==='sale'||rule==='night'||rule==='memory'&&elapsed<15500))
+  useBeat(500,!!active && (rule==='fresh'||rule==='sale'||rule==='night'||rule==='memory'&&elapsed<15500))
   const studying=rule==='memory'&&active&&elapsed<15000
   const covered=rule==='memory'&&!m.result&&!studying
   const event=active && (rule==='sale'||rule==='night')?eventZone(fair,rule,elapsed):null
@@ -79,7 +83,7 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   // Vẽ lại đúng lúc tới nơi để mở quầy hàng.
   const [step, arrive] = useState(0)
   useEffect(() => { if (!walking) return; const t = setTimeout(() => arrive((n) => n + 1), trip.end - net.now() + 15); return () => clearTimeout(t) }, [trip.end, walking, net, step])
-  useEffect(() => { close(null) }, [trip.to, trip.start])
+  useEffect(() => { close(null); toggleTools(false) }, [trip.to, trip.start])
 
   // Chỉ bày lại hàng khi có sơ đồ mới, không theo từng gói tiến độ.
   useLayoutEffect(() => { scene.current?.lay(live.current) }, [m.id, solid])
@@ -96,6 +100,12 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   useLayoutEffect(() => { scene.current?.set(folk, settings.calm, light, trip.to) })
   useEffect(() => { if (room.phase === 'loading' && s.link === 'on' && ready && !me?.loaded) net.loaded(m.id) }, [room.phase, s.link, ready, me?.loaded, m.id, net])
   useEffect(() => { say(''); setSheet(null); open(null);setWeigh('');showCheckout(false);setSteps([]) }, [m.id])
+  useEffect(()=>{
+    const wide=matchMedia('(min-width:560px) and (min-aspect-ratio:1/1)')
+    const syncPanel=()=>{ if(wide.matches) open(null) }
+    wide.addEventListener('change',syncPanel)
+    return ()=>wide.removeEventListener('change',syncPanel)
+  },[])
   const paid = shop.paid || m.progress.some((p) => p.seat === s.seat && p.finished !== null) ? fair.level : 0
   const rewarded = useRef<string>('')
   useEffect(() => {
@@ -155,13 +165,14 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   const price=(sku:string)=>v?quote(fair,v.rule,sku,units,elapsed):PRODUCT.get(sku)!.price
   const stored=v?unitsOf(v.stored):0
   const clue=rule==='mochi'
-  const missionText=event?(rule==='night'?'🏮 +4 điểm':'🏷️ −30%')+' · '+ZONES[event.zone].name+' · '+event.seconds+'s':
+  const cold=rule==='fresh'?coldItem(fair):undefined
+  const missionText=cold&&v?(v.chilledAt===undefined?'❄️ Lấy cuối · '+PRODUCT.get(cold)!.name+' '+PRODUCT.get(cold)!.size:elapsed-v.chilledAt>35000?'Đã hết thưởng lạnh · Vẫn thanh toán được':'❄️ Về quầy trong '+Math.ceil((35000-elapsed+v.chilledAt)/1000)+' giây · +40') :event?(rule==='night'?'🏮 +4 điểm':'🏷️ −30%')+' · '+ZONES[event.zone].name+' · '+event.seconds+'s':
     v?.secret?(v.first?(v.first===v.secret?'💌 +30 điểm':'💌 Đã lỡ thưởng'):'💌 Lấy trước '+PRODUCT.get(v.secret)!.name+' '+PRODUCT.get(v.secret)!.size):
     v?.team!==undefined?(v.team?'🌸 Đội Hoa':'🍓 Đội Dâu')+' · Chung giỏ và ví':
     rule==='limited'?'🧺 Mang '+(units-stored)+'/3 · Đã gửi '+stored:
     rule==='recipe'?'🍳 '+dish(fair).title:covered?'🧠 Phiếu đã úp':clue?'🐱 Mochi nhờ bé tìm hình':rule==='flux'?'📈 Giá đổi theo số món trong giỏ':''
   const detail=(sku:string)=>{open(null);const p=PRODUCT.get(sku)!;say((clue?'Mochi':p.name)+' · '+p.size+' · '+money(price(sku))+' · Khu '+ZONES[p.zone].name)}
-  const line = shop.paid ? 'Đã thanh toán! Bé chờ các bé khác hoàn tất nhé.' : planning ? 'Bé chọn một món ở mỗi khu trước khi đi nhé!' : s.paying ? 'Đang gửi hóa đơn…' : s.issues ? 'Chưa đúng rồi, bé xem lại nhé:' : msg || (walking ? `Đang đi tới ${nameOf(trip.to)}…` : loose ? 'Giỏ đủ số lượng rồi nhưng chưa khớp. Bé kiểm tra lại nhãn nhé!' : got === need && units === need ? 'Đủ đồ rồi! Về quầy thanh toán thôi.' : here === 'quay' ? 'Đã tới quầy. Kiểm tra giỏ rồi thanh toán.' : here === 'cua' ? v?shoppingRules[rule].text:`${fairOf(fair.level).note} Tự chọn khu trên bản đồ nhé.` : 'Chạm món để lấy. Đóng quầy để xem bản đồ.')
+  const line = shop.paid ? 'Đã thanh toán! Bé chờ các bé khác hoàn tất nhé.' : planning ? 'Bé chọn một món ở mỗi khu trước khi đi nhé!' : s.paying ? 'Đang gửi hóa đơn…' : s.issues ? 'Chưa đúng rồi, bé xem lại nhé:' : msg || (walking ? trip.manual ? "Thả gần kệ để xem hàng" : `Đang đi tới ${nameOf(trip.to)}…` : loose ? 'Giỏ đủ số lượng rồi nhưng chưa khớp. Bé kiểm tra lại nhãn nhé!' : got === need && units === need ? 'Đủ đồ rồi! Về quầy thanh toán thôi.' : here === 'quay' ? 'Đã tới quầy. Kiểm tra giỏ rồi thanh toán.' : here === 'cua' ? flat ? 'Chọn khu bé muốn tới' : 'Kéo cần ✿ hoặc dùng WASD · Thả gần kệ để mua' : 'Vuốt xem hàng · Chạm để lấy')
   const zone = !shop.paid && here && here !== 'quay' && here !== 'cua' && here !== shut ? here : null
   const minus = (sku: string) => <button className="minus" aria-label={`Trả một ${PRODUCT.get(sku)!.name} ${PRODUCT.get(sku)!.size}`} disabled={!cart[sku] || !!m.result || shop.paid || cart[sku]<=(v?.stored[sku]??0)} onClick={() => buy({ kind: 'drop', sku })}>−</button>
 
@@ -179,7 +190,7 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
   }
   const list = (
     <ul className="lines">{wants.map((l) => { const p = PRODUCT.get(l.sku)!, n = cart[l.sku] ?? 0; return (
-      <li key={l.sku} data-next={rule === 'order' && next === l || undefined} data-here={p.zone === at || undefined} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><button className="routeTo" onClick={() => detail(l.sku)} aria-label={clue?'Mochi · '+p.size:`Xem giá ${p.name} ở ${ZONES[p.zone].name}`}><Pic sku={l.sku} size={44} /><span><b>{clue?'🐾':p.name}</b><small>{p.size} · {ZONES[p.zone].icon} {ZONES[p.zone].name}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n === l.qty ? '✓ ' : ''}${n}/${l.qty}`}</em></button></li>) })}</ul>
+      <li key={l.sku} data-next={rule === 'order' && next === l || undefined} data-here={p.zone === at || undefined} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><button className="routeTo" onClick={() => detail(l.sku)} aria-label={clue?'Mochi · '+p.size:`Xem giá ${p.name} ở ${ZONES[p.zone].name}`}><Pic sku={l.sku} size={44} /><span><b>{cold===l.sku?'❄️ ':''}{clue?'🐾':p.name}</b><small>{p.size} · {ZONES[p.zone].icon} {ZONES[p.zone].name}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n === l.qty ? '✓ ' : ''}${n}/${l.qty}`}</em></button></li>) })}</ul>
   )
   const basket = (
     <ul className="lines cart">{Object.entries(cart).map(([sku, n]) => { const p = PRODUCT.get(sku)!; return (
@@ -196,14 +207,18 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
       </header>
       <div className="wallet" aria-label="Ví tiền">{missionText&&<b className="eventPill">{missionText}</b>}<span>Ví <b>{money(fair.budget)}</b></span><span>Tạm tính <b>{money(total)}</b></span><span data-short={left < 0 || undefined}>{left < 0 ? '⚠ Thiếu' : 'Còn'} <b>{money(Math.abs(left))}</b></span></div>
       {!covered && !planning && <section className="wants" aria-label="Danh sách ghim" data-shut={taste.shut || undefined}>
-        {!taste.shut && <ul>{wants.map((l) => { const p = PRODUCT.get(l.sku)!, n = cart[l.sku] ?? 0; return <li key={l.sku} data-next={rule === 'order' && next === l || undefined} data-here={p.zone === at || undefined} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><button className="routeTo" onClick={() => detail(l.sku)}><Pic sku={l.sku} size={34} /><span><b>{clue?'🐾':p.name}</b><small>{p.size} · {ZONES[p.zone].icon}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n}/${l.qty}`}</em></button></li> })}</ul>}
+        {!taste.shut && <ul>{wants.map((l) => { const p = PRODUCT.get(l.sku)!, n = cart[l.sku] ?? 0; return <li key={l.sku} data-next={rule === 'order' && next === l || undefined} data-here={p.zone === at || undefined} data-ok={n === l.qty || undefined} data-over={n > l.qty || undefined}><button className="routeTo" onClick={() => detail(l.sku)}><Pic sku={l.sku} size={34} /><span><b>{cold===l.sku?'❄️ ':''}{clue?'🐾':p.name}</b><small>{p.size} · {ZONES[p.zone].icon}</small></span><em>{n > l.qty ? `Dư ${n - l.qty}` : `${n}/${l.qty}`}</em></button></li> })}</ul>}
         <button aria-label={taste.shut ? 'Ghim danh sách' : 'Thu danh sách ghim'} onClick={() => setTaste({ shut: !taste.shut })}>{taste.shut ? 'Ghim danh sách' : '×'}</button>
       </section>}
-      <div className="bazaar" data-zone={zone ? true : undefined}>
+      <div className="bazaar" data-tools={tools||undefined} data-zone={zone ? true : undefined}>
+        {l.top==='3d' && !tools && <button className="mapToggle mapFront" aria-label="Đặt lại góc nhìn" onClick={()=>scene.current?.front()}>⌖</button>}
+        <button className="mapToggle" aria-expanded={tools} aria-label="Công cụ bản đồ" onClick={()=>toggleTools(!tools)}>{tools?'×':'☰'}</button>
         <Layered l={l} draw={(k) => k === 'luoi' ? (
           <div className="zonegrid">{fair.zones.map((z) => <button key={z} aria-pressed={trip.to === z} onClick={() => go(z)}><i aria-hidden="true">{ZONES[z].icon}</i>{ZONES[z].name}</button>)}<button className="wide" aria-pressed={trip.to === 'quay'} onClick={() => go('quay')}>🐱 Quầy thu ngân</button></div>
         ) : k === '2d' ? <FairMap api={map} fair={fair} walkers={folk} now={net.now} calm={settings.calm} target={trip.to} onPick={touch} />
           : <Solid key={m.id} id={m.id} net={net} scene={scene} tap={tapped} to={trip.to} go={go} ready={() => { setReady(true); l.ready() }} />} />
+        {active && !flat && !studying && !planning && !sheet && !panel && !weigh && !checkout && !tools && !s.paying && s.link==='on' &&
+          <MarketPad net={net} id={m.id} yaw={()=>l.top==='3d' ? scene.current?.orbit.now.yaw??0 : 0}/>}
         <div className="corner"><button aria-label="Cách chơi" onClick={() => setSheet('howto')}>?</button><button aria-label="Gửi tim cho cả phòng" onClick={() => { net.love(); play('tap') }}>♥</button><button aria-label="Tùy chọn và số đo" onClick={() => setSheet('stats')}>⋯</button></div>
         <div className="viewTools">{l.top === '3d' && <><button aria-label="Xoay trái" onClick={() => scene.current?.rotate(-Math.PI / 4)}>⟲</button><button aria-label="Xoay phải" onClick={() => scene.current?.rotate(Math.PI / 4)}>⟳</button><button aria-label="Về góc chính" onClick={() => scene.current?.front()}>⌂</button></>}<GridTool /></div>
         {!scored && !flat && !zone && !m.result && <nav className="zonebar" aria-label="Các khu">{fair.zones.map((z) => <button key={z} style={{ '--z': ZONES[z].color } as React.CSSProperties} aria-pressed={trip.to === z} onClick={() => go(z)}>{ZONES[z].icon}<small>{ZONES[z].name}</small></button>)}</nav>}
@@ -211,12 +226,12 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
         {room.phase === 'loading' && <div className="count3" role="status"><i aria-hidden="true">🐱</i><b>Đang bày hàng</b><small>{room.seats.filter((x) => !x.loaded).map((x) => x.name).join(', ')}</small></div>}
         {m.start !== null && !m.result && <Countdown key={m.id} net={net} start={m.start} go="Đi chợ thôi!" />}
       </div>
-      <section className="sayline">{scored&&<strong className="routeScore">{Math.round(shop.distance??0)} bước · {shop.returns??0} trả {rule!=='team'&&'· '+score+' điểm'}</strong>}<span aria-live="polite"><small>{shoppingRules[rule].name} · {tierName(fair.level)} · Màn {fair.level} · {fairOf(fair.level).title}</small><b>{rule === 'order' && next && !msg && !walking && !s.issues ? `Tiếp theo · ${PRODUCT.get(next.sku)!.name} · ${PRODUCT.get(next.sku)!.size} × ${next.qty - (cart[next.sku] ?? 0)}` : line}</b></span>{walking && <Steps net={net} from={trip.start} to={trip.end} />}</section>
+      <section className="sayline">{scored&&<strong className="routeScore">{Math.round(shop.distance??0)} bước · {shop.returns??0} trả {rule!=='team'&&'· '+score+' điểm'}</strong>}<span aria-live="polite"><small>{shoppingRules[rule].name} · {tierName(fair.level)} · Màn {fair.level} · {fairOf(fair.level).title}</small><b>{rule === 'order' && next && !msg && !walking && !s.issues ? `Tiếp theo · ${PRODUCT.get(next.sku)!.name} · ${PRODUCT.get(next.sku)!.size} × ${next.qty - (cart[next.sku] ?? 0)}` : line}</b></span>{walking && !trip.manual && <Steps net={net} from={trip.start} to={trip.end} />}</section>
       {s.issues && <ul className="issues" role="alert">{s.issues.map((x) => <li key={x}>{x}</li>)}</ul>}
       {zone && !m.result && (
         <section className="shelfcards" aria-label={ZONES[zone].name}>
           <h2><span>{ZONES[zone].icon} {ZONES[zone].name}</span>{!scored && fair.zones.filter((z) => z !== zone).map((z) => <button key={z} className="chip" aria-label={`Đi tới khu ${ZONES[z].name}`} title={ZONES[z].name} onClick={() => go(z)}>{ZONES[z].icon}</button>)}<button aria-label="Đóng quầy hàng" onClick={() => close(zone)}>{"Bản đồ"}</button></h2>
-          <ul>{fair.shelves[zone]!.map((sku) => { const p = PRODUCT.get(sku)!, n = cart[sku] ?? 0, hint = statusFor(sku,n); return (
+          <ul key={zone}>{fair.shelves[zone]!.map((sku) => { const p = PRODUCT.get(sku)!, n = cart[sku] ?? 0, hint = statusFor(sku,n); return (
             <li key={sku} data-hint={hint || undefined}><button className="pickup" onPointerDown={e=>{
               if(!e.isPrimary||e.button!==0)return
               drag.current={sku,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)
@@ -233,7 +248,7 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
                 else say('Thả vào giỏ hoặc chạm món để lấy nhé!')
               }
               drag.current=null
-            }} disabled={cooling||!!studying} onClick={e=>{if(!e.detail||performance.now()>suppress.current)buy({kind:'take',sku})}} aria-label={`Lấy ${p.name} ${p.size}, ${money(price(sku))}`}><span className="dragProduct"><Pic sku={sku} size={58} /></span><b>{p.name}</b><span>{p.size}</span><em>{money(price(sku))}</em>{labelPrice(sku)&&<small className="unitPrice">{labelPrice(sku)}</small>}{hint && <small>{hint}</small>}</button>{n > 0 && <div className="qty"><b aria-label={`Trong giỏ có ${n}`}>×{n}</b>{minus(sku)}</div>}</li>) })}</ul>
+            }} disabled={cooling||!!studying} onClick={e=>{if(!e.detail||performance.now()>suppress.current)buy({kind:'take',sku})}} aria-label={`Lấy ${p.name} ${p.size}, ${money(price(sku))}`}><span className="dragProduct"><Pic sku={sku} size={58} /></span><b>{cold===sku?'❄️ ':''}{p.name}</b><span>{p.size}</span><em>{money(price(sku))}</em>{labelPrice(sku)&&<small className="unitPrice">{labelPrice(sku)}</small>}{hint && <small>{hint}</small>}</button>{n > 0 && <div className="qty"><b aria-label={`Trong giỏ có ${n}`}>×{n}</b>{minus(sku)}</div>}</li>) })}</ul>
         </section>
       )}
       <div hidden ref={ghost} className="bagGhost" aria-hidden="true"/>
@@ -301,7 +316,7 @@ export function Market({ net, s, onQuit, onRest }: { net: Net; s: NetState; onRe
         </form>
       </Dialog>}
       {sheet === 'howto' && <Dialog title="Đi chợ cùng Mochi" onClose={() => setSheet(null)}><ol className="tips">
-        <li>{shoppingRules[rule].text}</li><li>Chạm danh sách để xem giá. Chọn biển khu trên bản đồ để đi, tới nơi mới đổi hướng. Tới quầy thì hàng tự mở.</li><li>Kéo để xoay chợ, hai ngón để dời và phóng.</li><li>Chạm món hoặc kéo hình sản phẩm vào giỏ. Vuốt phần tên để xem thêm món. Bấm − để trả lại.</li><li>Nhìn kỹ tên và quy cách: cùng là sữa dâu nhưng 180 ml khác 250 ml.</li><li>{selecting?'Được phép dư tiền. Bé mua đúng các món đã chốt.':v?'Giá thực trả được ghi trong giỏ.':'Ví vừa đủ cho đúng danh sách.'} Về quầy để thanh toán.</li><li>{scored?'Mua đúng được 200 điểm. Mỗi bước trừ 1, mỗi lần trả trừ 5. '+(selecting?'Mỗi sao cộng 10. ':'')+'Cả phòng có 5 phút, ai nhiều điểm nhất thắng. Bằng điểm cùng hạng.':'Hóa đơn đúng đầu tiên tới máy chủ là thắng.'} Đồng hồ vẫn chạy khi bé đọc bảng này.</li></ol></Dialog>}
+        <li>{shoppingRules[rule].text}</li><li>Kéo cần ✿ hoặc giữ WASD, phím mũi tên để đi. Thả gần kệ để xem hàng. Bé cũng có thể chạm biển khu để đi tới đó.</li><li>Kéo để xoay chợ, hai ngón để dời và phóng.</li><li>Chạm món hoặc kéo hình sản phẩm vào giỏ. Vuốt phần tên để xem thêm món. Bấm − để trả lại.</li><li>Nhìn kỹ tên và quy cách: cùng là sữa dâu nhưng 180 ml khác 250 ml.</li><li>{selecting?'Được phép dư tiền. Bé mua đúng các món đã chốt.':v?'Giá thực trả được ghi trong giỏ.':'Ví vừa đủ cho đúng danh sách.'} Về quầy để thanh toán.</li><li>{scored?'Mua đúng được 200 điểm. Mỗi bước trừ 1, mỗi lần trả trừ 5. '+(selecting?'Mỗi sao cộng 10. ':'')+'Cả phòng có 5 phút, ai nhiều điểm nhất thắng. Bằng điểm cùng hạng.':'Hóa đơn đúng đầu tiên tới máy chủ là thắng.'} Đồng hồ vẫn chạy khi bé đọc bảng này.</li></ol></Dialog>}
       {sheet === 'quit' && <Confirm title="Rời phòng?" text={m.result ? 'Bé có thể vào lại bằng mã phòng.' : 'Ván đang chơi. Rời bây giờ thì bé không vào lại ván này được.'} yes="Rời phòng" onYes={onQuit} onClose={() => setSheet(null)} />}
       {sheet === 'stats' && <Stats net={net} stage={stage} resp={resp} light={light} onLight={setLight} info={`đi chợ, ${m.progress.length} người, ${fair.zones.length * fair.shelves[fair.zones[0]]!.length} mặt hàng`} onClose={() => setSheet(null)} />}
     </main>

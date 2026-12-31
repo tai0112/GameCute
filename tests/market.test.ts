@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Room } from '../server/room'
-import { type Challenge, challenges, mass, prepare, mealZones, quote, eventZone, reward, spent, saving, PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
+import { coldItem, type Challenge, challenges, mass, prepare, mealZones, quote, eventZone, reward, spent, saving, PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
 import type { ShopAction } from '../shared/protocol'
 
 const LIST = [{ sku: 'suadau-1', qty: 2 }, { sku: 'banhtho-0', qty: 1 }, { sku: 'tao-1', qty: 1 }]
@@ -253,4 +253,42 @@ describe('phiên chợ đặc biệt',()=>{
       if(rule==='night')expect(reward(f,v)).toBe(0)
     }
   })
+})
+
+it.each([0,36000])('đồ lạnh lấy sau cùng, chờ %i ms ở quầy',delay=>{
+ const {room,act,cart,buy,g}=shop(2,1,'fresh')
+ const f=room.match!.fair!,cold=coldItem(f)
+ f.list.sort((a,b)=>Number(a.sku===cold)-Number(b.sku===cold))
+ buy(0);g.t+=delay
+ expect(act(0,{kind:'pay'}).ok).toBe(true)
+ expect(cart(0).mission!.coldBonus??0).toBe(delay?0:40)
+})
+
+it('steering caps speed, respects aisles, allows shopping after release and resumes tap routes',()=>{
+  const {room,g,cart,act,walk}=shop(2,1)
+  const steer=(x:number,z:number)=>room.steer(0,{match:room.match!.id,x,z},g.t)
+  const move=(x:number,z:number,n:number)=>{
+    for(let i=0;i<n;i++){steer(x,z);g.t+=100}
+    steer(0,0)
+  }
+  move(2,0,5)
+  expect(cart(0).distance).toBeCloseTo(2)
+  move(0,-1,10)
+  expect(cart(0).trip.to).toBe('trai-cay')
+  expect(cart(0).distance).toBeCloseTo(6)
+  const sku=room.match!.fair!.shelves['trai-cay']![0]
+  expect(act(0,{kind:'take',sku}).ok).toBe(true)
+  move(-1,0,6)
+  expect(cart(0).trip.points[0][0]).toBeCloseTo(-1.5)
+  expect(walk(0,'quay').trip!.points[0][0]).toBeCloseTo(-1.5)
+})
+it('stale and early inputs are ignored and lost input stops within 240ms',()=>{
+  const {room,g,cart}=shop(2,1,'memory')
+  const v={match:room.match!.id,x:1,z:0}
+  room.steer(0,v,g.t)
+  g.t+=16000
+  room.steer(0,{...v,match:'old'},g.t)
+  expect(cart(0).trip.manual).toBeUndefined()
+  room.steer(0,v,g.t)
+  expect(cart(0).trip.end-g.t).toBeCloseTo(240)
 })

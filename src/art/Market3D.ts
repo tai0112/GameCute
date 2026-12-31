@@ -111,7 +111,7 @@ export function createMarket(host: HTMLElement, now: () => number, events: { onD
       // Góc rẽ được bo nhẹ bằng trung bình hai mốc thời gian; điểm đầu, điểm cuối và thời gian không đổi.
       const a = walkAt(w.trip, at - 70).at, b = walkAt(w.trip, at + 70).at, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ahead = walkAt(w.trip, at + 150).at, behind = walkAt(w.trip, at - 50).at
       // Đứng cùng chỗ thì xếp hàng lệch nhau, không ai chắn ai.
-      const row = stay.get(w.trip.to) ?? [], [sx, sz] = moving ? LANE[w.seat % 4] : spread(w.trip.to, row.indexOf(w.seat), row.length)
+      const row = stay.get(w.trip.to) ?? [], [sx, sz] = w.trip.manual ? [0,0] : moving ? LANE[w.seat % 4] : spread(w.trip.to, row.indexOf(w.seat), row.length)
       p.ox = ease(p.ox, sx, 6); p.oz = ease(p.oz, sz, 6)
       const X = x + p.ox, Z = z + p.oz, far = Math.hypot(X - p.x, Z - p.z), jump = p.fresh || far > 1.5
       const target = !moving && local-p.pickAt < 620 && p.target ? goods.find(g=>g.sku===p.target) : null

@@ -208,7 +208,7 @@ const aisles: {name:string;rules:ShoppingRule[]}[]=[
   {name:'Tốc độ',rules:['classic','rush','order','math']},
   {name:'Chi tiêu',rules:['plan','sale','voucher','flux','meal']},
   {name:'Quan sát',rules:['memory','mochi','recipe','weigh']},
-  {name:'Chiến thuật',rules:['green','limited','secret','night','team']}
+  {name:'Chiến thuật',rules:['fresh','green','limited','secret','night','team']}
 ]
 function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; onQuit: () => void }) {
   const room = s.room!, c = room.config, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat

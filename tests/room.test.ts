@@ -287,14 +287,20 @@ it.each([1, 11, 21])('hóa đơn bí mật màn %i kiểm tra tiền tại máy 
   expect(send(0, { kind: 'pay', answer }).ok).toBe(true)
 })
 
-import { order, shops, validOrder, type ShopMode } from '../shared/shops'
+import { challengeOrder,order, shops, validOrder, type ShopMode } from '../shared/shops'
 it.each(Object.keys(shops) as ShopMode[])('đấu tiệm %s cùng đề, kiểm điểm, chống gửi lặp và xếp hạng', mode=>{
   const {room,send,g}=setup(2,{mode,level:12})
   const m=room.match!
   expect(m.end!-m.start!).toBe(90000)
   for(let level=1;level<=12;level++){
     const o=order(mode,m.id,level,0)
-    const answer=mode==='till'?[...o.items.map(i=>i.icon),...Array(o.change).fill('1')]:mode==='bloom'?[...o.pattern].reverse():mode==='echo'?o.pattern:o.recipe
+    let answer=mode==='till'?[...o.items.map(i=>i.icon),...Array(o.change).fill('1')]:mode==='bloom'?[...o.pattern].reverse():mode==='echo'?o.pattern:o.recipe
+    const c=challengeOrder(m.id,level,0)
+    if(mode==='tea'||mode==='parcel'){
+      expect(validOrder(mode,m.id,level,0,answer)).toBe(false)
+      const box:Record<number,number[]>={0:[3,7,11],2:[3,0,7],3:[10,7,11],7:[3,0,11]}
+      answer=[...answer,...(mode==='tea'?[c.tea,c.milk]:box[c.holes[0]]).map(String)]
+    }
     expect(validOrder(mode,m.id,level,0,answer)).toBe(true)
     if(level!==12)continue
     g.t+=1000
@@ -362,7 +368,7 @@ it('thực hiện từng công đoạn trong các trò đôi',()=>{
  }
  for(const g of ['hotel','farm'] as const)expect(test(g,[[0,0],[1,0],[0,0]]).scores).toEqual([1,1])
  expect(test('move',[[0,1],[0,2],[0,3],[1,7],[1,11],[1,15]]).scores).toEqual([1,1])
- expect(test('kitchen',[[0,0],[1,0]]).scores).toEqual([1,1])
+ expect(test('kitchen',[[0,0],[1,1],[0,6],[1,10],[1,1,1],[0,3,1],[1,0,1],[1,11],[0,12]]).scores).toEqual([3,3])
  expect(test('draw',[[0,0,0,10,11,12,13],[1,0]]).scores).toEqual([1,1])
  expect(test('fashion',[[0,0],[1,63]]).scores).toEqual([3,0])
  expect(test('claw',[[0,0],[0,0]]).count[0]).toBe(1)
@@ -376,4 +382,38 @@ it('mua luân phiên không bấm liên tục hay lấy lại cùng mặt hàng'
  expect(playPair(d,1,['1','0'],400)).toBe(false)
  for(let n=1;n<8;n++)expect(playPair(d,n%2,[String(n),String(n)],n*500)).toBe(true)
  expect(d.scores).toEqual([25,43])
+})
+it('đồng bộ nét vẽ riêng, khôi phục được sau khi nối lại và không gửi cả bàn',()=>{
+ const {room,send,g}=setup(2,{mode:'draw'})
+ g.log.length=0
+ for(let n=0;n<20;n++){
+   const act={kind:'serve' as const,answer:[n,1,0,10,20,30,40].map(String)}
+   expect(send(0,act,'pen'+n).ok).toBe(true)
+   expect(send(0,act,'pen'+n).ok).toBe(true)
+ }
+ expect(g.log.filter(e=>e.ev==='ink'&&e.to===1)).toHaveLength(20)
+ expect(g.log.some(e=>e.ev==='match')).toBe(false)
+ expect(room.matchView(1)?.pair?.lines).toHaveLength(20)
+ expect(send(0,{kind:'serve',answer:['20','7']}).ok).toBe(true)
+ expect(room.matchView(1)?.pair?.lines).toHaveLength(19)
+})
+import {island,station,cook} from '../shared/adventure'
+it('bếp không cho bỏ qua sơ chế, chọn sai bếp hoặc nhấc quá sớm',()=>{
+ const p=station(0)
+ expect(cook(p,0,12,0,2)).toBe(false)
+ for(const k of [0,1,6])expect(cook(p,0,k,0,2)).toBe(true)
+ expect(cook(p,0,10,0,2)).toBe(false)
+ expect(cook(p,1,8,0,2)).toBe(false)
+ expect(cook(p,1,10,0,2)).toBe(true)
+ expect(cook(p,0,11,300,2)).toBe(false)
+ expect(cook(p,1,11,5000,2)).toBe(true)
+ expect(p.stars).toBe(1)
+})
+it('đảo đối xứng và cả hai người tới được chìa và kho báu theo bờ',()=>{
+ for(let i=0;i<12;i++){
+   const t=island(i,0)
+   expect(t).toEqual([...t].reverse())
+   for(const v of ['🔑','💎','🪙','🌀','🪨'])expect(t.filter(k=>k===v)).toHaveLength(2)
+   for(const k of [0,1,2,3,7,11,15,14,13,12,8,4])expect(['🪨','🌀']).not.toContain(t[k])
+ }
 })

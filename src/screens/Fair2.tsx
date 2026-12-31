@@ -63,7 +63,7 @@ export function FairMap({ api, fair, walkers, now, calm, target, onPick }: { api
       for (const v of live.current) {
         const p = who(v.seat), el = folk.current?.querySelector<SVGGElement>(`[data-seat="${v.seat}"]`), moving = v.trip.end > at
         if (!el) continue
-        const a = walkAt(v.trip, at).at, ahead = walkAt(v.trip, at + 150).at, row = stay.get(v.trip.to) ?? [], [sx, sz] = moving ? LANE[v.seat % 4] : spread(v.trip.to, row.indexOf(v.seat), row.length), k = calm || p.fresh ? 1 : 1 - Math.exp(-dt * 6)
+        const a = walkAt(v.trip, at).at, ahead = walkAt(v.trip, at + 150).at, row = stay.get(v.trip.to) ?? [], [sx, sz] = v.trip.manual ? [0,0] : moving ? LANE[v.seat % 4] : spread(v.trip.to, row.indexOf(v.seat), row.length), k = calm || p.fresh ? 1 : 1 - Math.exp(-dt * 6)
         p.ox += (sx - p.ox) * k; p.oz += (sz - p.oz) * k; p.fresh = false
         const x = a[0] + p.ox, z = a[1] + p.oz, d = Math.hypot(x - p.x, z - p.z); if (d < 1.5) p.dist += d; p.x = x; p.z = z
         if (Math.abs(ahead[0] - a[0]) > 0.02) p.way = ahead[0] > a[0] ? 1 : -1

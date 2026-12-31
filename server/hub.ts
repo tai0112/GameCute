@@ -154,6 +154,7 @@ export async function startHub({ dist, port, host = '0.0.0.0', ip, now = () => p
     on('config', (c) => withRoom((r, seat) => r.setConfig(seat, c)))
     on('ready', (v) => withRoom((r, seat, t) => r.ready(seat, v, t)))
     on('furnish', (v) => withRoom((r, seat) => { if(s.data.hearts>=1){s.data.hearts-=0.5;r.furnish(seat,v)} }))
+    on('steer', v => withRoom((r,seat,t)=>r.steer(seat,v,t)))
     on('look', (v) => withRoom((r, seat) => { if (s.data.hearts >= 1) { s.data.hearts -= 0.5; r.dress(seat, v) } }))
     on('loaded', (id) => withRoom((r, seat, t) => r.loaded(seat, id, t)))
     on('op', (o, ack) => { if (typeof ack === 'function') ack(s.data.room ? s.data.room.op(s.data.seat!, o, now()) : { ok: false, reason: 'old', rev: 0 }) })
