@@ -160,7 +160,7 @@ it('hai máy cùng pha trà, gửi lặp chỉ tính một lần, bình chọn m
   const id=a.match!.id
   skew+=1100
   const c=challengeOrder(id,1,0)
-  const act = {kind:'serve' as const,answer:[...order('tea',id,1,0).recipe,String(c.tea),String(c.milk)]}
+  const act = {kind:'serve' as const,answer:[...order('tea',id,1,0).recipe,String(c.tea),String(c.milk),String(c.brew)]}
   expect((await a.op(act,'tea1')).ok).toBe(true)
   expect((await a.op(act,'tea1')).ok).toBe(true)
   await until(()=>a.match?.round===1)

@@ -8,7 +8,7 @@ import { challenges, type Mission, MARKET_LEVELS, PRODUCTS, type Cart, type Fair
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 12
+export const PROTOCOL = 13
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50

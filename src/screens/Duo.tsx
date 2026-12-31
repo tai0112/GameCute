@@ -1,7 +1,8 @@
+import {feed,toolsForCats,seeds,styleBrief} from '../../shared/adventure'
 import {Kitchen} from './Kitchen'
 import { Mochi } from '../art/Room'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { duo, costs, dist, fruit, pack, toys, words, outfits, themes, clawPos, row, together } from '../../shared/duo'
+import { duo, allowanceFor,clawPeriod,costs, dist, fruit, pack, toys, words, outfits, themes, clawPos, row, together } from '../../shared/duo'
 import type { Net, NetState } from '../net/client'
 import { DollShot } from '../art/pictures'
 import { readLook } from '../../shared/look'
@@ -126,6 +127,9 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
   const [vertical, rotate] = useState(false),
     [look, dress] = useState(0),
     [tip, tell] = useState('')
+  const [bet,stake]=useState(1)
+  const [supply,select]=useState(0)
+  useBeat(200,g==='farm'&&b.includes(2))
   const last = useRef(0)
   useBeat(200, d.series.length > 1)
   const elapsed = () => net.now() - m.start!
@@ -153,7 +157,7 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
           key={k}
           aria-label={'Ô ' + (k + 1) + ' ' + label(k)}
           disabled={!enabled(k)}
-          onClick={() => send(g === 'fruit' ? k % 4 : k, +vertical)}
+          onClick={() => send(g === 'fruit' ? k % 4 : g==='draw'?d.guesses[k]:k, g==='farm'||g==='hotel'?supply:+vertical)}
         >
           <span key={label(k)}>
             {g === 'hotel' ? (
@@ -174,27 +178,26 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
   let hint = '',
     board
   if (g === 'hotel' || g === 'farm') {
-    const cat = g === 'hotel',
-      tasks = cat ? ['🥛 Cho ăn', '🪮 Chải lông', '🌙 Ru ngủ'] : ['🌱 Gieo hạt', '💧 Tưới', '🧺 Thu hoạch']
-    hint = i ? tasks[1] : tasks[0] + ' · ' + tasks[2]
-    board = grid(
-      6,
-      (k) =>
-        (cat ? ['🐈', '🐈‍⬛', '🐱', '😺', '😸', '😽'][k] : ['🟫', '🌱', ['🥕', '🌽', '🍓'][k % 3]][b[k]]) +
-        '\n' +
-        tasks[b[k]],
-      (k) => +(b[k] === 1) === i,
-      3,
-    )
+    const cat=g==='hotel',options=cat?(i?toolsForCats:feed):seeds
+    hint=cat?(i?'Chọn dụng cụ rồi chạm mèo đã ăn':'Cho ăn đúng món · Chạm 🌙 để ru ngủ')+' · Chuỗi '+d.combo:
+      (i?'Tưới mầm để cây lớn':'Chọn hạt rồi chạm đất · Chạm quả chín để hái')+' · Đơn '+seeds[d.request]+' +2 ⭐'
+    board=<>
+      {(cat||!i)&&<div className="pairActions supplies">{options.map((v,k)=><button key={v} aria-pressed={supply===k} onClick={()=>select(k)}>{v}{!cat?' +'+(k+1):''}</button>)}</div>}
+      {grid(6,k=>{
+        const stage=b[k],sec=Math.ceil((d.ripe[k]-elapsed())/1000)
+        return cat?'🐱\n'+[feed[d.visits[k]],toolsForCats[(d.visits[k]+k)%3],'🌙 Ru ngủ'][stage]:
+          !stage?'🟫\nGieo hạt':stage===1?'🌱\nTưới nước':sec>0?'🌿\n'+sec+' giây':seeds[d.crops[k]].split(' ')[0]+'\nHái quả'
+      },k=>+(b[k]===1)===i&&(cat||b[k]!==2||elapsed()>=d.ripe[k]),3)}
+    </>
   } else if (g === 'kitchen') {
-    hint='Chạm phiếu để đổi đơn · Nhấc đúng lúc được 3 sao'
+    hint='Đổi đơn bằng phiếu · '+(d.level>1?'Canh giữa chừng rồi nhấc đúng lúc để nhận 3 sao':'Nhấc đúng lúc để nhận 3 sao')
     board=<Kitchen pots={d.pots} me={i} level={d.level} elapsed={elapsed} send={send}/>
   } else if (g === 'secret') {
-    hint = 'Nói cho bé kia biết hình ' + toys[d.secret] + ' · ' + (d.keys[i] ? 'Đã mở một ổ!' : 'Chọn hình bé kia đọc')
+    hint = 'Đọc cho bé kia '+d.clues.map(k=>toys[k]).join(' → ')+' · '+(d.keys[i]===d.clues.length?'Đã mở ổ!':'Nhập hình thứ '+(1+d.keys[i]))
     board = grid(
       6,
       (k) => toys[k],
-      () => !d.keys[i],
+      () => d.keys[i]<d.clues.length,
       3,
     )
   } else if (g === 'draw') {
@@ -204,8 +207,8 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
         <Sketch rev={d.rev} busy={!!s.pending.length||s.link!=='on'||!!m.result} key={d.step} lines={d.lines} send={send} draw={turn} />
         {!turn &&
           grid(
-            words.length,
-            (k) => words[k],
+            d.guesses.length,
+            (k) => words[d.guesses[k]],
             () => true,
             3,
           )}
@@ -213,18 +216,22 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
     )
   } else if (g === 'claw') {
     hint = 'Gắp ' + toys[d.clawTarget] + ' · Còn ' + (10 - d.count[i]) + ' xu'
-    board = <Crane elapsed={elapsed} axis={d.keys[i]} left={10 - d.count[i]} grab={() => send(0)} />
+    const locked=!!d.keys[i],price=locked?d.stakes[i]:d.count[i]>=9?1:bet
+    board = <><div className="pairActions">
+      {[1,2].map(k=><button key={k} disabled={locked||k+d.count[i]>10} aria-pressed={price===k} onClick={()=>stake(k)}>{k===1?'1 xu · 3 ⭐':'2 xu · 7 ⭐'}</button>)}
+    </div><Crane elapsed={elapsed} level={d.level} price={price} axis={d.keys[i]} left={10 - d.count[i]} grab={() => send(price-1)} /></>
   } else if (g === 'fruit') {
     hint = d.keys[i] ? 'Hộp đầy rồi!' : 'Thả ' + fruit[d.nextFruit] + ' · Chạm một cột'
-    board = grid(
+    board = <><div className="pairActions"><button disabled={d.swapped[i]||!!d.keys[i]} onClick={()=>send(4)}>{d.reserve[i]<0?'Cất quả':'Đổi với '+fruit[d.reserve[i]]}</button><b>Sắp tới {fruit[d.afterFruit]}</b></div>{grid(
       16,
       (k) => fruit[a[k] - 1] || '·',
       (k) => !a[k % 4],
-    )
+    )}</>
   } else if (g === 'cats') {
     hint = 'Mèo dài ' + pack(d.level)[d.count[i]] + ' ô · Đặt từ ô đầu'
     board = (
       <>
+        <small>Tiếp theo · {pack(d.level).slice(d.count[i]+1,d.count[i]+4).join(' → ')||'Hết giỏ'}</small>
         {grid(
           16,
           (k) => (a[k] === 9 ? '🧶' : a[k] ? toys[a[k]] : '＋'),
@@ -232,12 +239,13 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
         )}
         <div className="pairActions">
           <button onClick={() => rotate(!vertical)}>↻ {vertical ? 'Dọc ↓' : 'Ngang →'}</button>
+          <button disabled={!d.count[i]} onClick={()=>send(17)}>Lùi một mèo</button>
           <button onClick={() => send(16)}>Xếp lại</button>
         </div>
       </>
     )
   } else if (g === 'fashion') {
-    hint = d.show[i] !== -1 ? 'Đã chốt · Chờ bé kia' : 'Chủ đề · ' + themes[d.target % 4]
+    hint = d.show[i] !== -1 ? 'Đã chốt · Chờ bé kia' : styleBrief(d.target,d.step).map((k,r)=>['Tóc','Váy','Giày'][r]+' '+themes[k]).join(' · ')
     board = (
       <>
         <div className="runway">
@@ -271,7 +279,7 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
       </>
     )
   } else if (g === 'budget') {
-    hint = (turn ? 'Lượt bé' : 'Chờ bé kia') + ' · ' + d.count[i] + '/4 món · ' + d.points[i] + '/100 nghìn'
+    hint = (turn ? 'Lượt bé' : 'Chờ bé kia') + ' · ' + d.count[i] + '/4 món · ' + d.points[i] + '/'+allowanceFor(d.step)+' nghìn'
     board = grid(
       12,
       (k) =>
@@ -299,7 +307,7 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
         d.hidden === k
           ? '🐈'
           : a[k] && d.hiding
-            ? '🐾'
+            ? '🐾 '+(a[k]-1)
             : ['🧺', '🛏️', '🧸', '🎁', '🪴', '🪑', '🛋️', '🏠', '🛍️', '🪣', '📚', '🎪'][k],
       (k) => (turn ? !d.hiding : d.hiding && !a[k]),
     )
@@ -310,21 +318,21 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
       ? i
         ? 'Bé đẩy dọc ↑ ↓'
         : 'Bé đẩy ngang ← →'
-      : (turn ? 'Lượt bé ' : 'Đợi một lượt ') + (i ? '🐰' : '🐱') + (d.keys[i] ? ' · Tới rương' : ' · Lấy chìa')
+      : (turn ? 'Lượt bé ' : 'Đợi một lượt ') + (i ? '🐰' : '🐱') + (d.keys[i] ? ' · 🧭 Cách rương '+d.radar+' bước' : ' · Lấy chìa')
     board = grid(
       16,
       (k) =>
         move
           ? k === p
             ? '🛋️'
-            : [5, 10].includes(k)
+            : d.obstacles.includes(k)
               ? '🪴'
               : k === (d.step % 2 ? 0 : 15)
                 ? '🎯'
                 : '·'
           : (d.pos[0] === k ? '🐱' : '') + (d.pos[1] === k ? '🐰' : '') ||
-            (d.tiles[k]||'·'),
-      (k) => dist(k, p) === 1 && (move ? ![5, 10].includes(k) && +(row(k) !== row(p)) === i : turn&&d.tiles[k]!=='🪨'),
+            (d.tiles[k]|| (d.trail[0][k]?'🐾 '+d.trail[0][k]:'·')),
+      (k) => dist(k, p) === 1 && (move ? !d.obstacles.includes(k) && +(row(k) !== row(p)) === i : turn&&d.tiles[k]!=='🪨'),
     )
   }
   return (
@@ -357,7 +365,7 @@ export function DuoBoard({ net, s }: { net: Net; s: NetState }) {
     </div>
   )
 }
-function Crane({ elapsed, axis, left, grab }: { elapsed: () => number; axis: number; left: number; grab: () => void }) {
+function Crane({ elapsed, axis, left, grab,level,price }: { level:number;price:number;elapsed: () => number; axis: number; left: number; grab: () => void }) {
   const ref = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const model = useRef<ReturnType<typeof import('../art/claw').machine> | null>(null)
@@ -387,14 +395,14 @@ function Crane({ elapsed, axis, left, grab }: { elapsed: () => number; axis: num
     const tick = () => {
       const e = ref.current
       if (!e) return
-      model.current?.draw(axis ? axis - 1 : clawPos(elapsed(), 1550, 4), axis ? clawPos(elapsed(), 1300, 3) : 0)
-      e.style.setProperty('--x', String(axis ? axis - 1 : clawPos(elapsed(), 1550, 4)))
-      e.style.setProperty('--y', String(axis ? clawPos(elapsed(), 1300, 3) : 0))
+      model.current?.draw(axis ? axis - 1 : clawPos(elapsed(),clawPeriod(0,price,level),4), axis ? clawPos(elapsed(),clawPeriod(1,price,level),3) : 0)
+      e.style.setProperty('--x', String(axis ? axis - 1 : clawPos(elapsed(),clawPeriod(0,price,level),4)))
+      e.style.setProperty('--y', String(axis ? clawPos(elapsed(),clawPeriod(1,price,level),3) : 0))
       id = requestAnimationFrame(tick)
     }
     tick()
     return () => cancelAnimationFrame(id)
-  }, [axis, elapsed])
+  }, [axis, elapsed,price,level])
   return (
     <>
       <div className="cabinet" ref={ref}>

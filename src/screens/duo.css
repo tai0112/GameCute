@@ -419,7 +419,7 @@
   display: block;
   margin: auto;
 }
-.studio .pairBoard[data-kind='hotel'] button:enabled {
+.studio .pairBoard[data-kind='hotel'] .pairGrid button:enabled {
   border: 2px solid #dd789f;
   background: linear-gradient(#fffdf5, #fff0ef);
 }
@@ -449,3 +449,14 @@
 .studio .pairBoard[data-kind='budget'] .pairGrid button span::first-line {
   font-size: 24px;
 }
+.cutting{display:grid;justify-items:center;gap:8px}
+.cutSurface{background:repeating-linear-gradient(0deg,#ffdfb4 0 26px,#f7ce9a 26px 28px);border:5px solid #da9c65;border-radius:22px;display:flex;touch-action:none;user-select:none;-webkit-user-select:none;padding:12px;gap:12px}
+.studio .cutSurface button{width:54px;height:78px;padding:0;border-radius:20px;touch-action:none}
+.studio .cutSurface button[aria-current=true],.studio .supplies button[aria-pressed=true]{background:#963760;color:white;box-shadow:0 3px #672141}
+.cutSurface[data-stir=true]{display:grid;grid-template-columns:repeat(2,1fr);border-radius:50%;background:#ffe7a5;padding:22px}
+.studio .cutSurface[data-stir=true] button{border-radius:50%;height:54px}
+.cutSurface[data-stir=true] button:last-child{grid-row:2;grid-column:1}
+.studio .pairBoard .supplies button{font-size:14px;padding:5px}
+.studio .pairBoard[data-kind=treasure] .pairGrid{background:#bce4ef;padding:8px;border-radius:24px}
+.studio .pairBoard[data-kind=treasure] .pairGrid button:enabled{background:#fff2c1;border-color:#c78746}
+.studio .pairBoard[data-kind=draw] .pairGrid button span{font-size:14px;white-space:normal}

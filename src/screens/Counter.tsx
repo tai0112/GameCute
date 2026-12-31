@@ -3,7 +3,7 @@ import './refresh.css'
 import { lazy, Suspense, useEffect, useRef, useState, useMemo } from 'react'
 import { isDuo } from '../../shared/duo'
 const DuoBoard = lazy(() => import('./Duo').then((m) => ({ default: m.DuoBoard })))
-import { isShop, notes, order, shops, validOrder, type ShopMode } from '../../shared/shops'
+import { icingTarget,scanCode,tone,isShop, notes, order, shops, validOrder, type ShopMode } from '../../shared/shops'
 import type { Net, NetState } from '../net/client'
 import { play } from '../ui/audio'
 import { Countdown, Results, Rivals, Timer, useBeat } from './MatchParts'
@@ -80,7 +80,7 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
   const {id,level,round}=s.match!, o=useMemo(()=>order(mode,id,level,round),[mode,id,level,round])
   const [a,set]=useState<string[]>([]),[msg,say]=useState(''),[baked,bake]=useState(false)
   const [hidden,hide]=useState(false), [mix,shake]=useState(0)
-  const origin=useRef(0), moved=useRef(false)
+  const origin=useRef([0,0]), moved=useRef(false)
   const {settings:{calm}}=useSave()
   useEffect(()=>{
     if(mode!=='echo'||hidden||s.match?.result)return
@@ -97,32 +97,47 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
   const mixing=tea || mode==='parcel'
   const scanned=a.length>=o.items.length
   const full=till?scanned:(echo||bloom)?a.length===o.pattern.length:a.length===o.recipe.length
-  const ready=full && (!mixing||proof.length>0&&mix>=3)
-  const values=till?scanned?notes.map(String):[o.items[a.length].icon]:echo||bloom?o.choices:o.options[a.length]??[]
-  const prompt=till?scanned?'Chọn tiền thừa · mỗi nút tính theo nghìn đồng':'Chạm máy quét theo từng dòng trên phiếu':echo?hidden?'Chạm lại dãy hình từ trái sang phải':'Nhớ dãy hình trước khi tự che nhé':bloom?'Chọn đủ số hoa trên phiếu':oven?'Canh lò nướng':full?'Kiểm tra đơn trước khi giao':(tea?['Chọn vị trà','Chọn lượng đường','Chọn đá','Thêm topping','Chọn vị bổ sung']:mode==='cake'?['Chọn bột','Phủ kem','Trang trí','Thêm hình đường']:['Chọn quà','Chọn giấy','Cài nơ','Gắn thiệp'])[a.length]
+  const targets=icingTarget(level,round)
+  const hits=targets.filter(([x,y])=>icing.some(([u,v])=>Math.hypot(x-u,y-v)<=16))
+  const finishCake=mode==='cake'&&hits.length===targets.length
+  const flow=tea?['←','→','←']:['↓','→','↑']
+  const ready=(mode!=='cake'||finishCake)&&full && (!mixing||proof.length>0&&mix>=3)
+  const values=till?scanned?notes.map(String):[1,2,3].map(String):echo||bloom?o.choices:o.options[a.length]??[]
+  const recall=['Đọc xuôi →','Đọc ngược ←','Đổi từng cặp 1↔2, 3↔4…'][o.recall]
+  const label=(v:string)=>o.tones?tone(v):v
+  const prompt=till?scanned?'Chọn tiền thừa · mỗi nút tính theo nghìn đồng':'Quét đúng số lượng của món trên băng chuyền':echo?hidden?recall:'Nhớ dãy · '+recall:bloom?(o.tones?'Phối hoa theo màu trên phiếu':'Chọn đủ số hoa trên phiếu'):oven?'Canh lò nướng':full?mode==='cake'&&!finishCake?'Bắt kem qua tất cả chấm vàng':'Kiểm tra đơn trước khi giao':(tea?['Chọn vị trà','Chọn lượng đường','Chọn đá','Thêm topping','Chọn vị bổ sung']:mode==='cake'?['Chọn bột','Phủ kem','Trang trí','Thêm hình đường']:['Chọn quà','Chọn giấy','Cài nơ','Gắn thiệp'])[a.length]
   const cash=a.slice(o.items.length).reduce((n,v)=>n+Number(v),0)
   useEffect(()=>{if(round>0)play('win')},[round])
   const reset=()=>{pipe([]);set([]);say('');shake(0);prove([]);bake(false);hide(false)}
-  const add=(v:string)=>{set([...a,v]);say('');play('place')}
+  const add=(v:string)=>{
+    if(till&&!scanned){
+      if(Number(v)!==o.items[a.length].qty){say('Đếm lại số món trên băng chuyền nhé');play('back');return}
+      v=scanCode(o.items[a.length])
+    }
+    if(!till&&!echo&&!bloom&&v!==o.recipe[a.length]){say('Khách gọi '+o.recipe[a.length]+' · Thử lại nhé');play('back');return}
+    if(bloom&&a.filter(x=>label(x)===label(v)).length>=o.pattern.filter(x=>label(x)===label(v)).length){say('Đã đủ loại này rồi');return}
+    set([...a,v]);say('');play('place')
+  }
   const submit=()=>{
-    if(!validOrder(mode,id,level,round,[...a,...proof])){
+    const answer=mode==='cake'?[...a,hits.map(p=>p[0]).join('-')]:[...a,...proof]
+    if(!validOrder(mode,id,level,round,answer)){
       play('back')
       say(till?'Bé cộng giá × số lượng, trừ giảm giá rồi tính tiền thừa nhé!':'Chưa khớp mẫu. Bé thử lại nhé!')
       if(till)set(a.slice(0,o.items.length))
       else {set([]);bake(false);shake(0);prove([]);hide(false)}
       return
     }
-    net.serve([...a,...proof])
+    net.serve(answer)
   }
   const craftNeeded=full&&mixing&&!proof.length
   const work=useRef<HTMLFieldSetElement>(null)
   useEffect(()=>{if(craftNeeded)work.current?.scrollIntoView({block:'nearest'})},[craftNeeded])
-  const stir=()=>{shake(v=>Math.min(3,v+1));play('tap')}
+  const stir=()=>{say('');shake(v=>Math.min(3,v+1));play('tap')}
   return <div className="boutique" data-crafting={mixing&&full&&!proof.length||undefined}>
     <div className="shopTitle">{shops[mode].name} · Màn {level}</div>
     <div className="slip"><strong>{['🐰','🐻','🐱','🐹'][round%4]} Đơn {round+1}</strong>
       {till?<>{o.items.map((v,i)=><span key={v.icon}>{i<a.length?'✓ ':''}{v.icon} {v.qty} × {v.price}.000đ</span>)}<b>Khách đưa {o.paid}.000đ {o.discount?' · Giảm '+o.discount+'.000đ':''}</b></>:
-      echo||bloom?<div className="pattern">{hidden?'❔'.repeat(o.pattern.length):o.pattern.join(' ')}</div>:
+      echo||bloom?<div className="pattern">{hidden?'❔'.repeat(o.pattern.length):o.pattern.map(label).join(' · ')}</div>:
       o.recipe.map((v,i)=><span key={i} data-current={i===a.length}>{v}</span>)}
     </div>
     <div className="worktop">
@@ -135,27 +150,39 @@ function Ticket({mode,net,s}:{mode:ShopMode;net:Net;s:NetState}){
       </div>
       }/>
       </div>
-      {till&&!scanned&&<div className="scanProduct" key={a.length}>{o.items[a.length].icon} × {o.items[a.length].qty}</div>}
+      {till&&!scanned&&<div className="scanProduct" key={a.length}>{o.items[a.length].icon.repeat(o.items[a.length].qty)}</div>}
       <div className="picked">{till?scanned?'Đã trả '+(cash*1000).toLocaleString('vi-VN')+'đ':'Đã quét '+a.length+'/'+o.items.length:a.join(' · ')||'✦'}</div>
     </div>
     <div className="ticketSteps">
       <progress max={till?o.items.length:echo||bloom?o.pattern.length:o.recipe.length} value={till?Math.min(a.length,o.items.length):a.length} aria-label="Tiến độ đơn"/>
       {till&&!scanned&&<div className="belt">{o.items.slice(a.length).map(v=><span key={v.icon}>{v.icon} ×{v.qty}</span>)}</div>}
-      {bloom&&<div className="stems">{o.choices.map(f=>{const left=o.pattern.filter(x=>x===f).length-a.filter(x=>x===f).length;return left!==0&&<span key={f}>{f} {left>0?'còn '+left:'dư '+(-left)}</span>})}</div>}
+      {bloom&&<div className="stems">{Array.from(new Set(o.choices.map(label))).map(f=>{const left=o.pattern.filter(x=>label(x)===f).length-a.filter(x=>label(x)===f).length;return left!==0&&<span key={f}>{f} {left>0?'còn '+left:'dư '+(-left)}</span>})}</div>}
       {echo&&hidden&&<span>Đã nhớ {a.length}/{o.pattern.length} hình</span>}
       {tea&&<span>🧋 {Math.round(a.length/o.recipe.length*100)}% · {mix}/3 lần lắc</span>}
-      {mode==='cake'&&baked&&<div>Vuốt để bắt kem tuỳ thích<svg viewBox="0 0 220 68" className="icingPad" onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*220/r.width,y=(e.clientY-r.top)*68/r.height;pipe(old=>{const prev=old.at(-1);return prev&&Math.hypot(x-prev[0],y-prev[1])<5?old:[...old.slice(-120),[x,y]]})}}}><rect x="4" y="5" width="212" height="58" rx="29" fill="#f6c48c"/>{icing.map(([x,y],k)=><circle key={k} cx={x} cy={y} r="8" fill="#fff6f3" stroke="#f7c8da"/>)}</svg></div>}
+      {mode==='cake'&&baked&&<div>Vuốt hoặc chạm chấm vàng · {hits.length}/{targets.length}<svg preserveAspectRatio="none" viewBox="0 0 220 68" className="icingPad" onPointerDown={e=>{
+        e.currentTarget.setPointerCapture(e.pointerId)
+        const r=e.currentTarget.getBoundingClientRect()
+        pipe(old=>[...old.slice(-120),[(e.clientX-r.left)*220/r.width,(e.clientY-r.top)*68/r.height]])
+      }} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*220/r.width,y=(e.clientY-r.top)*68/r.height;pipe(old=>{const prev=old.at(-1);return prev&&Math.hypot(x-prev[0],y-prev[1])<5?old:[...old.slice(-120),[x,y]]})}}}><rect x="4" y="5" width="212" height="58" rx="29" fill="#f6c48c"/>{targets.map(([x,y])=><circle key={x} cx={x} cy={y} r="13" fill="#ffe887" stroke="#933c5b" strokeDasharray="3 2"/>)}{icing.map(([x,y],k)=><circle key={k} cx={x} cy={y} r="8" fill="#fff6f3" stroke="#f7c8da"/>)}</svg></div>}
       {mode==='parcel'&&full&&<div className="giftFold" style={{transform:'rotate('+((3-mix)*-4)+'deg)'}}>{['📦 Gấp giấy','💌 Gài thiệp','🎀 Thắt nơ','🎁 Xong rồi'][mix]}</div>}
     </div>
     <fieldset ref={work} disabled={!!s.match?.result||!!s.pending.length||s.link!=='on'}>
-      <b role="status">{s.pending.length?'Đang giao đơn…':msg||(mixing&&full&&!proof.length?tea?'Canh vạch đỏ trên hai cốc':'Xếp quà vào hộp':prompt)}</b>
+      <b role="status">{s.pending.length?'Đang giao đơn…':msg||(mixing&&full&&!proof.length?tea?'Ủ trà rồi rót tới vạch đỏ':'Xếp quà vào hộp':prompt)}</b>
       {oven?<Oven key={round} level={level} done={()=>{bake(true);play('place')}}/>:echo&&!hidden?<button className="go" onClick={()=>hide(true)}>Che mẫu</button>:
        full&&mixing&&!proof.length?<Craft tea={tea} key={round} level={level} round={round} id={id} done={prove}/>:
        full&&mixing&&!ready?<button className="mixPad" style={{touchAction:'none'}}
-         onPointerDown={e=>{moved.current=false;origin.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
-         onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)&&Math.abs(e.clientX-origin.current)>38){moved.current=true;origin.current=e.clientX;stir()}}}
-         onClick={e=>{if(!moved.current||e.detail===0)stir()}}>↔ Vuốt hoặc chạm để {tea?'lắc trà':'thắt nơ'} · {mix}/3</button>:
-       (!full||till)&&<div className="ingredients">{values.map(v=><button key={v} disabled={a.length>=64} onClick={()=>add(v)}>{till?scanned?v+'k':'Quét '+v:v}</button>)}</div>}
+         onPointerDown={e=>{moved.current=false;origin.current=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId)}}
+         onPointerMove={e=>{
+           if(!e.currentTarget.hasPointerCapture(e.pointerId)||moved.current)return
+           const x=e.clientX-origin.current[0],y=e.clientY-origin.current[1]
+           if(Math.max(Math.abs(x),Math.abs(y))<28)return
+           moved.current=true
+           const dir=Math.abs(x)>Math.abs(y)?x>0?'→':'←':y>0?'↓':'↑'
+           if(dir===flow[mix])stir()
+           else say('Vuốt theo mũi tên '+flow[mix])
+         }}
+         onClick={e=>{if(!e.detail)stir()}}>{flow[mix]} Vuốt để {tea?'lắc trà':['gấp nắp','quấn dây','rút nơ'][mix]} · {mix+1}/3</button>:
+       (!full||till)&&<div className="ingredients">{values.map(v=><button key={v} disabled={a.length>=64} onClick={()=>add(v)}>{till?scanned?v+'k':'× '+v:bloom&&o.tones?v+' '+tone(v):v}</button>)}</div>}
       <div className="ingredients">
         <button onClick={reset}>Làm lại</button>
         {!till&&a.length>0&&<button onClick={()=>{if(a.length===1)bake(false);set(a.slice(0,-1));shake(0);prove([]);say('')}}>Lùi một bước</button>}

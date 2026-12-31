@@ -504,13 +504,14 @@ test('màn nâng cao trong phòng: hai máy một 2D một 3D cùng xếp màn 1
 test('Chơi đôi',async({browser})=>{
 const a=await player(browser,'iphone','/#/choi-chung'),b=await player(browser,'ipadNgang','/#/choi-chung')
 await join(b,await create(a,'Nắng'),'Mây')
-await a.getByRole('button',{name:'Chơi đôi',exact:true}).click()
-await a.getByRole('button',{name:/Khách sạn mèo/}).click()
+await a.locator('.gameModes button').filter({hasText:'Khách sạn mèo'}).first().click()
 await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Sẵn sàng',exact:true}).click()))
 await playing([a,b])
 for(const p of [a,b,a]){
  const btn=p.locator('.pairGrid button').first()
  await expect(btn).toBeEnabled()
+ const label=(await btn.innerText()).trim()
+ if(!label.includes('Ru ngủ'))await p.locator('.supplies button').filter({hasText:label}).tap()
  await btn.tap()
 }
 await expect(a.locator('.pairHead')).toContainText('Điểm chung 1')
@@ -574,3 +575,83 @@ test('Market joystick and keyboard stop on release',async({browser})=>{
  await a.keyboard.up('w')
  await expect(a.locator('.sayline')).not.toContainText('Thả gần kệ để xem')
 })
+
+for(const mode of ['Trà sữa','Gói quà']){
+test('Giao đơn '+mode,async({browser})=>{
+ const a=await player(browser,'iphone'),b=await player(browser,'ipadNgang')
+ await join(b,await create(a,'Nắng'),'Mây')
+ await a.locator('.gameModes button').filter({hasText:mode}).first().click()
+ await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Sẵn sàng',exact:true}).click()))
+ await playing([a,b])
+ for(const t of await a.locator('.slip span').allTextContents())await a.getByRole('button',{name:t,exact:true}).click()
+ await expect(a.locator('.craft')).toBeVisible()
+ if(mode==='Gói quà'){
+   const cells=a.locator('.packGrid button'),hole=(await cells.allTextContents()).indexOf('☁️')
+   const boxes:Record<number,number[]>={0:[3,7,11],2:[3,0,7],3:[10,7,11],7:[3,0,11]}
+   for(const v of boxes[hole]){
+    if(v>=9)await a.getByText('↻ Xoay').click()
+    await cells.nth(v%9).tap()
+   }
+ }else{
+   await a.locator('.steep button').tap()
+   await a.waitForFunction(()=>parseFloat((document.querySelector('.steepBar b') as HTMLElement)?.style.left)>parseFloat((document.querySelector('.steepBar i') as HTMLElement)?.style.left)+2)
+   await a.locator('.steep button').tap()
+   for(const cup of await a.locator('.beakers button').all()){
+    await cup.tap()
+    const target=Number((await cup.innerText()).split('/')[1].split(' ')[0])
+    for(let n=0;n<target;n+=5)await a.getByText('+5',{exact:true}).click()
+   }
+   await a.getByText('Đổ vào bình lắc').tap()
+ }
+ for(const [dx,dy] of mode==='Trà sữa'?[[-50,0],[50,0],[-50,0]]:[[0,39],[50,0],[0,-39]]){
+   const pad=a.locator('.mixPad')
+   await pad.scrollIntoViewIfNeeded()
+   const r=(await pad.boundingBox())!, x=r.x+r.width/2,y=r.y+r.height/2
+   await a.mouse.move(x,y);await a.mouse.down();await a.mouse.move(x+dx,y+dy,{steps:4});await a.mouse.up()
+ }
+ await a.getByText('Giao đơn ✓').tap()
+ await expect(a.locator('.slip')).toContainText('Đơn 2')
+})
+}
+
+for(const mode of ['Bếp công chúa','Tiệm bánh']){
+test('Hoàn thành '+mode,async({browser})=>{
+ const a=await player(browser,'iphone'),b=await player(browser,'ipadNgang')
+ await join(b,await create(a,'Nắng'),'Mây')
+ await a.locator('.gameModes button').filter({hasText:mode}).first().click()
+ await Promise.all([a,b].map(p=>p.getByRole('button',{name:'Sẵn sàng',exact:true}).click()))
+ await playing([a,b])
+ const board=a.locator('.pairBoard,.boutique').first()
+ await expect(board).toBeVisible()
+ await a.setViewportSize({width:320,height:568})
+ await a.waitForTimeout(200)
+ expect(await board.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(2)
+
+ if(mode==='Bếp công chúa'){
+   for(let n=0;n<3;n++){
+     const item=await a.locator('.potScene span').nth(n).innerText()
+     await a.getByRole('button',{name:item,exact:true}).tap({timeout:4000})
+     const count=await a.locator('.cutSurface button').count()
+     expect(count).toBeGreaterThanOrEqual(3)
+     for(let k=0;k<count;k++)await a.locator('.cutSurface button').nth(k).tap()
+     await expect(a.locator('.potScene [data-done=true]')).toHaveCount(n+1)
+   }
+   await expect(b.locator('.kitchenPlay b')).toContainText('để bắt đầu')
+   const label=await b.locator('.kitchenPlay b').innerText()
+   await b.getByRole('button',{name:label.replace('Chọn ','').split(' để')[0],exact:true}).tap()
+   await b.locator('.kitchenPlay button.go').tap()
+   await a.getByRole('button',{name:/Giao cho khách/}).tap()
+   await expect(b.locator('.pairHead')).toContainText('Đã giao món')
+ }
+ if(mode==='Tiệm bánh'){
+   const names=await a.locator('.slip span').allTextContents()
+   await a.getByRole('button',{name:names[0],exact:true}).tap()
+   await a.waitForFunction(()=>parseFloat((document.querySelector('.ovenTrack div') as HTMLElement)?.style.transform.slice(11))>40)
+   await a.locator('.ovenTrack + button').tap()
+   for(const text of names.slice(1))await a.getByRole('button',{name:text,exact:true}).tap()
+   for(const dot of await a.locator('.icingPad circle[stroke-dasharray]').all())await dot.tap({force:true})
+   await a.getByText('Giao đơn ✓').tap()
+   await expect(a.locator('.slip')).toContainText('Đơn 2')
+ }
+})
+}
