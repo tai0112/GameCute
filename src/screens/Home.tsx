@@ -36,8 +36,20 @@ export function Home() {
     <main className="home">
       <h1 className="sr">BBiSummer Princess, căn phòng nhỏ của công chúa</h1>
       <Views calm={s.settings.calm} plane={() => <Room2 feast={feast} shelf={shelf} onMochi={() => setNook(true)} />}
-        solid={(ready, fail) => <Scene base="phong" plain label={`Căn phòng 3D của ${s.princess}. Phím mũi tên để xoay, cộng và trừ để phóng.`} calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 1 }} onReady={ready} onFail={fail}
-          onTap={(h) => { const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null; if (to) go(to); else if (h?.t === 'do' && (h.name === 'ghe' || h.name === 'o')) world().goTo(world().cat.world.spots[h.name]) }} />} />
+        solid={(ready, fail) => <Scene base="phong" plain label={`Căn phòng 3D của ${s.princess}. Phím mũi tên để xoay, cộng và trừ để phóng.`} calm={s.settings.calm} show={{ plan, items, epoch: `nha:${shelf?.id}`, pose: 0 }} onReady={ready} onFail={fail}
+          onTap={(h) => {
+            const to = h?.t === 'do' ? DOORS.find((d) => d[0] === h.name)?.[2] : h?.t === 'may' ? 'tu-do' : h && ['item', 'cell', 'tu', 'lung'].includes(h.t) ? 'trang-tri' : null
+            if (to) { go(to); return }
+            if (h?.t !== 'do') return
+            const w = world()
+            if (h.name === 'o') w.goTo(w.cat.world.spots.o)
+            else if (h.name === 'ghe') w.perform('ngoi', true)
+            else if (h.name === 'giuong') { w.perform('ngu', true); w.focusRoom('ngu') }
+            else if (h.name === 'ban') { w.perform('uong', true); w.focusRoom('ngu') }
+            else if (h.name === 'bon-tam') { w.perform('tam', true); w.focusRoom('tam') }
+            else if (h.name === 'lavabo') { w.perform('rua', true); w.focusRoom('tam') }
+            else if (h.name === 've-sinh') { w.perform('vesinh', true); w.focusRoom('tam') }
+          }} />} />
       {nook && <CatNook calm={s.settings.calm} onClose={() => setNook(false)} />}
       <div className="hud"><strong className="logo">BBiSummer Princess{feast.length > 0 && <small><span>Buổi tiệc của {s.princess} · </span>{feast.length}/{FEAST_ALL} món</small>}</strong><span className="grow" /><ViewSwitch /><Btn icon="camera" label="Chụp căn phòng" bare onClick={() => { take(); setOpen('photo') }} /><Btn icon="gear" label="Cài đặt" bare onClick={() => setOpen('settings')} /></div>
       <div className="continue">

@@ -97,7 +97,7 @@ export function createWorld() {
     const old = cat; cat = new Cat(hall.ground); cat.tidy = old.tidy; cat.clean = old.clean; cat.stroke = 0
     cat.put(hall.ground.spots.ghe, 1.15); Object.assign(cat.ball, { x: 1.9, z: 5.9 })
     scene.background = new T.Color(plan.accent !== undefined ? ACCENT[plan.accent % ACCENT.length] : '#fff1ea').lerp(new T.Color('#ffffff'), 0.35)
-    things.clear(); sparks.length = 0; hand = look = null; press = null; over = null; seen = ''; epoch = ''; dirty = true; drawn = false
+    things.clear(); sparks.length = 0; hand = look = null; press = null; over = null; seen = ''; epoch = ''; dirty = true; drawn = false; dollAt.ready = false
   }
   /** Đủ chỗ cho n món; chỉ cấp lại khi vượt. */
   function stock(n: number) {
@@ -438,51 +438,117 @@ export function createWorld() {
       const turnEase = v.calm ? 1 : 1 - Math.exp(-dt / 42)
       turned += (turnedGoal - turned) * turnEase
       if (Math.abs(turnedGoal - turned) < 1e-4) turned = turnedGoal
-      const p = hall.doll; doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z); doll.root.rotation.y = p.yaw + turned
-      if (dollAct) {
+      const p = hall.doll
+      const livingRoom = v.mode === 'phong' && !v.still
+      let walking = false
+      if (livingRoom) {
+        const hour = new Date().getHours()
+        const night = hour >= 21 || hour < 6
+        if (!dollAt.ready) {
+          dollAt.ready = true
+          dollManual = false
+          if (night) {
+            const s = hall.spots.giuong
+            Object.assign(dollAt, { x: s.x, y: s.y ?? 0, z: s.z, yaw: s.yaw, gx: s.x, gy: s.y ?? 0, gz: s.z, gyaw: s.yaw, sleepPitch: -Math.PI / 2 })
+            dollAct = 'ngu'; dollActStart = now; dollActBeat = now
+          } else {
+            const s = hall.spots.dung
+            Object.assign(dollAt, { x: s.x, y: 0, z: s.z, yaw: s.yaw, gx: s.x, gy: 0, gz: s.z, gyaw: s.yaw, sleepPitch: 0 })
+            dollAct = hour >= 6 && hour < 8 ? 'vuon' : null
+            dollActStart = now; dollActBeat = now; autoNext = now + 12_000
+          }
+        }
+        // Lịch sinh hoạt tự nhiên theo giờ thực tế khi người chơi không khóa thủ công.
+        if (!dollManual) {
+          if (night && dollAct !== 'ngu') {
+            api.perform('ngu', false)
+          } else if (!night && dollAct === 'ngu') {
+            api.perform('vuon', false)
+            autoNext = now + 9_000
+          } else if (!night && now >= autoNext) {
+            const routine: (DollAct | null)[] = ['ngoi', 'uong', 'meo', null, 'vuon']
+            api.perform(routine[autoStep++ % routine.length], false)
+            autoNext = now + 16_000
+          }
+        }
+        const dx = dollAt.gx - dollAt.x, dz = dollAt.gz - dollAt.z, dist = Math.hypot(dx, dz)
+        const sec = dt / 1000
+        if (dist > 0.08) {
+          walking = true
+          // Rời giường/ghế trước rồi bước đi tự nhiên.
+          dollAt.sleepPitch += (0 - dollAt.sleepPitch) * (1 - Math.exp(-dt / 90))
+          dollAt.y += (0 - dollAt.y) * (1 - Math.exp(-dt / 100))
+          const stepDist = Math.min(dist, 2.35 * sec)
+          dollAt.x += (dx / dist) * stepDist; dollAt.z += (dz / dist) * stepDist
+          const walkYaw = Math.atan2(dx, dz)
+          dollAt.yaw += (nearest(dollAt.yaw, walkYaw) - dollAt.yaw) * (1 - Math.exp(-dt / 90))
+          gesture.dist += stepDist
+          gesture.go += (1 - gesture.go) * (1 - Math.exp(-dt / 90))
+          turnedGoal = 0; turned = 0; turnedVel = 0
+        } else {
+          gesture.go += (0 - gesture.go) * (1 - Math.exp(-dt / 90))
+          dollAt.y += (dollAt.gy - dollAt.y) * (1 - Math.exp(-dt / 110))
+          dollAt.yaw += (nearest(dollAt.yaw, dollAt.gyaw) - dollAt.yaw) * (1 - Math.exp(-dt / 110))
+          const wantPitch = dollAct === 'ngu' ? -Math.PI / 2 : 0
+          dollAt.sleepPitch += (wantPitch - dollAt.sleepPitch) * (1 - Math.exp(-dt / 120))
+        }
+        doll.root.position.set(dollAt.x, bottom + 0.02 + dollAt.y, dollAt.z)
+        doll.root.rotation.set(dollAt.sleepPitch, dollAt.yaw + turned, 0)
+      } else {
+        gesture.go = 0
+        doll.root.position.set(p.x, bottom + (v.mode === 'may' ? 0.06 : 0.02), p.z)
+        doll.root.rotation.set(0, p.yaw + turned, 0)
+      }
+      const curX = doll.root.position.x, curZ = doll.root.position.z
+      if (dollAct && !walking) {
         const elapsed = now - dollActStart
         gesture.act = dollAct; gesture.actT = elapsed / 1000
-        if (!v.calm && now - dollActSpark > 420) {
+        const sparkGap = dollAct === 'ngu' ? 1100 : dollAct === 'tam' || dollAct === 'rua' ? 340 : 450
+        if (!v.calm && now - dollActSpark > sparkGap) {
           dollActSpark = now
           const side = (Math.random() - 0.5) * 1.4
-          const sx = dollAct === 'meo' ? (p.x + cat.x) / 2 + side * 0.5 : p.x + side
-          const sz = dollAct === 'meo' ? (p.z + cat.z) / 2 : p.z + 0.6
-          sparks.push({ x: sx, y: bottom + (dollAct === 'meo' ? 1.5 : 2.8) + Math.random() * 1.1, z: sz, vx: side * 0.3, vy: 1.05, t: now, tim: dollAct === 'hat' || dollAct === 'votay' || dollAct === 'meo' })
+          const sx = dollAct === 'meo' ? (curX + cat.x) / 2 + side * 0.5 : curX + side * 0.6
+          const sz = dollAct === 'meo' ? (curZ + cat.z) / 2 : curZ + (dollAct === 'ngu' ? -0.3 : 0.5)
+          sparks.push({ x: sx, y: bottom + (dollAct === 'meo' ? 1.5 : dollAct === 'ngu' ? 2.1 : dollAct === 'tam' ? 1.9 : 2.8) + Math.random() * 0.9, z: sz, vx: side * 0.25, vy: dollAct === 'ngu' ? 0.65 : 1.05, t: now, tim: dollAct === 'hat' || dollAct === 'votay' || dollAct === 'meo' || dollAct === 'tam' })
         }
-        // Chơi liên tục với Mochi: mỗi ~2.6 giây Mochi lại phản hồi đáng yêu (meo, đập tay, xoay vòng) cho tới khi người chơi tắt đi!
-        if (v.mode === 'phong' && now - dollActBeat > 2600) {
+        // Chơi liên tục với Mochi: mỗi ~2.6 giây Mochi lại phản hồi đáng yêu cho tới khi người chơi tắt đi!
+        if (livingRoom && now - dollActBeat > 2600) {
           dollActBeat = now
-          cat.watch([p.x, 1.8, p.z], 3.2)
-          if (dollAct === 'meo') {
-            const tx = p.x + Math.sin(p.yaw) * 1.65, tz = p.z + Math.cos(p.yaw) * 1.65
-            if (Math.hypot(cat.x - tx, cat.z - tz) > 1.3) cat.call(tx, tz)
-            else {
-              const turn = (dollActStep++ % 3)
-              if (turn === 0) { cat.meow(); cat.highFive() }
-              else if (turn === 1) cat.spinJump()
-              else cat.cheer()
-            }
-            const toCat = Math.atan2(cat.x - p.x, cat.z - p.z)
-            turnedGoal = nearest(turnedGoal, toCat - p.yaw)
-          } else if (dollAct === 'nhay') {
-            cat.spinJump()
-          } else if (dollAct === 'votay') {
-            cat.party()
+          if (dollAct === 'ngu') {
+            if (cat.mode !== 'nam' && !cat.busy) cat.goTo(cat.world.spots.o)
           } else {
-            cat.cheer()
+            cat.watch([curX, 1.8, curZ], 3.2)
+            if (dollAct === 'meo') {
+              const tx = curX + Math.sin(dollAt.yaw) * 1.55, tz = curZ + Math.cos(dollAt.yaw) * 1.55
+              if (Math.hypot(cat.x - tx, cat.z - tz) > 1.35) cat.call(tx, tz)
+              else {
+                const turn = (dollActStep++ % 3)
+                if (turn === 0) { cat.meow(); cat.highFive() }
+                else if (turn === 1) cat.spinJump()
+                else cat.cheer()
+              }
+              const toCat = Math.atan2(cat.x - curX, cat.z - curZ)
+              dollAt.gyaw = toCat
+            } else if (dollAct === 'nhay') {
+              cat.spinJump()
+            } else if (dollAct === 'votay') {
+              cat.party()
+            } else if (dollAct === 'hat') {
+              cat.cheer()
+            }
           }
         }
       } else {
         gesture.act = null; gesture.actT = 0
       }
       const aim = hand?.now
-      const watch = v.mode === 'phong' && Math.hypot(cat.x-p.x,cat.z-p.z)<4
-      const gaze = aim || watch && cat
-      const delta = gaze ? nearest(0,Math.atan2(gaze.x-p.x,gaze.z-p.z)-doll.root.rotation.y) : 0
-      const ease = v.calm ? 1 : 1-Math.exp(-dt/105)
-      gesture.turn += ((v.mode==='may'?0:clamp(delta,-0.55,0.55))-gesture.turn)*ease
-      gesture.reach += ((aim && !v.calm ? 0.85 : 0)-gesture.reach)*ease
-      gesture.up += ((watch ? -0.15 : 0)-gesture.up)*ease
+      const watch = livingRoom && !walking && dollAct !== 'ngu' && Math.hypot(cat.x - curX, cat.z - curZ) < 4
+      const gaze = aim || (watch ? cat : null)
+      const delta = gaze ? nearest(0, Math.atan2(gaze.x - curX, gaze.z - curZ) - doll.root.rotation.y) : 0
+      const ease = v.calm ? 1 : 1 - Math.exp(-dt / 105)
+      gesture.turn += ((v.mode === 'may' || walking || dollAct === 'ngu' ? 0 : clamp(delta, -0.55, 0.55)) - gesture.turn) * ease
+      gesture.reach += ((aim && !v.calm ? 0.85 : 0) - gesture.reach) * ease
+      gesture.up += ((watch ? -0.15 : 0) - gesture.up) * ease
       doll.draw(living, under, now, v.pose, v.calm, gesture)
     }
     living.end(); busy.end(); touch.end(); under.end()
@@ -492,7 +558,8 @@ export function createWorld() {
     return !v.calm || run || !!hand || !!look || !!dollAct || Math.abs(turnedGoal - turned) > 1e-4 || Math.abs(turnedVel) > 1e-5
   }
   const gesture = { ...DOLL_REST }
-  let lowered: Mode | null = null, turned = 0, turnedGoal = 0, turnedVel = 0, lastOutfit: Outfit | null = null, dollAct: DollAct | null = null, dollActStart = 0, dollActSpark = 0, dollActBeat = 0, dollActStep = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
+  const dollAt = { x: 0, y: 0, z: 0, yaw: 0, gx: 0, gy: 0, gz: 0, gyaw: 0, ready: false, sleepPitch: 0 }
+  let lowered: Mode | null = null, turned = 0, turnedGoal = 0, turnedVel = 0, lastOutfit: Outfit | null = null, dollAct: DollAct | null = null, dollManual = false, dollActStart = 0, dollActSpark = 0, dollActBeat = 0, dollActStep = 0, autoNext = 0, autoStep = 0, rub: { x: number; y: number; lx: number; ly: number } | null = null
 
   const api = {
     on, orbit, pick, draw, pace,
@@ -638,32 +705,42 @@ export function createWorld() {
       else turnedVel = clamp(turnedVel, -0.012, 0.012)
       wake()
     },
-    perform(act: DollAct | null) {
+    perform(act: DollAct | null, manual = true) {
       dollAct = act
-      if (!act) { wake(); return }
+      dollManual = manual && act !== null
+      if (!manual && !act) autoNext = performance.now() + 14_000
+      if (manual && !act) autoNext = performance.now() + 18_000
       dollActStart = performance.now()
       dollActSpark = 0
       dollActBeat = performance.now()
       dollActStep = 0
       if (view?.mode === 'phong' && hall) {
-        const p = hall.doll
-        cat.watch([p.x, 1.8, p.z], 3.4)
+        const s = act === 'ngu' ? hall.spots.giuong : act === 'ngoi' ? hall.spots.ghe : act === 'uong' ? hall.spots.ban : act === 'tam' ? hall.spots.tam : act === 'rua' ? hall.spots.rua : act === 'vesinh' ? hall.spots.vesinh : act === 'meo' || act === 'nhay' || act === 'hat' || act === 'votay' ? hall.spots.tham : hall.spots.dung
+        dollAt.gx = s.x; dollAt.gy = s.y ?? 0; dollAt.gz = s.z; dollAt.gyaw = s.yaw
         if (act === 'meo') {
-          const tx = p.x + Math.sin(p.yaw) * 1.65, tz = p.z + Math.cos(p.yaw) * 1.65
+          const tx = s.x + Math.sin(s.yaw) * 1.55, tz = s.z + Math.cos(s.yaw) * 1.55
           cat.call(tx, tz)
           cat.meow()
           cat.highFive()
-          const toCat = Math.atan2(cat.x - p.x, cat.z - p.z)
-          turnedGoal = nearest(turnedGoal, toCat - p.yaw)
-          for (let i = 0; i < 4; i++) sparks.push({ x: (p.x + cat.x) / 2 + (i - 1.5) * 0.35, y: bottom + 1.4 + i * 0.2, z: (p.z + cat.z) / 2, vx: (i - 1.5) * 0.25, vy: 1.15, t: performance.now() + i * 110, tim: true })
         } else if (act === 'nhay') {
           cat.spinJump()
-        } else {
+        } else if (act === 'votay') {
+          cat.party()
+        } else if (act === 'ngu') {
+          if (!cat.busy) cat.goTo(cat.world.spots.o)
+        } else if (act) {
           cat.cheer()
-          if (act === 'votay') cat.party()
         }
       }
       wake()
+    },
+    get life() { return { act: dollAct, manual: dollManual } },
+    /** Lướt góc máy tới từng gian phòng (Phòng tắm, Phòng khách, Phòng ngủ hoặc Toàn nhà). */
+    focusRoom(zone: 'all' | 'tam' | 'khach' | 'ngu') {
+      if (zone === 'all' || !hall) { api.fit(); return }
+      const z = hall.zones[zone]
+      fitted = false
+      go({ x: z.x, y: bottom + 2.8, z: z.z, span: Math.max(10.5, 11.2 / aspect()) })
     },
     get turned() { return turnedGoal }, set turned(v: number) { turned = turnedGoal = v; turnedVel = 0 },
 
