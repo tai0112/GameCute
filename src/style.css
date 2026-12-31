@@ -114,3 +114,25 @@ dialog { border: 2px solid var(--plum); border-radius: 24px; background: var(--p
 .model .poseBtn { position:absolute; top:8px; left:22px; z-index:2; padding-inline:8px; background:#fff5fa; }
 .invited .model .poseBtn { top:auto; bottom:8px; }
 .calm .model svg * { transition:none !important; }
+
+/* Keep Vietnamese labels readable when controls share a narrow row. */
+.bar h1 { overflow-wrap: anywhere; line-height: 1.45; }
+.dress .bar .rename { display: block; white-space: normal; overflow-wrap: anywhere; padding: 0 3px; line-height: 1.25; }
+@media (max-width: 420px) {
+  .dress > .bar { flex-wrap: wrap; gap: 4px 6px; padding-inline: 8px; }
+  .dress > .bar h1 { flex: 1 1 calc(100% - 52px); }
+  .dress > .bar > :nth-child(3) { margin-left: auto; }
+}
+.lobby .bigcode { line-height: 1.4; padding-bottom: 5px; }
+.studio > header h1 { overflow-wrap: anywhere; padding-bottom: 4px; }
+.lobby .seats :is(b, small), .lobby .party2d figcaption {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-align: center;
+}
+.lobby .party2d > figure { flex-grow: 1; }
+.studio .bagGrid .goodsName { display: block; overflow: visible; text-wrap: balance; }
+.studio .sayline > span { overflow-wrap: anywhere; }
+.studio .sayline > span[data-full] b, .studio.net .sayline > span:not([title]) b {
+  display: block; max-height: min(25dvh, 9em); overflow-y: auto; touch-action: pan-y;
+}
+.studio.market .wants .routeTo :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
+.studio.market .lines span, .studio.market .pickup { overflow-wrap: anywhere; }
