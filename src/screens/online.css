@@ -146,3 +146,40 @@
 .ruleTabs button{flex:1;min-height:44px;border:1px solid #e6adbd;border-radius:14px;background:white;white-space:nowrap;font-weight:800;padding:6px 10px}
 .ruleTabs button[aria-pressed=true]{background:#96385a;color:white}
 .rulePicker .modes{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}
+
+/* Đi chợ */
+.rulePicker .ruleTabs{display:grid;grid-template-columns:repeat(4,1fr)}
+.rulePicker .ruleTabs small{opacity:.85;margin-left:3px}
+.rulePicker .modes button{border-radius:16px;padding:12px;line-height:1.4}
+.rulePicker .modes button[aria-pressed=true]{background:#ffedf4;color:#81264f;box-shadow:inset 0 0 0 2px #b33367}
+@media(max-width:620px){.rulePicker .ruleTabs{grid-template-columns:repeat(2,1fr)}}
+.market .wallet{background:linear-gradient(105deg,#ffeff4,#fff6da);font-variant-numeric:tabular-nums;padding:5px 10px}
+.market .wallet span:last-child,.market .pickup small{border-radius:10px;background:#dcf6e9;color:#125d49;padding:3px 7px;font-weight:800}
+.market .wallet span[data-short],.market [data-hint^="Dư"] .pickup small,.market .cartNote{background:#ffe4e9;color:#992344}
+.market .paper{background:white;border-radius:16px;padding:8px}
+.market .paper h2{color:#86294f;font-size:16px}
+.market .paper progress{display:block;width:100%;height:7px;accent-color:#299779;margin:7px 0}
+.market .lines li{border-radius:9px;padding-inline:3px}
+.market .lines li[data-ok]{background:#ecfaf4}
+.market .lines li[data-over]{background:#fff0ef}
+.market .cartNote{width:fit-content;border-radius:6px;padding:1px 4px;font-weight:800}
+.market .wants ul{scroll-snap-type:x proximity}
+.market .wants li{scroll-snap-align:start}
+.market .shelfcards .pickup{border-radius:15px;gap:2px;align-content:center}
+.market .pickup small{font-size:12px}
+.market [data-hint^="Cần"] .pickup{border-color:#b13864;background:#fff0f6}
+.market [data-hint^="Cần"] .pickup small{background:#a33160;color:white}
+.market .minus{min-width:44px;min-height:44px}
+.market .shopbar[data-ready] .pay{background:#176950;color:white;border-color:#125740}
+.studio.market .paperShade{position:absolute;inset:0;z-index:4;background:#34273c44;border:none;border-radius:0;box-shadow:none}
+.market .papers[data-open],.market .shopbar{z-index:5}
+.market .shopbar{position:relative}
+@media(min-width:560px) and (min-aspect-ratio:1/1){.market .paperShade{display:none}}
+@media(max-width:559px){
+.market .wallet{font-size:11.5px;gap:3px;padding:4px 6px}
+.market .eventPill{flex-basis:100%;text-align:center}
+.market .shopbar{gap:4px;padding-inline:5px}
+.market .shopbar button{font-size:13px;padding-inline:4px;min-width:0;line-height:1.15}
+.market .shelfcards h2{position:sticky;top:0;z-index:1;background:#fff9f3}
+.market .shelfcards{overscroll-behavior:contain}
+}

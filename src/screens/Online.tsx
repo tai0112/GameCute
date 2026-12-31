@@ -241,9 +241,9 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
           {c.mode === 'market' && <div className="rulePicker">
             <h3>Luật đi chợ · {shoppingRules[current].name}</h3>
-            <div className="ruleTabs">{aisles.map((g,i)=><button key={g.name} type="button" aria-pressed={category===i} onClick={()=>chooseGroup(i)}>{g.name}</button>)}</div>
+            <div className="ruleTabs">{aisles.map((g,i)=><button key={g.name} type="button" aria-pressed={category===i} onClick={()=>chooseGroup(i)}>{g.name} <small>{g.rules.length}</small></button>)}</div>
             <div className="modes" role="group" aria-label="Luật đi chợ">
-              {aisles[category].rules.map(rule=><button key={rule} disabled={!host} aria-pressed={current===rule} onClick={()=>net.config({rule})}><b>{shoppingRules[rule].name}</b><small>{shoppingRules[rule].text}</small></button>)}
+              {aisles[category].rules.map(rule=><button key={rule} disabled={!host} aria-pressed={current===rule} onClick={()=>net.config({rule})}><b>{current===rule?'✓ ':''}{shoppingRules[rule].name}</b><small>{shoppingRules[rule].text}</small></button>)}
             </div>
             {current==='team'&&<p>{room.seats.map((x,i)=>(i%2?'🌸 ':'🍓 ')+x.name).join(' · ')}</p>}
           </div>}
