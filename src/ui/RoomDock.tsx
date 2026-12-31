@@ -127,58 +127,63 @@ export function RoomDock({ space, acting, onRoom, onAct, onDecor, onCallCat, onN
         )}
       </div>
 
-      {open && (
-        <div className="roomPlayMenu" role="menu" aria-label={`Hoạt động trong ${meta.name}`}>
-          <div className="roomMenuHead">
-            <div className="zoneRow" role="group" aria-label="Chuyển sang phòng khác">
-              {(['khach', 'ngu', 'tam'] as const).map((r) => {
-                const m = ROOM_META[r]
-                return (
-                  <button key={r} type="button" className="zoneTab" aria-pressed={space === r} onClick={() => { play('tap'); setOpen(false); onRoom(r) }}>
-                    <span className="zoneIco" aria-hidden="true">{m.icon}</span>
-                    <b>{m.short}</b>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div className="careStats" aria-label="Chỉ số sinh hoạt">
-            {([
-              ['🫧', care.clean, 'Sạch sẽ', '#5cc6d0'],
-              ['🍵', care.chill, 'Thư giãn', '#6fc99c'],
-              ['💤', care.energy, 'Năng lượng', '#a687eb'],
-              ['💖', care.joy, 'Niềm vui', '#f57ca8'],
-            ] as const).map(([ico, val, title, col]) => (
-              <div key={title} className="carePill" title={title}>
-                <span>{ico} <b>{val}%</b></span>
-                <div className="careTrack"><i style={{ width: `${val}%`, background: col }} /></div>
-              </div>
-            ))}
-          </div>
-
-          <button type="button" className="decorBanner" onClick={() => { play('tap'); setOpen(false); onDecor() }}>
-            <span>🎨 Trang trí {meta.name.toLowerCase()}</span>
-            <i aria-hidden="true">›</i>
-          </button>
-
-          <div className="actGrid" role="group" aria-label={`Hoạt động ở ${meta.name}`}>
-            {ROOM_ACTS[space].map(([act, ico, label]) => (
-              <button key={act} type="button" className="actTile" aria-pressed={acting === act} onClick={() => triggerAct(act)}>
-                <i aria-hidden="true">{ico}</i>
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mochiRow">
-            {space === 'khach' && onCallCat && (
-              <button type="button" className="mochiBtn soft" onClick={() => { onCallCat(); play('tap'); setOpen(false) }}>🐾 Gọi Mochi</button>
-            )}
-            <button type="button" className="mochiBtn accent" onClick={() => { play('tap'); setOpen(false); onNearCat() }}>🐱 Chăm Mochi</button>
+      <div
+        className="roomPlayMenu"
+        role="menu"
+        aria-label={`Hoạt động trong ${meta.name}`}
+        aria-hidden={!open}
+        data-open={open || undefined}
+        inert={!open}
+      >
+        <div className="roomMenuHead dropItem">
+          <div className="zoneRow" role="group" aria-label="Chuyển sang phòng khác">
+            {(['khach', 'ngu', 'tam'] as const).map((r) => {
+              const m = ROOM_META[r]
+              return (
+                <button key={r} type="button" className="zoneTab" aria-pressed={space === r} onClick={() => { play('tap'); setOpen(false); onRoom(r) }}>
+                  <span className="zoneIco" aria-hidden="true">{m.icon}</span>
+                  <b>{m.short}</b>
+                </button>
+              )
+            })}
           </div>
         </div>
-      )}
+
+        <div className="careStats dropItem" aria-label="Chỉ số sinh hoạt">
+          {([
+            ['🫧', care.clean, 'Sạch sẽ', '#5cc6d0'],
+            ['🍵', care.chill, 'Thư giãn', '#6fc99c'],
+            ['💤', care.energy, 'Năng lượng', '#a687eb'],
+            ['💖', care.joy, 'Niềm vui', '#f57ca8'],
+          ] as const).map(([ico, val, title, col]) => (
+            <div key={title} className="carePill" title={title}>
+              <span>{ico} <b>{val}%</b></span>
+              <div className="careTrack"><i style={{ width: `${val}%`, background: col }} /></div>
+            </div>
+          ))}
+        </div>
+
+        <button type="button" className="decorBanner dropItem" onClick={() => { play('tap'); setOpen(false); onDecor() }}>
+          <span>🎨 Trang trí {meta.name.toLowerCase()}</span>
+          <i aria-hidden="true">›</i>
+        </button>
+
+        <div className="actGrid dropItem" role="group" aria-label={`Hoạt động ở ${meta.name}`}>
+          {ROOM_ACTS[space].map(([act, ico, label]) => (
+            <button key={act} type="button" className="actTile" aria-pressed={acting === act} onClick={() => triggerAct(act)}>
+              <i aria-hidden="true">{ico}</i>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mochiRow dropItem">
+          {space === 'khach' && onCallCat && (
+            <button type="button" className="mochiBtn soft" onClick={() => { onCallCat(); play('tap'); setOpen(false) }}>🐾 Gọi Mochi</button>
+          )}
+          <button type="button" className="mochiBtn accent" onClick={() => { play('tap'); setOpen(false); onNearCat() }}>🐱 Chăm Mochi</button>
+        </div>
+      </div>
     </div>
   )
 }

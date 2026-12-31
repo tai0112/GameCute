@@ -156,13 +156,11 @@ export function Home() {
       <div className="continue">
         <div className="homeMenuWrap" ref={menuBox}>
           <Btn label={menu ? 'Đóng ▾' : 'Khám phá ▴'} pressed={menu} onClick={() => setMenu((v) => !v)} />
-          {menu && (
-            <nav className="homeDrawer" aria-label="Hoạt động trong phòng">
-              {DOORS.map(([id, ico, name, to]) => <button key={id} type="button" onClick={() => { setMenu(false); go(to) }}><i aria-hidden="true">{ico}</i><span>{name}</span></button>)}
-              <hr />
-              <button type="button" className="drawerAccent" onClick={() => { setMenu(false); enterStudio(pic === '3d' ? '2d' : '3d') }}><i aria-hidden="true">✨</i><span>Mở {pic === '3d' ? 'Phòng 2D' : 'Phòng 3D'}</span></button>
-            </nav>
-          )}
+          <nav className="homeDrawer" aria-label="Hoạt động trong phòng" aria-hidden={!menu} data-open={menu || undefined} inert={!menu}>
+            {DOORS.map(([id, ico, name, to]) => <button key={id} type="button" onClick={() => { setMenu(false); go(to) }}><i aria-hidden="true">{ico}</i><span>{name}</span></button>)}
+            <hr />
+            <button type="button" className="drawerAccent" onClick={() => { setMenu(false); enterStudio(pic === '3d' ? '2d' : '3d') }}><i aria-hidden="true">✨</i><span>Mở {pic === '3d' ? 'Phòng 2D' : 'Phòng 3D'}</span></button>
+          </nav>
         </div>
         <Btn kind="soft" label="Chơi cùng nhau" onClick={() => go('choi-chung')} />
         <Btn label={pic === '3d' ? 'Phòng 3D' : 'Phòng 2D'} onClick={() => enterStudio(pic === '3d' ? '3d' : '2d')} />

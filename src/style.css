@@ -157,14 +157,20 @@ dialog { border: 2px solid var(--plum); border-radius: 24px; background: var(--p
 @keyframes loadDot { 0%, 80%, 100% { transform: translateY(0) scale(.85); opacity: .5; } 40% { transform: translateY(-5px) scale(1.15); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .loadMascot svg, .loadMascot::after, .loadSpark, .loadDots i { animation: none !important; } }
 .homeMenuWrap { position: relative; }
-.homeDrawer { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 5; min-width: 198px; background: #fffdfbf7; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1.5px solid #f4c8d9; border-radius: 22px; padding: 8px; display: grid; gap: 4px; box-shadow: 0 14px 36px #68314c2e, 0 3px 0 #f2c3d4; transform-origin: bottom left; animation: drawerUp .2s cubic-bezier(.22,1.2,.36,1); }
-@keyframes drawerUp { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
+.homeDrawer { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 5; min-width: 204px; background: linear-gradient(180deg, #fffffffa, #fff8fbf8); border: 1.5px solid #f4c8d9; border-radius: 22px; padding: 8px; display: grid; gap: 4px; box-shadow: 0 14px 32px #68314c2a, 0 3px 0 #f2c3d4; transform-origin: 24px 100%; opacity: 0; visibility: hidden; pointer-events: none; transform: translate3d(0, 10px, 0) scale(.92); will-change: transform, opacity; transition: opacity .16s cubic-bezier(.4,0,.2,1), transform .18s cubic-bezier(.4,0,.2,1), visibility 0s linear .18s; }
+.homeDrawer[data-open] { opacity: 1; visibility: visible; pointer-events: auto; transform: translate3d(0, 0, 0) scale(1); transition: opacity .22s cubic-bezier(.22,1,.36,1), transform .28s cubic-bezier(.22,1.18,.36,1), visibility 0s linear 0s; }
 .homeDrawer hr { border: 0; border-top: 1px solid #f4dce5; margin: 3px 6px; }
-.homeDrawer button { border: 0; background: transparent; color: #68304d; text-align: left; padding: 8px 11px; min-height: 40px; border-radius: 14px; font: inherit; font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 9px; transition: background .15s, transform .12s; }
+.homeDrawer button { border: 0; background: transparent; color: #68304d; text-align: left; padding: 8px 11px; min-height: 40px; border-radius: 14px; font: inherit; font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 9px; opacity: 0; transform: translate3d(0, 5px, 0); transition: background .15s, transform .14s, opacity .14s; }
+.homeDrawer[data-open] button { opacity: 1; transform: translate3d(0, 0, 0); transition: background .15s, opacity .22s ease, transform .24s cubic-bezier(.22,1.15,.36,1); }
+.homeDrawer[data-open] button:nth-child(1) { transition-delay: .02s; }
+.homeDrawer[data-open] button:nth-child(2) { transition-delay: .045s; }
+.homeDrawer[data-open] button:nth-child(3) { transition-delay: .07s; }
+.homeDrawer[data-open] button:nth-child(4) { transition-delay: .095s; }
+.homeDrawer[data-open] button:nth-child(6) { transition-delay: .12s; }
 .homeDrawer button i { font-style: normal; font-size: 16px; }
 .homeDrawer button:hover, .homeDrawer button:focus-visible { background: #ffedf4; }
 .homeDrawer button.drawerAccent { background: linear-gradient(135deg, #fff0f6, #f2eaff); color: #7a3461; }
-.homeDrawer button:active { transform: scale(.97); }
+.homeDrawer button:active { transform: scale(.96); }
 
 /* Chuyển cảnh mượt giữa các phòng */
 .roomCurtain { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle at 50% 45%, #fffbf8ee 0%, #ffeef5f2 55%, #f3e8fff2 100%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
