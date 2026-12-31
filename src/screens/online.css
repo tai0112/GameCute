@@ -128,3 +128,21 @@
 .planOptions button{display:grid;justify-items:center;gap:2px;font-size:14px}
 .planOptions button[aria-pressed=true]{outline:2px solid #ffb3cb;outline-offset:-4px}
 .routeScore{flex:none;max-width:37%;font-size:12px;color:#882a50}
+.market .wallet{flex-wrap:wrap;align-items:center;row-gap:3px}
+.market .eventPill{padding:3px 8px;border-radius:12px;background:#fff8ff;color:#8e3465;font-size:13px}
+.market[data-rule=night] .bazaar{background:#29234d;isolation:isolate}
+.market[data-rule=night] .bazaar>.layer:not(.flow){filter:brightness(.82) saturate(1.2) hue-rotate(12deg)}
+.market[data-rule=night] .bazaar::after{content:"✧    🏮    ✦    🌙    ✦    🏮    ✧";position:absolute;inset:0;text-align:center;color:#fff1ac;white-space:pre;pointer-events:none;background:linear-gradient(#33296670,transparent 27%,transparent 83%,#28235c77);z-index:2}
+.market[data-rule=night] .wallet{background:#483361;color:white}
+.memoryCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:8px}
+.memoryCards>div,.missionButtons{display:grid;gap:6px;justify-items:center;background:#fff1f5;padding:10px;border-radius:16px;text-align:center}
+.missionButtons{gap:12px}
+.missionButtons>div{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.missionButtons progress{accent-color:#41997b;width:100%}
+.market .shopbar{flex-wrap:wrap}
+.market .shopbar button{min-height:44px}
+.rulePicker{margin:12px 0;padding:12px;border:1px solid #edc6cd;border-radius:20px;background:#fff2ee}
+.ruleTabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ruleTabs button{flex:1;min-height:44px;border:1px solid #e6adbd;border-radius:14px;background:white;white-space:nowrap;font-weight:800;padding:6px 10px}
+.ruleTabs button[aria-pressed=true]{background:#96385a;color:white}
+.rulePicker .modes{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}

@@ -25,7 +25,7 @@ function setup(n: number, config: Partial<Config> = {}, start = true) {
   const solve = (seat: number, k = 999, check = true) => {
     for (let j = 0; j < k; j++) {
       const m = room.match!, t = m.shared ?? m.players.get(seat)!.table, bag = puzzle(t.level).bag
-      const item = bag.findIndex((_, i) => !t.board.includes(i))
+      const item = bag.findIndex((model, i) => !t.board.includes(i) && t.board.some((v,j)=>v===null && puzzle(t.level).fits(j,model)))
       if (item < 0) break
       const to = t.board.findIndex((v, i) => v === null && puzzle(t.level).fits(i, bag[item]))
       expect(send(seat, { kind: 'place', item, to, other: null }).ok).toBe(true)

@@ -5,7 +5,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -14,7 +14,7 @@ interface Seat {
   seat: number; name: string; badge: Badge; key: string
   since: number; offAt: number | null; left: boolean; ready: boolean; loaded: boolean; look: string
 }
-interface Shop { distance?:number; returns?:number; plan?:Fair['list']; cart: Cart; trip: Trip; rev: number; paid: boolean }
+interface Shop { mission?:Mission; distance?:number; returns?:number; plan?:Fair['list']; cart: Cart; trip: Trip; rev: number; paid: boolean }
 import { isShop, validOrder } from '../shared/shops'
 interface Player { lastPick?:number; lastPay?:number; servedAt?: number; table: Table; round: number; /** Điểm các kệ đã chốt. */ bank: number; tick: number | null; seen: Map<string, OpAck>; shop: Shop | null }
 interface Match {
@@ -179,6 +179,7 @@ export class Room {
   private begin(now: number) {
     this.purge()
     const { mode, size, level } = this.config
+    if(this.config.rule==='team' && this.seats.length===3){this.toLobby('Đấu đội cần 4 bé hoặc 2 bé đấu đơn.');return}
     const pool = levelsOf(mode, size)
     // Bốc thăm chỉ lấy màn thường; màn nâng cao thì chủ phòng phải tự chọn.
     const plain = pool.filter((n) => n <= PAST), first = mode === 'free' ? 0 : level || plain[randomInt(plain.length)]
@@ -190,6 +191,7 @@ export class Room {
     const race = isRace(mode), market = mode === 'market'
     // Một sơ đồ duy nhất cho mọi máy, khác ván trước.
     const fair = market ? (this.lastFair = makeFair(first, randomInt(2 ** 31), this.lastFair)) : null
+    if(fair && challenge(this.config.rule))prepare(fair,this.config.rule)
     if(fair && this.config.rule==='plan'){
       fair.budget=allowance(fair)
       fair.list=[]
@@ -199,6 +201,17 @@ export class Room {
     this.match = {
       id: randomBytes(6).toString('hex'), config: { ...this.config }, level: first, levels, start: null, end: null, shared, fair, result: null, loadBy: now + LOAD_LIMIT,
       players: new Map(this.seats.map((s) => [s.seat, { table: shared ?? table(), round: 0, bank: 0, tick: null, seen: new Map(), shop: market ? { cart: {}, trip: standAt('cua', now), rev: 0, paid: false } : null }])),
+    }
+    const rule=this.config.rule
+    if(fair && challenge(rule)){
+      let index=0
+      for(const p of this.match.players.values()){
+        const mission:Mission={rule,stored:{},prices:{},lights:{},mistakes:0}
+        if(rule==='team')mission.team=index%2
+        if(rule==='secret')mission.secret=fair.list[(fair.seed+index)%fair.list.length].sku
+        p.shop!.mission=mission
+        index++
+      }
     }
     for (const s of this.seats) { s.next = false; s.ready = false; s.loaded = false }
     this.phase = 'loading'; this.notice = ''; this.active = now
@@ -231,7 +244,7 @@ export class Room {
     return [...m.players].map(([seat, p]) => ({
       seat, round: p.round, bank: p.bank, finished: p.tick === null ? null : p.tick * TICK,
       count: isShop(m.config.mode) ? p.bank : m.fair ? matched(p.shop!.plan ?? m.fair.list, p.shop!.cart) : m.shared ? m.shared.owners.filter((o) => o === seat).length : placed(p.table),
-      total: isShop(m.config.mode) ? Math.max(1,...[...m.players.values()].map(x=>x.bank)) : m.fair && m.config.rule==='plan' ? m.fair.zones.length : m.fair ? m.fair.list.reduce((n, l) => n + l.qty, 0) : p.table.board.length, ...(p.shop ? { trip: p.shop.trip } : {}),
+      total: isShop(m.config.mode) ? Math.max(1,...[...m.players.values()].map(x=>x.bank)) : m.fair && m.config.rule==='meal' ? mealZones(m.fair).length : m.fair && m.config.rule==='plan' ? m.fair.zones.length : m.fair ? m.fair.list.reduce((n, l) => n + l.qty, 0) : p.table.board.length, ...(p.shop ? { trip: p.shop.trip } : {}),
     }))
   }
   /** Điểm thật, chỉ tính khi chốt ván hoặc bấm Kiểm tra. */
@@ -311,10 +324,28 @@ export class Room {
     const fail = (reason: OpAck['reason'], issues?: string[]): OpAck => ({ ok: false, reason, rev: s.rev, ...(issues ? { issues } : {}) })
     const here = s.trip.end <= now ? s.trip.to : null
     this.active = now
-    const planning=m.config.rule==='plan', scored=strategic(m.config.rule)
+    const v=s.mission,elapsed=now-m.start!
+    const planning=m.config.rule==='plan'||v?.rule==='meal', scored=strategic(m.config.rule)
+    const members=v?.team===undefined?[[seat,p] as const]:[...m.players].filter(([,q])=>q.shop?.mission?.team===v.team)
+    const sync=()=>{
+      if(!v)return
+      for(const [i,q] of members){
+        const other=q.shop!
+        other.cart=s.cart;other.rev=s.rev;other.mission=v;other.returns=s.returns
+        this.wire.to(i,'match',this.matchView(i)!)
+      }
+    }
+    if(v?.rule==='memory' && elapsed<15000)return fail('early')
+    if(a.kind==='stash'){
+      if(v?.rule!=='limited'||here!=='quay')return fail('away')
+      if(Object.keys(s.cart).some(k=>s.cart[k]>(fair.list.find(l=>l.sku===k)?.qty??0)))return fail('order')
+      if(unitsOf(s.cart)<=unitsOf(v.stored))return fail('bag')
+      v.stored={...s.cart};s.rev++;sync()
+      return {ok:true,rev:s.rev}
+    }
     if(a.kind==='plan'){
       if(!planning||s.plan)return fail('bad')
-      const list=planList(fair,a.skus)
+      const list=planList(v?.rule==='meal'?{...fair,zones:mealZones(fair)}:fair,a.skus)
       if(!list)return fail('budget')
       s.plan=list
       this.wire.to(seat,'match',this.matchView(seat)!)
@@ -334,20 +365,32 @@ export class Room {
       const x = typeof a.sku === 'string' ? PRODUCT.get(a.sku) : undefined
       if (!x || !fair.shelves[x.zone]?.includes(x.id)) return fail('bad')
       if (here !== x.zone) return fail('away')
+      if(v?.rule==='weigh' && mass(x.id)>0 && a.grams!==mass(x.id))return fail('scale')
+      if(v?.rule==='limited' && unitsOf(s.cart)-unitsOf(v.stored)>=3)return fail('bag')
+      if(v?.rule==='team' && (s.cart[x.id]??0)>=(fair.list.find(l=>l.sku===x.id)?.qty??0))return fail('order')
       if ((planning || m.config.rule === 'rush') && priceOf(s.cart) + x.price > fair.budget) return fail('budget')
       if (m.config.rule === 'order' && fair.list.find(l => (s.cart[l.sku] ?? 0) < l.qty)?.sku !== x.id) return fail('order')
       if (unitsOf(s.cart) >= CART_MAX) return fail('full')
       if(now-(p.lastPick??-Infinity)<PICK_MS)return fail('pace')
+      if(v){
+        const price=quote(fair,v.rule,x.id,unitsOf(s.cart),elapsed)
+        if(v.rule==='flux'&&spent(v)+price>fair.budget)return fail('budget')
+        v.first??=x.id
+        ;(v.prices[x.id]??=[]).push(price)
+        ;(v.lights[x.id]??=[]).push(v.rule==='night'&&eventZone(fair,v.rule,elapsed).zone===here)
+      }
       p.lastPick=now
-      s.cart = { ...s.cart, [x.id]: (s.cart[x.id] ?? 0) + 1 }; s.rev++; this.dirty = true
+      s.cart = { ...s.cart, [x.id]: (s.cart[x.id] ?? 0) + 1 }; s.rev++; this.dirty = true; sync()
       return { ok: true, rev: s.rev }
     }
     if (a.kind === 'drop') {
       if (typeof a.sku !== 'string' || !Object.hasOwn(s.cart, a.sku)) return fail('moved')
       if (m.config.rule === 'order' && [...fair.list].reverse().find(l => s.cart[l.sku])?.sku !== a.sku) return fail('order')
+      if(v && s.cart[a.sku]<=(v.stored[a.sku]??0))return fail('locked')
+      v?.prices[a.sku]?.pop();v?.lights[a.sku]?.pop()
       s.returns=(s.returns??0)+1
       const { [a.sku]: q, ...rest } = s.cart
-      s.cart = q > 1 ? { ...rest, [a.sku]: q - 1 } : rest; s.rev++; this.dirty = true
+      s.cart = q > 1 ? { ...rest, [a.sku]: q - 1 } : rest; s.rev++; this.dirty = true; sync()
       return { ok: true, rev: s.rev }
     }
     if (a.kind !== 'pay') return fail('bad')
@@ -355,18 +398,35 @@ export class Room {
     if (o.rev !== s.rev) return fail('stale')
     if(now-(p.lastPay??-Infinity)<500)return fail('pace')
     const bill = audit(fair, s.cart)
-    if (!bill.ok && !(planning && !bill.issues.length && bill.diff>=0)) {
+    if (!bill.ok && !((planning || v?.rule==='flux') && !bill.issues.length && bill.diff>=0)) {
       p.lastPay=now
+      if(v?.rule==='memory'||v?.rule==='mochi'){
+        v.mistakes++;sync()
+        return fail('bill',['Chưa đúng rồi, bé kiểm tra lại giỏ nhé. Trừ 5 điểm.'])
+      }
       return fail('bill', bill.issues)
     }
     if (m.config.rule === 'math' && a.answer !== receiptQuiz(fair).answer)
       return fail('bill', ['Bé tính lại các dòng bí mật nhé!'])
+    if(v?.rule==='recipe' && (!Array.isArray(a.steps)||a.steps.length!==3||a.steps.some((x,i)=>x!==i))){
+      p.lastPay=now;return fail('bill',['Bé xếp lại thứ tự chế biến nhé!'])
+    }
+    if(v?.rule==='voucher'){
+      if(typeof a.voucher!=='number'||!Number.isInteger(a.voucher)||!coupons(v)[a.voucher]?.value)return fail('bill',['Mã này chưa đủ điều kiện.'])
+      v.voucher=a.voucher
+    }
     s.paid = true
     p.tick = Math.floor((now - m.start!) / TICK)
     if(scored){
-      p.bank=tripScore(fair,planning,s.distance??0,s.returns??0)
+      const distance=members.reduce((n,[,q])=>n+(q.shop!.distance??0),0)
+      const points=Math.max(1,tripScore(fair,planning,distance,s.returns??0)+(v?reward(fair,v):0))
+      if(v)v.points=points
+      for(const [,q] of members){
+        q.bank=points;q.tick=p.tick;q.shop!.paid=true
+      }
       this.dirty=true
-      this.wire.to(seat,'match',this.matchView(seat)!)
+      if(v)sync()
+      else this.wire.to(seat,'match',this.matchView(seat)!)
     }else this.end(now)
     return { ok: true, rev: s.rev }
   }

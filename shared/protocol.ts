@@ -2,12 +2,12 @@ import { COSMETICS } from '../src/data/cosmetics'
 import { FAIRS } from './fairs'
 import { STAGES } from '../src/data/stages'
 import { about, baysOf, CAP, LAST, puzzle, SIZES } from '../src/engine/studio'
-import { MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } from './market'
+import { challenges, type Mission, MARKET_LEVELS, PRODUCTS, type Cart, type Fair, type Place, type Trip } from './market'
 
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 8
+export const PROTOCOL = 9
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -47,6 +47,7 @@ export const shoppingRules = {
   math: { name: 'Hóa đơn bí mật', text: 'Danh sách xáo trộn, bé lấy món nào trước cũng được. Ở quầy, tính tổng 2–3 dòng được hỏi để thắng nhé!' },
   plan: { name: 'Ví nhỏ thông minh', text: 'Chọn một món mỗi khu trong ngân sách rồi mua đúng kế hoạch. Mỗi sao thêm 10 điểm. Đường ngắn và ít trả đồ sẽ có lợi.' },
   green: { name: 'Đường về ngắn nhất', text: 'Cùng danh sách, tự chọn thứ tự ghé các khu. Mua đúng, đi ít bước và ít trả hàng để thắng.' },
+  ...challenges,
   rush: { name: 'Chớp nhoáng', text: 'Chỉ có 90–180 giây tùy số món. Không được lấy món vượt số tiền còn lại.' },
   order: { name: 'Theo thứ tự', text: 'Lấy đủ từng dòng từ trên xuống. Muốn sửa, trả món cuối trước.' },
 }
@@ -67,16 +68,16 @@ export interface MatchView {
   shop: ShopView | null
 }
 /** Phần riêng của một người đi chợ. */
-export interface ShopView { distance?: number; returns?:number; fair: Fair; cart: Cart; trip: Trip; rev: number; paid: boolean }
+export interface ShopView { mission?:Mission; distance?: number; returns?:number; fair: Fair; cart: Cart; trip: Trip; rev: number; paid: boolean }
 /** other là món đang đứng ở ô đích, null nếu ô trống. */
 export type Action =
   | { kind: 'place'; item: number; to: number; other: number | null }
   | { kind: 'move'; item: number; from: number; to: number; other: number | null }
   | { kind: 'store'; item: number; from: number }
-export type ShopAction = { kind:'plan'; skus:string[] } | { kind: 'go'; to: Place } | { kind: 'take'; sku: string } | { kind: 'drop'; sku: string } | { kind: 'pay'; answer?: number }
+export type ShopAction = {kind:'stash'} | { kind:'plan'; skus:string[] } | { kind: 'go'; to: Place } | { kind: 'take'; sku: string; grams?:number } | { kind: 'drop'; sku: string } | { kind: 'pay'; answer?: number; voucher?:number; steps?:number[] }
 export type Act = {kind:'serve'; answer:string[]} | Action | { kind: 'check' } | ShopAction
 export interface Op { match: string; round: number; id: string; rev: number; act: Act }
-export type Reason = 'pace' | 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'
+export type Reason = 'scale' | 'bag' | 'locked' | 'pace' | 'item' | 'cell' | 'moved' | 'bad' | 'early' | 'late' | 'old' | 'busy' | 'away' | 'full' | 'stale' | 'bill' | 'order' | 'budget'
 export type { Grade } from '../src/engine/studio'
 import type { Grade } from '../src/engine/studio'
 export interface OpAck { ok: boolean; reason?: Reason; by?: number; rev: number; grade?: Grade; trip?: Trip; issues?: string[] }

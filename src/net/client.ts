@@ -246,6 +246,7 @@ export class Net {
     if (!s) return null
     const cart = { ...s.cart }
     let waiting = false
+    if(s.mission)return {...s,trip:this.state.trips[this.state.seat]??s.trip,waiting:this.state.pending.length>0}
     for (const { op: { act: a } } of this.state.pending) {
       if (a.kind === 'take') { cart[a.sku] = (cart[a.sku] ?? 0) + 1; waiting = true }
       if (a.kind === 'drop' && cart[a.sku]) { if (!--cart[a.sku]) delete cart[a.sku]; waiting = true }
@@ -253,7 +254,7 @@ export class Net {
     return { ...s, trip: this.state.trips[this.state.seat] ?? s.trip, cart, waiting }
   }
   private lastPickup=-Infinity
-  private billAnswer?: number
+  private billAction:Extract<ShopAction,{kind:'pay'}>={kind:'pay'}
   buy(act: ShopAction) {
     const { match, issues } = this.state
     if (!match?.shop || !this.running) return
@@ -266,7 +267,7 @@ export class Net {
     if (act.kind === 'pay') {
       if (this.state.paying) return
       // Đợi mọi lần nhặt, trả được xác nhận rồi mới gửi đúng một hóa đơn.
-      this.billAnswer = act.answer
+      this.billAction = act
       this.set({ paying: true, issues: null }); this.bill()
       return
     }
@@ -277,7 +278,7 @@ export class Net {
     const { paying, pending, match } = this.state
     if (!paying || !match?.shop || pending.length) return
     if (!this.running) { this.set({ paying: false }); return }
-    this.push({ kind: 'pay', answer: this.billAnswer }, match.shop.rev)
+    this.push(this.billAction,match.shop.rev)
   }
   private flush() {
     const s = this.s
@@ -310,7 +311,7 @@ export class Net {
         next.trip=r.trip
         next.distance=(shop.distance??0)+(r.trip.end-r.trip.start)*SPEED/1000
       }
-      if(r.ok && a.kind==='drop')next.returns=(shop.returns??0)+1
+      if(!shop.mission && r.ok && a.kind==='drop')next.returns=(shop.returns??0)+1
       this.set({
         pending, match: { ...now, shop: next }, ...(a.kind === 'pay' ? { paying: false, issues: r.issues ?? null } : {}),
         ...(r.trip ? { trips: { ...this.state.trips, [this.state.seat]: r.trip } } : {}),

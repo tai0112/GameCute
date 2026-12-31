@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Room } from '../server/room'
-import { PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
+import { type Challenge, challenges, mass, prepare, mealZones, quote, eventZone, reward, spent, saving, PICK_MS, audit, CART_MAX, faultOf, makeFair, MARKET_LEVELS, MARKET_LIMIT, PRODUCT, route, SPEED, standAt, tierOf, travel, walkAt, type Cart, type Fair } from '../shared/market'
 import type { ShopAction } from '../shared/protocol'
 
 const LIST = [{ sku: 'suadau-1', qty: 2 }, { sku: 'banhtho-0', qty: 1 }, { sku: 'tao-1', qty: 1 }]
@@ -40,7 +40,7 @@ describe('sơ đồ chợ', () => {
   })
 })
 
-function shop(n: number, level = 25, rule?: 'green'|'plan') {
+function shop(n: number, level = 25, rule?: 'green'|'plan'|Challenge) {
   const g = { t: 1000, sent: [] as { to: number | 'all'; ev: string; args: any[] }[] }
   const room = new Room('123456', { to: (to, ev, ...args) => { g.sent.push({ to, ev, args }) }, all: (ev, ...args) => { g.sent.push({ to: 'all', ev, args }) } }, 0)
   const keys = Array.from({ length: n }, (_, i) => (room.join(`B${i}`, 'tho', i) as { key: string }).key)
@@ -159,4 +159,98 @@ it('đường về ngắn nhất đồng hạng khi cùng lộ trình, dù khác
   const {room,buy,act}=shop(2,1,'green')
   for(const i of [0,1]){buy(i);expect(act(i,{kind:'pay'}).ok).toBe(true)}
   expect(room.match!.result?.ranks.map(x=>x.rank)).toEqual([1,1])
+})
+
+describe('phiên chợ đặc biệt',()=>{
+  it.each(Object.keys(challenges) as Challenge[])('%s có hàng và đủ ví ở cả 30 màn',rule=>{
+    for(let level=1;level<=30;level++){
+      const f=makeFair(level,level*571)
+      prepare(f,rule)
+      if(rule==='meal'){
+        expect(mealZones(f)).toHaveLength(4)
+        expect(mealZones(f).reduce((n,z)=>n+Math.min(...f.shelves[z]!.map(k=>PRODUCT.get(k)!.price)),0)).toBeLessThanOrEqual(f.budget)
+        continue
+      }
+      let n=0,total=0
+      for(const l of f.list){
+        expect(f.shelves[PRODUCT.get(l.sku)!.zone]).toContain(l.sku)
+        if(rule==='weigh')expect(mass(l.sku)).toBeGreaterThan(0)
+        for(let i=0;i<l.qty;i++)total+=quote(f,rule,l.sku,n++,0)
+      }
+      expect(total).toBeLessThanOrEqual(f.budget)
+    }
+  })
+  it.each(Object.keys(challenges) as Challenge[])('%s mua, trả tiền và tính điểm trên máy chủ',rule=>{
+    const {room,g,walk,act,cart}=shop(2,11,rule)
+    const f=room.match!.fair!,v=cart(0).mission!
+    if(rule==='memory'){
+      expect(act(0,{kind:'go',to:f.zones[0]}).reason).toBe('early')
+      g.t+=15000
+    }
+    if(rule==='meal'){
+      const skus=mealZones(f).map(z=>[...f.shelves[z]!].sort((a,b)=>PRODUCT.get(a)!.price-PRODUCT.get(b)!.price)[0])
+      expect(act(0,{kind:'plan',skus}).ok).toBe(true)
+    }
+    const list=room.matchView(0)!.shop!.fair.list.slice().sort((a,b)=>Number(b.sku===v.secret)-Number(a.sku===v.secret))
+    let carry=0
+    for(const {sku,qty} of list){
+      for(let i=0;i<qty;i++){
+        if(rule==='limited'&&carry===3){
+          walk(0,'quay')
+          expect(act(0,{kind:'stash'}).ok).toBe(true)
+          expect(act(0,{kind:'drop',sku:list[0].sku}).reason).toBe('locked')
+          carry=0
+        }
+        walk(0,PRODUCT.get(sku)!.zone)
+        if(rule==='weigh')expect(act(0,{kind:'take',sku,grams:27}).reason).toBe('scale')
+        expect(act(0,{kind:'take',sku,grams:mass(sku)}).ok).toBe(true)
+        carry++;g.t+=PICK_MS
+      }
+    }
+    walk(0,'quay')
+    if(rule==='recipe'||rule==='voucher')expect(act(0,{kind:'pay'}).ok).toBe(false)
+    g.t+=600
+    expect(act(0,{kind:'pay',voucher:0,steps:[0,1,2]}).ok).toBe(true)
+    expect(v.points).toBeGreaterThan(0)
+    if(rule==='secret')expect(reward(f,v)).toBe(30)
+    if(rule==='voucher')expect(saving(v)).toBeGreaterThan(0)
+    room.tick(room.match!.end!+1)
+    expect(room.match!.result?.ranks[0].seat).toBe(0)
+  })
+  it('đội dùng chung ví và giỏ, hai đội độc lập, hồi phục khi kết nối lại',()=>{
+    const {room,g,act,walk,cart,keys}=shop(4,1,'team')
+    const f=room.match!.fair!
+    for(const [i,{sku}] of f.list.entries()){
+      const seat=i%2*2
+      walk(seat,PRODUCT.get(sku)!.zone)
+      expect(act(seat,{kind:'take',sku}).ok).toBe(true)
+      walk(2-seat,PRODUCT.get(sku)!.zone)
+      expect(act(2-seat,{kind:'take',sku}).ok).toBe(false)
+      g.t+=PICK_MS
+    }
+    expect(cart(1).cart).toEqual({})
+    expect(spent(cart(0).mission!)).toBe(f.budget)
+    room.offline(2,g.t);room.resume(keys[2],g.t+1)
+    expect(room.matchView(2)!.shop!.cart).toEqual(cart(0).cart)
+    walk(0,'quay');expect(act(0,{kind:'pay'}).ok).toBe(true)
+    expect(cart(2).paid).toBe(true)
+    room.tick(room.match!.end!+1)
+    expect(room.match!.result!.ranks.filter(r=>r.rank===1).map(r=>r.seat).sort()).toEqual([0,2])
+  })
+  it('đèn lồng và giảm giá luân phiên, hoàn tiền đúng giá lúc lấy',()=>{
+    for(const rule of ['sale','night'] as const){
+      const {room,g,act,walk,cart}=shop(2,1,rule)
+      const f=room.match!.fair!,v=cart(0).mission!,zone=eventZone(f,rule,0).zone
+      const sku=f.list.find(l=>PRODUCT.get(l.sku)!.zone===zone)!.sku
+      walk(0,zone);expect(act(0,{kind:'take',sku}).ok).toBe(true)
+      const original=spent(v)
+      if(rule==='sale')expect(original).toBeLessThan(PRODUCT.get(sku)!.price)
+      else expect(reward(f,v)).toBe(4)
+      g.t+=15000
+      expect(eventZone(f,rule,15000).zone).not.toBe(zone)
+      expect(spent(v)).toBe(original)
+      act(0,{kind:'drop',sku});expect(spent(v)).toBe(0)
+      if(rule==='night')expect(reward(f,v)).toBe(0)
+    }
+  })
 })

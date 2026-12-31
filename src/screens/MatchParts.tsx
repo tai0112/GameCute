@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { isShop, shift } from '../../shared/shops'
-import { strategic, fairOf, audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
+import { spent, saving, subtotal, strategic, fairOf, audit, matched, money, priceOf, PRODUCT } from '../../shared/market'
 import { BADGES, COLORS, following, isRace } from '../../shared/protocol'
 import { puzzle } from '../engine/studio'
 import type { Net, NetState } from '../net/client'
@@ -44,7 +44,7 @@ export function Rivals({ s }: { s: NetState }) {
         const text = p.finished !== null && race ? 'Xong!' : isShop(m.mode) ? `★ ${p.count}` : m.mode === 'blitz' ? `★${p.bank} +${p.count}` : race ? `${p.count}/${p.total}` : p.count
         return (
           <li key={p.seat} style={{ '--c': COLORS[p.seat].hex } as CSSProperties} data-me={p.seat === s.seat || undefined} data-off={!who?.online || who.left || undefined} title={who?.name}>
-            <span><i aria-hidden="true">{who ? BADGES[who.badge].icon : '·'}</i><b>{COLORS[p.seat].mark} {who?.name ?? 'Đã rời'}</b><em>{text}</em></span>
+            <span><i aria-hidden="true">{who ? BADGES[who.badge].icon : '·'}</i><b>{COLORS[p.seat].mark} {room.config.rule==='team'?(m.progress.indexOf(p)%2?'🌸':'🍓'):''}{who?.name ?? 'Đã rời'}</b><em>{text}</em></span>
             <u><s style={{ width: `${(p.count / full) * 100}%` }} /></u>
           </li>
         )
@@ -57,10 +57,10 @@ function Receipt({ s }: { s: NetState }) {
   const shop = s.match?.shop
   if (!shop) return null
   const { fair, cart } = shop, bill = audit(fair, cart), extra = Object.keys(cart).filter((k) => !fair.list.some((l) => l.sku === k))
-  const row = (sku: string, need: number) => { const p = PRODUCT.get(sku)!, n = cart[sku] ?? 0; return <tr key={sku} data-ok={n === need || undefined}><td>{n === need ? '✓' : '✗'} {p.name} <small>{p.size}</small></td><td>{n}/{need}</td><td>{money(p.price * n)}</td></tr> }
+  const row = (sku: string, need: number) => { const p = PRODUCT.get(sku)!, n = cart[sku] ?? 0; return <tr key={sku} data-ok={n === need || undefined}><td>{n === need ? '✓' : '✗'} {p.name} <small>{p.size}</small></td><td>{n}/{need}</td><td>{money(shop.mission?subtotal(shop.mission,sku):p.price*n)}</td></tr> }
   return (
     <details className="receipt"><summary>Hóa đơn của bé · {matched(fair.list, cart)}/{fair.list.reduce((n, l) => n + l.qty, 0)} món đúng</summary>
-      <table><tbody>{fair.list.map((l) => row(l.sku, l.qty))}{extra.map((k) => row(k, 0))}<tr><th>Tổng</th><td /><th>{money(priceOf(cart))}</th></tr><tr><th>Ví</th><td /><th>{money(fair.budget)}</th></tr></tbody></table>
+      <table><tbody>{fair.list.map((l) => row(l.sku, l.qty))}{extra.map((k) => row(k, 0))} {!!shop.mission&&saving(shop.mission)>0&&<tr><th>Mã giảm</th><td/><td>−{money(saving(shop.mission))}</td></tr>}<tr><th>Tổng</th><td /><th>{money(shop.mission?spent(shop.mission)-saving(shop.mission):priceOf(cart))}</th></tr><tr><th>Ví</th><td /><th>{money(fair.budget)}</th></tr></tbody></table>
       {bill.issues.length > 0 && <ul className="tips">{bill.issues.map((x) => <li key={x}>{x}</li>)}</ul>}
     </details>
   )
@@ -70,7 +70,8 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
   const r = s.match!.result!, room = s.room!, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat, race = isRace(r.mode)
   const first = r.ranks.filter((x) => x.rank === 1)
   const [hide, setHide] = useState(false)
-  const title = isShop(r.mode) && !r.won ? 'Hết giờ, chưa có đơn đúng' : !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
+  const teamWinners = new Set(first.map(x=>s.match!.progress.findIndex(p=>p.seat===x.seat)%2))
+  const title = room.config.rule==='team' && first.length ? teamWinners.size===2?'Hai đội hòa nhau!':teamWinners.has(0)?'🍓 Đội Dâu thắng!':'🌸 Đội Hoa thắng!' : isShop(r.mode) && !r.won ? 'Hết giờ, chưa có đơn đúng' : !race ? (r.mode === 'free' ? 'Căn phòng xinh quá!' : r.won ? 'Cả nhóm xếp xong rồi!' : 'Tạm dừng ở đây nhé') : first.length > 1 ? `Đồng hạng: ${first.map((x) => x.name).join(', ')}` : first[0]?.seat === s.seat ? 'Bé thắng rồi!' : first[0] ? `${first[0].name} thắng ván này` : 'Hết giờ rồi, ván này chưa ai thắng'
   const next = following(r, room.config.size)
   const players = room.seats.filter(x => !x.left)
   const votes = players.filter(x => x.next)
@@ -89,7 +90,7 @@ export function Results({ net, s, onQuit }: { net: Net; s: NetState; onQuit: () 
         {r.ranks.map((x) => (
           <li key={x.seat} data-me={x.seat === s.seat || undefined}>
             {race && <b className="rank">{x.rank ?? '–'}</b>}<i aria-hidden="true">{BADGES[x.badge].icon}</i>
-            <span><b>{x.name}</b><small style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {strategic(room.config.rule) ? x.time===null?'Chưa thanh toán':x.count+' điểm' : x.rank === null && race && !isShop(r.mode) ? 'đã rời ván' : isShop(r.mode) || r.mode === 'blitz' ? `${x.count} điểm` : `${x.count} món ${race ? 'đúng' : ''}${x.time !== null ? ` · ${clock(x.time, true)}` : ''}`}</small></span>
+            <span><b>{room.config.rule==='team'?(s.match!.progress.findIndex(p=>p.seat===x.seat)%2?'🌸 ':'🍓 '):''}{x.name}</b><small style={{ color: COLORS[x.seat].hex }}>{COLORS[x.seat].mark} {strategic(room.config.rule) ? x.time===null?'Chưa thanh toán':x.count+' điểm' : x.rank === null && race && !isShop(r.mode) ? 'đã rời ván' : isShop(r.mode) || r.mode === 'blitz' ? `${x.count} điểm` : `${x.count} món ${race ? 'đúng' : ''}${x.time !== null ? ` · ${clock(x.time, true)}` : ''}`}</small></span>
           </li>
         ))}
       </ol>

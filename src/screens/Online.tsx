@@ -200,9 +200,19 @@ function Entry({ net, s, code }: { net: Net; s: NetState; code: string }) {
   )
 }
 
+const aisles: {name:string;rules:ShoppingRule[]}[]=[
+  {name:'Tốc độ',rules:['classic','rush','order','math']},
+  {name:'Chi tiêu',rules:['plan','sale','voucher','flux','meal']},
+  {name:'Quan sát',rules:['memory','mochi','recipe','weigh']},
+  {name:'Chiến thuật',rules:['green','limited','secret','night','team']}
+]
 function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; onQuit: () => void }) {
   const room = s.room!, c = room.config, me = room.seats.find((x) => x.seat === s.seat), host = room.host === s.seat
   const url = base.base && `${base.base}/#/phong/${room.code}`
+  const current=c.rule??'classic'
+  const [category,chooseGroup]=useState(0)
+  useEffect(()=>{chooseGroup(Math.max(0,aisles.findIndex(g=>g.rules.includes(current))))},[current,c.mode])
+  const uneven=c.rule==='team'&&room.seats.length===3
   const waiting = room.seats.filter((x) => !x.ready)
   return (
     <main className="page"><Bar title={`Phòng ${room.code.slice(0, 3)} ${room.code.slice(3)}`} back={onQuit} />
@@ -229,20 +239,25 @@ function Lobby({ net, s, base, onQuit }: { net: Net; s: NetState; base: Base; on
           <h2>Cách chơi</h2>
           {!host && <p>Chủ phòng chọn cách chơi.</p>}
           <div className="modes" role="group" aria-label="Cách chơi">{(Object.keys(MODES) as Mode[]).map((m) => <button type="button" key={m} aria-pressed={c.mode === m} disabled={!host} onClick={() => net.config({ mode: m })}><b>{MODES[m].name}</b><small>{MODES[m].text}</small></button>)}</div>
-          {c.mode === 'market' && <div className="modes" role="group" aria-label="Luật đi chợ">
-            {(Object.keys(shoppingRules) as ShoppingRule[]).map(rule => <button key={rule} disabled={!host} aria-pressed={(c.rule ?? 'classic') === rule} onClick={() => net.config({rule})}><b>{shoppingRules[rule].name}</b><small>{shoppingRules[rule].text}</small></button>)}
+          {c.mode === 'market' && <div className="rulePicker">
+            <h3>Luật đi chợ · {shoppingRules[current].name}</h3>
+            <div className="ruleTabs">{aisles.map((g,i)=><button key={g.name} type="button" aria-pressed={category===i} onClick={()=>chooseGroup(i)}>{g.name}</button>)}</div>
+            <div className="modes" role="group" aria-label="Luật đi chợ">
+              {aisles[category].rules.map(rule=><button key={rule} disabled={!host} aria-pressed={current===rule} onClick={()=>net.config({rule})}><b>{shoppingRules[rule].name}</b><small>{shoppingRules[rule].text}</small></button>)}
+            </div>
+            {current==='team'&&<p>{room.seats.map((x,i)=>(i%2?'🌸 ':'🍓 ')+x.name).join(' · ')}</p>}
           </div>}
           <div className="picks">
             {!isShop(c.mode) && c.mode !== 'market' && <label className="field"><span>Cỡ phòng</span><select value={c.size} disabled={!host} onChange={(e) => net.config({ size: +e.target.value })}>{SIZES.map((t, i) => <option key={t.name} value={i + 1}>{t.name} · {baysOf(i + 1) * CAP} ô</option>)}</select></label>}
-            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{isShop(c.mode) ? levelsOf(c.mode,c.size).map(n=><option key={n} value={n}>Màn {n} · {shift(n)}</option>) : c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}, {tierOf(n).lines} dòng</option>)
+            {c.mode !== 'free' && <label className="field"><span>{c.mode === 'blitz' ? 'Kệ đầu tiên' : 'Màn'}</span><select value={c.level} disabled={!host} onChange={(e) => net.config({ level: +e.target.value })}><option value={0}>Bốc thăm</option>{isShop(c.mode) ? levelsOf(c.mode,c.size).map(n=><option key={n} value={n}>Màn {n} · {shift(n)}</option>) : c.mode === 'market' ? levelsOf(c.mode, c.size).map((n) => <option key={n} value={n}>Màn {n} · {fairOf(n).title} · {tierName(n)}{['recipe','meal','weigh','plan'].includes(current)?'':', '+tierOf(n).lines+' dòng'}</option>)
               : CHAPTERS.map((ch) => { const l = levelsOf(c.mode, c.size).filter((n) => n >= ch.from && n <= ch.to); return l.length > 0 && <optgroup key={ch.from} label={ch.tier === 'dau' ? ch.name : `${ch.name} · ${TIER_NAMES[ch.tier]}`}>{l.map((n) => <option key={n} value={n}>Màn {n} · {about(n).title} · {about(n).cells} món</option>)}</optgroup> })}</select></label>}
           </div>
           {isShop(c.mode) ? <p>Cả phòng nhận cùng chuỗi đơn trong 90 giây. Mỗi đơn đúng được 1 điểm. Nhiều điểm nhất sẽ thắng!</p> : c.mode === 'market' ? <p>{shoppingRules[c.rule??'classic'].text} Bé tự chọn gian hàng trên bản đồ.</p> : isRace(c.mode) && <p>Mọi người cùng đề, cùng giỏ. Xếp xong thì bấm Kiểm tra, sai vẫn được sửa. Gợi ý tắt khi thi đấu.</p>}
         </section>
       </div>
       <div className="readybar">
-        <p role="status">{room.seats.length < 2 ? 'Cần ít nhất hai bé để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
-        <Btn kind={me?.ready ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} disabled={s.link !== 'on'} onClick={() => net.ready(!me?.ready)} />
+        <p role="status">{uneven?'Cần bé thứ 4 để chia đều hai đội.':room.seats.length < 2 ? 'Cần ít nhất hai bé để bắt đầu.' : waiting.length ? `Đang chờ ${waiting.map((x) => x.name).join(', ')}` : 'Bắt đầu thôi!'}</p>
+        <Btn kind={me?.ready ? '' : 'main'} pressed={me?.ready} label={me?.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} disabled={uneven || s.link !== 'on'} onClick={() => net.ready(!me?.ready)} />
       </div>
     </main>
   )

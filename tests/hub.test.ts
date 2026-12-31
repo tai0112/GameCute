@@ -173,3 +173,19 @@ it('hai máy cùng pha trà, gửi lặp chỉ tính một lần, bình chọn m
   await until(()=>bots.every(x=>x.match?.level===2))
   for(const bot of bots){expect(bot.match!.round).toBe(0);bot.s.disconnect()}
 })
+
+import { PRODUCT } from '../shared/market'
+it('bốn máy tranh lấy món cuối trong đội và tách giỏ hai đội', async()=>{
+  const bots=await party(4,{mode:'market',size:1,level:1,rule:'team'})
+  try{
+    const sku=bots[0].match!.shop!.fair.list[0].sku
+    const pair=[bots[0],bots[2]]
+    await Promise.all(pair.map(b=>b.op({kind:'go',to:PRODUCT.get(sku)!.zone})))
+    skew+=12000
+    const replies=await Promise.all(pair.map(b=>b.op({kind:'take',sku})))
+    expect(replies.filter(r=>r.ok)).toHaveLength(1)
+    await until(()=>pair.every(b=>b.match?.shop?.cart[sku]===1))
+    expect(bots[1].match!.shop!.cart).toEqual({})
+    expect(bots[3].match!.shop!.cart).toEqual({})
+  }finally{for(const b of bots)b.s.disconnect()}
+})

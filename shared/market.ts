@@ -213,7 +213,7 @@ export function receiptQuiz(fair: Fair) {
 }
 
 export const PICK_MS = 270
-export const strategic = (rule?:string) => rule==='plan'||rule==='green'
+export const strategic = (rule?:string) => rule==='plan'||rule==='green'||challenge(rule)
 export function allowance(f:Fair){
   let lo=0, hi=0
   for(const z of f.zones){
@@ -242,4 +242,96 @@ export function planList(f:Fair, skus:unknown){
 export function tripScore(f:Fair,plan:boolean,distance:number,returns:number){
   const bonus=plan?f.list.reduce((n,l)=>n+stars(f,l.sku)*10,0):0
   return Math.max(1,200+bonus-Math.round(distance)-5*returns)
+}
+
+export const challenges = {
+  memory:{name:'🧠 Siêu trí nhớ',text:'Ghi nhớ danh sách trong 15 giây đầu. Khi phiếu úp xuống, bé mới xuất phát. Mỗi lần thử hóa đơn sai trừ 5 điểm.'},
+  sale:{name:'🏷️ Săn sale',text:'Cứ 15 giây một khu giảm 30%. Giá được giữ lúc lấy hàng. Mỗi 1.000đ tiết kiệm thêm 1 điểm.'},
+  voucher:{name:'🎟️ Cao thủ voucher',text:'Chọn một mã tại quầy. So sánh mức giảm, điều kiện và giới hạn. Mỗi 1.000đ giảm thêm 1 điểm.'},
+  recipe:{name:'🍳 Đi chợ nấu ăn',text:'Đọc công thức, tìm nguyên liệu đúng cỡ và số phần, rồi sắp xếp các bước chế biến tại quầy.'},
+  meal:{name:'🥗 Bữa ăn cân bằng',text:'Chọn một món mỗi nhóm trái cây, sữa, bánh và rau củ trong ngân sách. Mỗi sao thêm 10 điểm.'},
+  weigh:{name:'⚖️ Cân hàng',text:'Chọn đúng loại trái cây, rau củ. Dùng quả cân 50 g, 100 g và 500 g để cân đúng từng gói.'},
+  mochi:{name:'🐱 Mochi nhờ mua đồ',text:'Mochi chỉ đưa hình, quy cách và số lượng. Bé tìm đúng món trên kệ. Mỗi lần thử hóa đơn sai trừ 5 điểm.'},
+  limited:{name:'🧺 Giỏ nhỏ',text:'Giỏ chỉ mang được 3 món. Về quầy gửi tạm hàng đúng rồi đi tiếp. Hàng đã gửi được giữ cho hóa đơn cuối.'},
+  team:{name:'🤝 Siêu thị đồng đội',text:'4 bé chia hai đội, hoặc 2 bé đấu đơn. Dùng chung giỏ và ví trong đội. Chia khu để đi, chỉ cần một bé thanh toán. Tính tổng đường đi của đội.'},
+  flux:{name:'📈 Chợ biến động',text:'Mỗi món đã lấy làm đổi giá các khu. Bé chọn thứ tự mua để còn đủ tiền. Trả lại sẽ hoàn giá đã mua. Mỗi 1.000đ còn lại thêm 1 điểm.'},
+  secret:{name:'💌 Đơn hàng bí mật',text:'Mỗi bé nhận một yêu cầu riêng của Mochi. Lấy đúng món bí mật đầu tiên để thêm 30 điểm.'},
+  night:{name:'🌙 Chợ đêm',text:'Mỗi 12 giây đèn lồng ghé một khu. Mỗi món đúng mua tại khu sáng đèn thêm 4 điểm. Trả món sẽ mất thưởng.'}
+}
+export type Challenge=keyof typeof challenges
+export const challenge=(r?:string):r is Challenge=>!!r&&Object.hasOwn(challenges,r)
+export interface Mission {
+  rule:Challenge
+  team?:number
+  secret?:string
+  first?:string
+  stored:Cart
+  prices:Record<string,number[]>
+  lights:Record<string,boolean[]>
+  mistakes:number
+  voucher?:number
+  points?:number
+}
+export const recipes=[
+  {title:'Ly sữa chua dâu giòn',ingredients:['dautay','suachua','banhquy'],steps:['Rửa và cắt dâu','Xếp dâu và sữa chua','Rắc bánh quy']},
+  {title:'Bánh chuối kem sữa',ingredients:['chuoi','suachua','bonglan'],steps:['Bóc và thái chuối','Phủ sữa chua lên bánh','Xếp chuối lên kem']},
+  {title:'Bánh táo phô mai',ingredients:['tao','phomai','banhquy'],steps:['Rửa và thái táo','Đặt phô mai lên bánh','Thêm lát táo lên trên']}
+]
+export const dish=(f:Fair)=>recipes[f.seed%recipes.length]
+export function prepare(f:Fair,r:Challenge){
+  if(r==='flux')f.budget=Math.ceil(f.budget*1.1)
+  if(r==='meal'){
+    f.zones=ZONE_ORDER.slice(0,5)
+    for(const z of f.zones)f.shelves[z]??=PRODUCTS.filter(p=>p.zone===z&&p.step!==2).slice(0,4).map(p=>p.id)
+    f.list=[]
+    f.budget=allowance({...f,zones:mealZones(f)})
+  }
+  if(r==='recipe'||r==='weigh'){
+    const families=r==='recipe'?dish(f).ingredients:['tao','cam','dautay',...(f.zones.includes('rau-cu')?['carot','khoai']:[])]
+    f.list=families.map((family,i)=>({sku:family+'-'+((f.seed+f.level+i)%3),qty:r==='recipe'?1+Math.floor((f.level-1)/10):1}))
+    for(const z of f.zones){
+      const need=f.list.map(l=>l.sku).filter(k=>PRODUCT.get(k)!.zone===z)
+      const shelf=f.shelves[z]!
+      const all=[...new Set([...need,...shelf])].slice(0,shelf.length)
+      const split=f.seed%all.length
+      f.shelves[z]=[...all.slice(split),...all.slice(0,split)]
+    }
+    f.budget=f.list.reduce((n,l)=>n+PRODUCT.get(l.sku)!.price*l.qty,0)
+  }
+}
+export const mealZones=(f:Fair)=>f.zones.filter(z=>z!=='nuoc'&&z!=='do-dung')
+export const mass=(sku:string)=>{
+  const p=PRODUCT.get(sku)!
+  if(!['trai-cay','rau-cu'].includes(p.zone))return 0
+  const m=p.size.match(/(\d+) (kg|g)$/)
+  return m?Number(m[1])*(m[2]==='kg'?1000:1):0
+}
+export function eventZone(f:Fair,r:Challenge,elapsed:number){
+  const period=r==='night'?12000:15000, ms=Math.max(0,elapsed)
+  const zones=f.zones.filter(z=>f.list.some(l=>PRODUCT.get(l.sku)!.zone===z))
+  return {zone:zones[(f.seed+Math.floor(ms/period))%zones.length],seconds:Math.ceil((period-ms%period)/1000)}
+}
+export function quote(f:Fair,r:Challenge,sku:string,units:number,elapsed:number){
+  const p=PRODUCT.get(sku)!
+  if(r==='sale'&&eventZone(f,r,elapsed).zone===p.zone)return Math.floor(p.price*.7)
+  if(r==='flux'){
+    const phase=(units+f.seed+f.zones.indexOf(p.zone))%4
+    return Math.floor(p.price*[.7,1,.85,1.1][phase])
+  }
+  return p.price
+}
+export const subtotal=(v:Mission,k:string)=>(v.prices[k]??[]).reduce((n,x)=>n+x,0)
+export const spent=(v:Mission)=>Object.keys(v.prices).reduce((n,k)=>n+subtotal(v,k),0)
+export function coupons(v:Mission){
+  const sum=spent(v)
+  return [
+    {title:'Mây · 10% tối đa 20.000đ',value:Math.min(20000,Math.floor(sum/10))},
+    {title:'Mochi · 15.000đ từ 100.000đ',value:sum>=100000?15000:0},
+    {title:'Nơ · 5.000đ mỗi khu, cần 3 khu',value:((n:number)=>n>=3?n*5000:0)(new Set(Object.keys(v.prices).filter(k=>v.prices[k].length).map(k=>PRODUCT.get(k)!.zone)).size)}
+  ]
+}
+export function saving(v:Mission){return v.voucher===undefined?0:coupons(v)[v.voucher]?.value??0}
+export function reward(f:Fair,v:Mission){
+  const moneyBack=['sale','flux','voucher'].includes(v.rule)?Math.floor((f.budget-spent(v)+saving(v))/1000):0
+  return moneyBack+Object.values(v.lights).flat().filter(Boolean).length*4+(v.secret&&v.first===v.secret?30:0)-5*v.mistakes
 }
