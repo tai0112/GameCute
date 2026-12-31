@@ -6,7 +6,7 @@ import {
 } from '../shared/protocol'
 import { apply, judge, newTable, placed, type Table } from '../shared/table'
 import { PAST, puzzle } from '../src/engine/studio'
-import { coldItem, challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
+import { steerTrip, coldItem, challenge, prepare, mass, eventZone, quote, spent, coupons, reward, mealZones, type Mission, allowance, PICK_MS, planList, strategic, tripScore, SPEED, receiptQuiz, audit, CART_MAX, isPlace, makeFair, MARKET_LIMIT, matched, priceOf, PRODUCT, standAt, travel, unitsOf, type Cart, type Fair, type Trip } from '../shared/market'
 import { cleanLook } from '../shared/look'
 import { grade } from '../src/engine/studio'
 
@@ -348,6 +348,22 @@ export class Room {
       }
     }
     return { ok: true, rev: t.rev, grade: g }
+  }
+  steer(seat:number, v:{match:string; x:number; z:number}, now:number) {
+    const m=this.match, s=m?.players.get(seat)?.shop
+    if (!v || !m?.fair || m.id!==v.match || !s || s.paid || m.result || this.phase!=='playing' ||
+        m.start===null || now<m.start || (m.end!==null && now>=m.end) ||
+        !this.online.some(p=>p.seat===seat) || !Number.isFinite(v.x) || !Number.isFinite(v.z) ||
+        Math.abs(v.x)>2 || Math.abs(v.z)>2) return
+    if ((m.config.rule==='plan'||s.mission?.rule==='meal')&&!s.plan) return
+    if (s.mission?.rule==='memory' && now-m.start<15000) return
+    const prev=s.trip
+    if (!prev.manual && !v.x && !v.z) return
+    s.trip=steerTrip(prev,m.fair.zones,v.x,v.z,now)
+    // Replace only the unused part of the previous segment.
+    s.distance=Math.max(0,(s.distance??0)-Math.max(0,prev.end-now)*SPEED/1000)+(s.trip.end-now)*SPEED/1000
+    this.active=now
+    this.wire.all('walk',{match:m.id,seat,trip:s.trip,distance:s.distance})
   }
   /** Đi chợ. Kiểm tra giỏ và ghi người thắng trong cùng một lượt xử lý nên không thể có hai người thắng. */
   private shopping(m: Match, fair: Fair, p: Player, seat: number, o: Op, now: number): OpAck {

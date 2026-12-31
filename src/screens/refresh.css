@@ -76,3 +76,49 @@
  .studio .boutique[data-crafting] fieldset{grid-column:1/-1;grid-row:auto}
  .studio .boutique[data-crafting] .shopTitle{grid-column:1/-1}
 }
+.marketPad{
+ position:absolute;z-index:3;bottom:9px;right:10px;
+ width:clamp(70px,min(24cqw,28cqh),106px);aspect-ratio:1;
+ border:2px solid white;border-radius:50%;box-shadow:0 3px 10px #77334e33,inset 0 2px 6px #87325725;
+ background:#fff4f0c9;display:grid;place-items:center;cursor:grab;touch-action:none;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#a4456a
+}
+.marketPad>*{pointer-events:none}
+.marketPad i{display:grid;place-items:center;width:47%;aspect-ratio:1;border-radius:50%;font:22px system-ui;color:white;
+ background:linear-gradient(#fa91b3,#c44776);box-shadow:0 3px #973855,0 4px 8px #95335455;z-index:1;transition:transform .13s ease-out}
+.marketPad:active{cursor:grabbing}
+.marketPad:active i{transition:none}
+.marketPad span{position:absolute;font:11px system-ui}
+.marketPad span:nth-child(2){top:2%}
+.marketPad span:nth-child(3){right:5%}
+.marketPad span:nth-child(4){bottom:2%}
+.marketPad span:nth-child(5){left:5%}
+@container (max-height:290px){
+ .studio.market .bazaar:has(.marketPad) .zonebar{display:none}
+ .marketPad{bottom:4px;right:5px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ .studio.market .mapToggle{display:block;position:absolute;right:6px;top:4px;z-index:3}
+ .studio.market .bazaar:not([data-tools]) :is(.corner,.viewTools){display:none}
+ .studio.market .bazaar[data-tools] .viewTools{right:6px;top:52px}
+}
+.marketPad span{font-family:Arial,sans-serif;font-variant-emoji:text}
+.studio.market .view23>p{top:calc(52px + env(safe-area-inset-top));bottom:auto;font-size:12px}
+@media(min-width:560px) and (max-height:550px) and (orientation:landscape){
+ .studio.market>.shelfcards{position:static!important;grid-column:2;grid-row:3/6;width:auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+ .studio.market>.shelfcards~.papers{display:none}
+ .studio.market .shelfcards h2{position:sticky;top:0;z-index:1;background:#fff9f3;min-height:44px;font-size:14px;margin:0}
+ .studio.market .shelfcards h2 .chip{display:none}
+ .studio.market .shelfcards h2 button{font-size:14px}
+ .studio.market .shelfcards ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .studio.market .shelfcards .pickup{touch-action:pan-y}
+ .studio.market .shelfcards .dragProduct{touch-action:none}
+ .studio.market .sayline small{display:none}
+ .studio.market .sayline{display:block;min-height:0;padding:4px 8px;font-size:12px}
+ .studio.market .sayline strong{display:block;max-width:none}
+}
+@media(max-width:700px) and (orientation:portrait) and (max-height:710px){
+ .studio.market:has(.shelfcards)>.wants{display:none}
+ .studio.market .shelfcards h2 .chip{display:none}
+}
+.studio.market .mapToggle.mapFront{left:7px;right:auto;font-size:22px}

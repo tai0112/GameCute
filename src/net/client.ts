@@ -79,7 +79,13 @@ export class Net {
       this.set({ match: { ...match, round: r.round, level: r.level }, table: newTable(r.level, match.size), pending: this.state.pending.filter((p) => p.op.round >= r.round), marks: [], graded: null, epoch: this.state.epoch + 1 })
     })
     s.on('graded', (g) => { if (this.state.match?.id === g.match) this.set({ graded: { ...g.grade, by: g.by, n: (this.state.graded?.n ?? 0) + 1 } }) })
-    s.on('walk', (w) => { if (this.state.match?.id === w.match) this.set({ trips: { ...this.state.trips, [w.seat]: w.trip } }) })
+    s.on('walk', w => {
+      const match=this.state.match
+      if (match?.id!==w.match) return
+      const mine=w.seat===this.state.seat && w.distance!==undefined && match.shop
+      this.set({trips:{...this.state.trips,[w.seat]:w.trip},
+        match:mine ? {...match,shop:{...mine,trip:w.trip,distance:w.distance}} : match})
+    })
     s.on('progress', (p) => { const { match } = this.state; if (match?.id === p.match) this.set({ match: { ...match, progress: p.list, end: p.end } }) })
     s.on('heart', (seat) => this.heart(seat))
     s.on('gone', (why) => { session.write(null); this.set({ room: null, match: null, table: null, pending: [], seat: -1, error: why }) })
@@ -199,6 +205,10 @@ export class Net {
   }
   ready = (on: boolean) => { if (this.s?.connected) this.s.emit('ready', on) }
   furnish = (v:number[]) => { if(this.s?.connected)this.s.emit('furnish',v) }
+  steer = (match:string,x:number,z:number) => {
+    if (this.s?.connected && this.state.match?.id===match)
+      (x||z ? this.s.volatile : this.s).emit('steer',{match,x,z})
+  }
   look = (look: string) => { if (this.s?.connected) this.s.emit('look', look) }
   loaded = (id: string) => { if (this.s?.connected) this.s.emit('loaded', id) }
   finish = () => { if (this.s?.connected) this.s.emit('finish') }

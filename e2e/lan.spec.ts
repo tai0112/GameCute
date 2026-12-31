@@ -557,3 +557,20 @@ test('Chơi đôi '+mode,async({browser})=>{
  }
 })
 }
+test('Market joystick and keyboard stop on release',async({browser})=>{
+ const a=await player(browser,'iphone'),b=await player(browser,'ipadNgang')
+ await join(b,await create(a,'Nắng'),'Mây')
+ await start([a,b],'market')
+ const pad=a.locator('.marketPad')
+ await expect(pad).toBeVisible()
+ const box=(await pad.boundingBox())!
+ const x=box.x+box.width/2,y=box.y+box.height/2
+ await a.mouse.move(x,y); await a.mouse.down();await a.mouse.move(x+40,y)
+ await expect(a.locator('.sayline')).toContainText('Thả gần kệ để xem')
+ await a.mouse.up()
+ await expect(a.locator('.sayline')).not.toContainText('Thả gần kệ để xem')
+ await a.keyboard.down('w')
+ await expect(a.locator('.sayline')).toContainText('Thả gần kệ để xem')
+ await a.keyboard.up('w')
+ await expect(a.locator('.sayline')).not.toContainText('Thả gần kệ để xem')
+})

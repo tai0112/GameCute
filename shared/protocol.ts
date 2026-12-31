@@ -8,7 +8,7 @@ import { challenges, type Mission, MARKET_LEVELS, PRODUCTS, type Cart, type Fair
 export { puzzle }
 
 /** Hợp đồng giữa trình duyệt và dịch vụ LAN. Đổi sự kiện hoặc dữ liệu thì tăng PROTOCOL. */
-export const PROTOCOL = 11
+export const PROTOCOL = 12
 export const SEATS = 4
 export const NAME_MAX = 14
 export const TICK = 50
@@ -97,6 +97,7 @@ export interface ToServer {
   sync: (ack: (r: { room: RoomView; match: MatchView | null } | null) => void) => void
   config: (c: Config) => void
   ready: (on: boolean) => void
+  steer: (v: {match:string; x:number; z:number}) => void
   look: (look: string) => void
   loaded: (match: string) => void
   op: (op: Op, ack: (r: OpAck) => void) => void
@@ -115,7 +116,7 @@ export interface ToClient {
   round: (r: { match: string; round: number; level: number }) => void
   /** Kết quả Kiểm tra của kệ chung, chỉ có tổng số. */
   graded: (g: { match: string; by: number; grade: Grade }) => void
-  walk: (w: { match: string; seat: number; trip: Trip }) => void
+  walk: (w: { distance?:number; match: string; seat: number; trip: Trip }) => void
   progress: (p: { match: string; end: number | null; list: Progress[] }) => void
   heart: (seat: number) => void
   gone: (why: string) => void
